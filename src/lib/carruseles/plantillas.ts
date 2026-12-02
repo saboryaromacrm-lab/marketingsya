@@ -81,6 +81,9 @@ function webResaltada(web: string, color: string) {
   const [a, b, c] = partirWeb(web)
   return `${e(a)}<span style="color: ${color};">${e(b)}</span>${e(c)}`
 }
+// El WhatsApp y el Instagram en el cierre (la regla: siempre visibles en el feed, no solo en las historias)
+const contactoCierre = (ctx: ContextoPlaca, lugar: string, color: string) =>
+  `<div class="una" ${aj(22)} style="position: absolute; left: 60px; width: 960px; text-align: center; font-size: 34px; font-weight: 800; color: ${color}; ${lugar}">WhatsApp ${e(ctx.contacto.whatsapp)} <span style="opacity: 0.5; padding: 0 10px;">·</span> ${e(ctx.contacto.instagram)}</div>`
 const imgQR = (ctx: ContextoPlaca) => `<img src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}" style="flex-shrink: 0; width: 270px; height: 270px; display: block;">`
 const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
 const logo = (estilo: string) => `<img src="/marca/circular-verde.svg" alt="Sabor y Aroma" style="position: absolute; ${estilo} object-fit: contain;">`
@@ -207,7 +210,8 @@ function lanzamiento(ctx: ContextoPlaca): string {
     <div style="font-size: 30px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #ffd08a;">${e(T.texto('entraA'))}</div>
     <div style="margin-top: 6px; font-size: 58px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.1; color: #fff;">${webResaltada(ctx.contacto.web, V.naranja)}</div>
   </div>
-  <p class="una" ${aj(24)} style="position: absolute; left: 60px; top: 1100px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(d.cierre.pie)}</p>`
+  <p class="una" ${aj(24)} style="position: absolute; left: 60px; top: 1066px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(d.cierre.pie)}</p>
+  ${contactoCierre(ctx, 'top: 1120px; font-size: 32px;', V.oscuro)}`
     }
   }
   return `${cabeza("background-color: #F6EFDF; background-image: url('/piezas/papel.svg');", T)}<div class="placa">${deco}${cuerpo}</div>${pie}`
@@ -297,7 +301,8 @@ function cierreOndas(ctx: ContextoPlaca, p: Paleta, d: { titulo: string; bajada:
     </div>
   </div>
   <div style="position: absolute; left: 90px; top: 1000px; width: 900px; padding: 26px 20px; border-radius: 999px; background: ${fondoWeb}; text-align: center; color: #fff; font-size: 54px; font-weight: 900; letter-spacing: -0.5px;">${webResaltada(ctx.contacto.web, '#ffd08a')}</div>
-  <div style="position: absolute; left: 90px; top: 1135px; width: 900px; text-align: center; font-size: 30px; font-weight: 700; color: ${V.gris};">${e(T.texto('pieCierre'))}</div>`
+  <div style="position: absolute; left: 90px; top: 1125px; width: 900px; text-align: center; font-size: 30px; font-weight: 700; color: ${V.gris};">${e(T.texto('pieCierre'))}</div>
+  ${contactoCierre(ctx, 'top: 1190px;', V.oscuro)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -328,7 +333,7 @@ function nutriofertas(ctx: ContextoPlaca): string {
   ${sello(T, T.texto('selloOferta'), V.naranja, derecha ? 'left: 790px; top: 470px;' : 'left: 60px; top: 470px;', Math.round((r() * 8 + 4) * (r() < 0.5 ? -1 : 1)))}
   <div style="position: absolute; top: 190px; ${columna} display: flex; flex-direction: column; text-align: ${alinear};">
     <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
-    <h2 class="una" ${aj(56)} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(renglones(nombre).length > 2 ? 86 : 104)}px; line-height: 1; color: ${V.oscuro};">${conCortes(nombre)}</h2>
+    <h2 class="una" ${aj(56, 1, false, [3, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(renglones(nombre).length > 2 ? 86 : 104)}px; line-height: 1; color: ${V.oscuro};">${conCortes(nombre)}</h2>
     ${linea ? bajada(linea, 'margin-top: 16px; max-width: 100%;') : ''}
     <div style="margin-top: 40px; display: flex; flex-direction: column; gap: 8px; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
       ${precio?.antes ? `<span style="font-size: 30px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
@@ -401,8 +406,8 @@ function recetas(ctx: ContextoPlaca): string {
       const p = prod(ctx, it.id)
       return `<div style="padding: 30px; border-radius: 44px; background: #fff; box-shadow: 0 16px 32px rgba(40,70,40,0.12); display: flex; flex-direction: column; gap: 14px; height: ${items.length > 2 ? 360 : 420}px; overflow: hidden;">
       ${anillo(p, 130, 8)}
-      <div class="una" ${aj(28)} style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 46px; color: ${V.verde};">${e(it.nombre || (p ? nombreCorto(p) : 'Ingrediente'))}</div>
-      <div ${aj(18, 3)} style="font-size: 28px; font-weight: 600; line-height: 1.35; color: ${V.gris};">${e(it.texto || p?.frase || fraseSugerida(p?.categoria))}</div>
+      <div class="una" ${aj(30, 1, false, [2, 26])} style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 46px; line-height: 1.05; flex: none; color: ${V.verde};">${e(it.nombre || (p ? nombreCorto(p) : 'Ingrediente'))}</div>
+      <div ${aj(18, 3, true)} style="font-size: 28px; font-weight: 600; line-height: 1.35; color: ${V.gris};">${e(it.texto || p?.frase || fraseSugerida(p?.categoria))}</div>
     </div>`
     }).join('')}
   </div>`
