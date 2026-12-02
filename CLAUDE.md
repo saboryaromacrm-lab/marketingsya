@@ -550,7 +550,7 @@ Poner contador visible y corte automático al llegar al tope.
   - **Retoques de los diseños de la IA** (~US$ 0,20, tipo `retoqueIA`): además de las perillas, la IA puede devolver la distribución entera
     cambiada («la foto más grande», «fondo crema liso»); si viene incompleta queda la de antes y se avisa. Sin perillas de fondo ni adornos.
     La distribución propuesta no viaja en la dirección de la vista (es larga): queda en memoria (`disenos/borradores.ts`) y se pide con `?pl=`.
-  - Pruebas: 15 de reglas (`plantilla-ia.test.ts`, con intentos de meter scripts) y una de punta a punta (64 de 64) contra el servidor que
+  - Pruebas: 15 de reglas (`plantilla-ia.test.ts`, con intentos de meter scripts) y una de punta a punta (57 de 57) contra el servidor que
     imita la IA (diseño nuevo, incompleto, ajustar, retoque con distribución, aprobar, descartar, privacidad y celular).
 - **Diseños, parte 3: estilo «Hojas y letra grande», hecho el 02/12/2026** (el de la prueba inspirada en la grilla que pasó Lucas, con su marca):
   - **4.º estilo de carrusel** (`hojas`, `src/lib/carruseles/plantilla-hojas.ts`): fondo verde claro con ramas de hojas, títulos enormes en la
