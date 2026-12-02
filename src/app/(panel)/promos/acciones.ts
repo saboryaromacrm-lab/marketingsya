@@ -61,7 +61,6 @@ async function validar(d: DatosEditor): Promise<DatosEditor | string> {
     desde: d.desde,
     hasta: d.hasta,
     listaId: lista.id,
-    diseno: d.diseno === '2' ? '2' : '1',
     formatos: { historia: !!d.formatos?.historia, feed: !!d.formatos?.feed, uno: !!d.formatos?.uno, reel: !!d.formatos?.reel, historiaVideo: !!d.formatos?.historiaVideo, videoFeed: !!d.formatos?.videoFeed },
     animacion: limpiarAnimacion(d.animacion),
     textoPosteo: typeof d.textoPosteo === 'string' && d.textoPosteo.trim() ? d.textoPosteo.slice(0, 2200) : null,
@@ -90,7 +89,7 @@ export async function crearPromoDesdeSeleccion() {
     ...erp.map((f): FilaEditor => ({ ...f, titulo: null, descuento: null, origen: 'erp' })),
   ]
   const hoy = hoyFormosa()
-  const [{ id }] = await db.insert(promos).values({ desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), diseno: await disenoSiguiente(), listaId: config.piezas.listaId, formatos: formatosNuevaPromo(config), animacion: { ...ANIMACION_INICIAL, ...config.creacion.animacion } }).returning({ id: promos.id })
+  const [{ id }] = await db.insert(promos).values({ desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), ...(await disenoSiguiente()), listaId: config.piezas.listaId, formatos: formatosNuevaPromo(config), animacion: { ...ANIMACION_INICIAL, ...config.creacion.animacion } }).returning({ id: promos.id })
   await guardarFilas(id, filas)
   await db.delete(seleccion)
   revalidatePath('/', 'layout')
@@ -130,7 +129,7 @@ export async function duplicarPromo(id: number) {
   const d = await cargarPromo(id)
   if (!d) return
   const hoy = hoyFormosa()
-  const { id: _i, creadoEn: _c, actualizadoEn: _a, exportacionId: _e, ...resto } = d.promo
+  const { id: _i, creadoEn: _c, actualizadoEn: _a, exportacionId: _e, disenoVersion: _v, ...resto } = d.promo
   const [{ id: nuevo }] = await db.insert(promos).values({ ...resto, desde: hoy, hasta: sumarDias(hoy, (await leerConfig()).piezas.vigenciaDias) }).returning({ id: promos.id })
   await guardarFilas(nuevo, d.filas.map(({ id: _x, promoId: _p, orden: _o, ...f }) => f))
   redirect(`/promos/${nuevo}`)

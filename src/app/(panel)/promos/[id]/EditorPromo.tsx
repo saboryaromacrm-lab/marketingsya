@@ -16,6 +16,8 @@ import { FORMATOS_VIDEO, videosDe, type FormatoVideo } from '@/lib/video/tipos'
 import { textoPosteo, type ContactoTexto } from '@/lib/carruseles/textos'
 import { accionMejorarTexto } from '../../asesor/acciones'
 import { imagenMini } from '@/lib/miniaturas'
+import { ElegirDiseno } from '../../creacion/disenos/ElegirDiseno'
+import type { DisenoDePieza } from '@/lib/disenos/datos'
 
 type PlacaVista = { formato: 'historia' | 'feed' | 'uno'; pagina: number; paginas: number; ruta: string }
 type Props = {
@@ -33,6 +35,7 @@ type Props = {
   hashtags: string[]
   ia: DisponibilidadIA
   musica: Tema[]
+  diseno: DisenoDePieza | null
 }
 
 const FORMATOS = [
@@ -80,7 +83,7 @@ function revisar(d: DatosEditor, info: Record<number, InfoProducto>, erpSinFoto:
   return { bloquean, avisos }
 }
 
-export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, erpFaltantes, erpSinFoto, descuentoInicial, contacto, hashtags, ia, musica }: Props) {
+export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, erpFaltantes, erpSinFoto, descuentoInicial, contacto, hashtags, ia, musica, diseno }: Props) {
   const [datos, setDatos] = useState(inicial)
   const [info, setInfo] = useState(infoInicial)
   const [placas, setPlacas] = useState(placasIniciales)
@@ -246,17 +249,7 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
             alCambiar={(k, v) => cambiar({ formatos: { ...datos.formatos, [k]: v } })}
           />
           <PanelVideo tipo="promo" id={id} animacion={datos.animacion} alCambiar={(a) => cambiar({ animacion: a })} musica={musica} formatos={videosDe(datos.formatos)} antes={guardarYa} version={version} />
-          <div className="campo">
-            <span className="rotulo-columna">Diseño</span>
-            <div className="opciones-diseno" role="radiogroup" aria-label="Diseño">
-              {(['1', '2'] as const).map((n) => (
-                <button key={n} role="radio" aria-checked={datos.diseno === n} className={`opcion-diseno ${datos.diseno === n ? 'opcion-diseno-activa' : ''}`} onClick={() => cambiar({ diseno: n })}>
-                  <img src={`/interfaz/promo-diseno-${n}.jpg`} alt="" />
-                  <span>{n === '1' ? '1 · Logo en círculo' : '2 · Cinta verde'}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <ElegirDiseno tipo="promo" piezaId={id} base="promo" inicial={diseno} guardado={version} alCambiar={() => { enCurso.current = guardar() }} />
           <label className="campo">
             <span className="rotulo-columna">Precios de</span>
             <select className="input" value={datos.listaId} onChange={(e) => cambiar({ listaId: Number(e.target.value) })}>

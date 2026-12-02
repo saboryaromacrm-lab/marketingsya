@@ -11,6 +11,8 @@ import type { ContactoTexto } from '@/lib/carruseles/textos'
 import { accionMejorarTexto, accionSugerirCampo } from '../../asesor/acciones'
 import type { AnimacionPieza, EstiloCarrusel, FormatosCarrusel } from '@/lib/db/esquema'
 import { CasillasFormatos, PanelVideo, type Tema } from '@/components/piezas/Formatos'
+import { ElegirDiseno } from '../../creacion/disenos/ElegirDiseno'
+import type { DisenoDePieza } from '@/lib/disenos/datos'
 import { FORMATOS_VIDEO, videosDe, type FormatoVideo } from '@/lib/video/tipos'
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, textoIngrediente } from '@/lib/carruseles/textos'
@@ -23,7 +25,7 @@ import { imagenMini } from '@/lib/miniaturas'
 type Form = { titulo: string; estilo: EstiloCarrusel; listaId: number; datos: DatosCarrusel; textoPosteo: string | null; formatos: FormatosCarrusel; animacion: AnimacionPieza }
 type PlacaVista = { numero: number; nombre: string; ruta: string }
 type Info = Record<number, InfoCarrusel>
-type Props = { id: number; inicial: Form; infoInicial: Info; placasIniciales: PlacaVista[]; listas: { id: number; nombre: string }[]; exportacionInicial: Exportacion; elegidos: number; contacto: ContactoTexto; hashtags: string[]; ia: DisponibilidadIA; musica: Tema[] }
+type Props = { id: number; inicial: Form; infoInicial: Info; placasIniciales: PlacaVista[]; listas: { id: number; nombre: string }[]; exportacionInicial: Exportacion; elegidos: number; contacto: ContactoTexto; hashtags: string[]; ia: DisponibilidadIA; musica: Tema[]; diseno: DisenoDePieza | null }
 type Ruta = (string | number)[]
 
 /** Copia con un cambio en la ruta indicada (sin tocar el original). */
@@ -74,7 +76,7 @@ function revisar(f: Form, info: Info): { bloquean: string[]; avisos: string[] } 
   return { bloquean, avisos }
 }
 
-export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, contacto, hashtags, ia, musica }: Props) {
+export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, contacto, hashtags, ia, musica, diseno }: Props) {
   const [form, setForm] = useState(inicial)
   const [info, setInfo] = useState(infoInicial)
   const [placas, setPlacas] = useState(placasIniciales)
@@ -184,6 +186,7 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
               ))}
             </div>
           </div>
+          <ElegirDiseno tipo="carrusel" piezaId={id} base={form.estilo} inicial={diseno} guardado={version} alCambiar={() => setVersion((v) => v + 1)} />
           <CasillasFormatos
             opciones={[
               { clave: 'carrusel', nombre: 'Carrusel', detalle: 'feed · 1080×1350' },

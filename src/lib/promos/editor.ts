@@ -1,4 +1,5 @@
 import 'server-only'
+import { disenoParaNueva } from '@/lib/disenos/datos'
 import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
@@ -34,7 +35,7 @@ export async function infoProductos(ids: number[]): Promise<Record<number, InfoP
 }
 
 export type FilaEditor = { tipo: TipoFila; titulo: string | null; descuento: number | null; cantidadMinima: number | null; precioFijo: number | null; origen: 'manual' | 'erp'; productos: ItemFila[] }
-export type DatosEditor = { titulo: string; desde: string; hasta: string; listaId: number; diseno: DisenoPromo; formatos: FormatosPromo; textoPosteo: string | null; animacion: AnimacionPieza; filas: FilaEditor[] }
+export type DatosEditor = { titulo: string; desde: string; hasta: string; listaId: number; formatos: FormatosPromo; textoPosteo: string | null; animacion: AnimacionPieza; filas: FilaEditor[] }
 
 /** Placas que salen (para la vista previa) con su dirección. */
 export async function placasDe(id: number) {
@@ -43,10 +44,10 @@ export async function placasDe(id: number) {
   return planDePlacas(d).map((p) => ({ formato: p.formato, pagina: p.pagina, paginas: p.paginas, ruta: rutaPlaca(id, p) }))
 }
 
-/** Para alternar los dos diseños: la promo nueva toma el contrario de la última. */
-export async function disenoSiguiente(): Promise<DisenoPromo> {
-  const [ultima] = await db.select({ diseno: promos.diseno }).from(promos).orderBy(desc(promos.id)).limit(1)
-  return ultima?.diseno === '1' ? '2' : '1'
+/** El diseño de una promo nueva (Creación › Diseños): el de entrada o, si se alterna, el que sigue al de la última. */
+export async function disenoSiguiente(): Promise<{ diseno: DisenoPromo; disenoId: number | null }> {
+  const d = await disenoParaNueva('promo')
+  return { diseno: d.variante === '2' ? '2' : '1', disenoId: d.id }
 }
 
 export async function listasDisponibles() {

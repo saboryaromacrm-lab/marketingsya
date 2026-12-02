@@ -10,6 +10,7 @@ import { huellaDe } from '@/lib/piezas/huella'
 import { leerConfig } from '@/lib/configuracion'
 import { ANIMACION_INICIAL, FORMATOS_VIDEO, limpiarAnimacion, type FormatoVideo } from './tipos'
 import { htmlVideo, type EscenaVideo, type TemaVideo } from './escenas'
+import type { Tema } from '@/lib/disenos/reglas'
 
 // Las escenas de cada video salen del mismo contenido de la pieza (textos, productos y precios del catálogo).
 
@@ -27,9 +28,9 @@ function escenasCarrusel(c: CarruselCargado): EscenaVideo[] {
         const prod = p(it.id)!
         const precio = precioNutri(prod, it, c.carrusel.listaId)
         return {
-          tipo: 'producto', etiqueta: 'NutriOferta', nombre: lineas(it.nombre || nombreEnPlaca(prod)), linea: it.linea || lineaChica(prod),
+          tipo: 'producto', etiqueta: c.tema.texto('kicker'), nombre: lineas(it.nombre || nombreEnPlaca(prod)), linea: it.linea || lineaChica(prod),
           precio: precio ? { texto: precio.texto, unidad: precio.unidad === 'c/u' ? '' : precio.unidad, antes: precio.antes } : null,
-          frase: it.frase || prod.frase || fraseSugerida(prod.categoria), foto: prod.foto, granel: prod.granel, sello: precio?.antes ? 'Oferta' : null,
+          frase: it.frase || prod.frase || fraseSugerida(prod.categoria), foto: prod.foto, granel: prod.granel, sello: precio?.antes ? c.tema.texto('selloOferta') : null,
         }
       }),
       cierre(d.cierre.titulo, d.cierre.bajada),
@@ -71,9 +72,9 @@ function escenasPromo(d: PromoCargada): EscenaVideo[] {
     }
   })
   return [
-    { tipo: 'portada', titulo: [d.promo.titulo || 'PROMOCIONES'], vigencia: textoVigencia(d.promo.desde, d.promo.hasta), fotos, texto: 'Precios especiales en Sabor y Aroma', boton: 'Ver promos →' },
+    { tipo: 'portada', titulo: [d.promo.titulo || 'PROMOCIONES'], vigencia: textoVigencia(d.promo.desde, d.promo.hasta), fotos, texto: d.tema.texto('videoTexto'), boton: d.tema.texto('videoBoton') },
     ...filas,
-    { tipo: 'cierre', titulo: ['¡Aprovechalas!'], bajada: `${textoVigencia(d.promo.desde, d.promo.hasta).toLowerCase()} · sin mínimo de compra` },
+    { tipo: 'cierre', titulo: [d.tema.texto('videoCierre')], bajada: `${textoVigencia(d.promo.desde, d.promo.hasta).toLowerCase()} · sin mínimo de compra` },
   ]
 }
 
@@ -81,27 +82,38 @@ export type VideoArmado = { html: string; total: number; omitidas: number; huell
 
 /** El HTML del video de una pieza en un formato (vista: se reproduce solo en la pantalla). */
 export async function videoDe(tipo: 'carrusel' | 'promo', id: number, formato: FormatoVideo, vista = false): Promise<VideoArmado | null> {
-  const config = await leerConfig()
-  const fv = FORMATOS_VIDEO[formato]
-  let tema: TemaVideo, escenas: EscenaVideo[], semilla: number, anim
   if (tipo === 'carrusel') {
     const c = await cargarCarrusel(id)
-    if (!c) return null
+    return c ? videoDeCargado({ tipo, c }, formato, vista) : null
+  }
+  const d = await cargarPromo(id)
+  return d ? videoDeCargado({ tipo, d }, formato, vista) : null
+}
+
+/** Lo mismo con la pieza ya cargada (también sirve para la vista previa de un diseño, con una pieza de muestra). */
+export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCargado } | { tipo: 'promo'; d: PromoCargada }, formato: FormatoVideo, vista = false): Promise<VideoArmado> {
+  const config = await leerConfig()
+  const fv = FORMATOS_VIDEO[formato]
+  let tema: TemaVideo, diseno: Tema, escenas: EscenaVideo[], semilla: number, anim
+  if (pieza.tipo === 'carrusel') {
+    const { c } = pieza
     tema = c.carrusel.estilo
+    diseno = c.tema
     escenas = escenasCarrusel(c)
     semilla = c.carrusel.id * 7919
     anim = limpiarAnimacion(c.carrusel.animacion ?? ANIMACION_INICIAL, { ...ANIMACION_INICIAL, ...config.creacion.animacion })
   } else {
-    const d = await cargarPromo(id)
-    if (!d) return null
+    const { d } = pieza
     tema = 'promo'
+    diseno = d.tema
     escenas = escenasPromo(d)
     semilla = d.promo.id * 7919
     anim = limpiarAnimacion(d.promo.animacion ?? ANIMACION_INICIAL, { ...ANIMACION_INICIAL, ...config.creacion.animacion })
   }
   // La historia en video es más corta: su duración es la menor entre la elegida y la de su formato
   const maximo = formato === 'historiaVideo' ? Math.min(anim.duracion, fv.duracion) : anim.duracion
-  const r = htmlVideo({ tema, escenas, ancho: fv.ancho, alto: fv.alto, maximo, ritmo: anim.ritmo, variante: anim.variante, semilla, contacto: config.contacto, qr: qrDataUri(`https://${config.contacto.web}`), vista })
-  const sinReloj = vista ? htmlVideo({ tema, escenas, ancho: fv.ancho, alto: fv.alto, maximo, ritmo: anim.ritmo, variante: anim.variante, semilla, contacto: config.contacto, qr: qrDataUri(`https://${config.contacto.web}`), vista: false }).html : r.html
+  const opciones = { tema, diseno, escenas, ancho: fv.ancho, alto: fv.alto, maximo, ritmo: anim.ritmo, variante: anim.variante, semilla, contacto: config.contacto, qr: qrDataUri(`https://${config.contacto.web}`) }
+  const r = htmlVideo({ ...opciones, vista })
+  const sinReloj = vista ? htmlVideo({ ...opciones, vista: false }).html : r.html
   return { html: r.html, total: r.total, omitidas: r.omitidas, huella: huellaDe([sinReloj, String(anim.musicaId ?? ''), String(anim.portada)]), musicaId: anim.musicaId, portada: Math.min(anim.portada, Math.max(0, r.total - 0.1)), ancho: fv.ancho, alto: fv.alto }
 }

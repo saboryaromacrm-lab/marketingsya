@@ -1,3 +1,4 @@
+import { temaDe } from '@/lib/disenos/reglas'
 import { describe, expect, it } from 'vitest'
 import { limpiarAnimacion, limpiarFormatosCarrusel, planTiempos, videosDe } from '../tipos'
 import { htmlVideo, type EscenaVideo } from '../escenas'
@@ -77,7 +78,7 @@ describe('HTML del video', () => {
 describe('historia desde una placa', () => {
   it('pasa la placa a 1080×1920 con franjas arriba y abajo', () => {
     const placa = '<!doctype html><html><head><meta name="pieza-tamano" content="1080x1350"></head><body><div class="placa"></div></body></html>'
-    const h = envolverHistoria(placa, 'nutriofertas', contacto)
+    const h = envolverHistoria(placa, 'nutriofertas', contacto, temaDe('nutriofertas'))
     expect(h).toContain('content="1080x1920"')
     expect(h).toContain('NutriOfertas de la semana')
     expect(h).toContain('Pedí por WhatsApp 370 462-1563')
