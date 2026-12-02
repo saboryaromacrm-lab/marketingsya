@@ -6,6 +6,7 @@ import { urlMedia } from '@/lib/media'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { detalleBase, pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
+import { hojasIA } from './plantilla-ia-hojas'
 import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
 import { qrDataUri } from '@/lib/piezas/qr'
@@ -103,8 +104,10 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     qr: qrDataUri(`https://${c.contacto.web}`),
     tema: c.tema,
   }
+  // Diseño nuevo con IA (Destacados con distribución propia): la historia es la envoltura de siempre
+  const plantilla = c.carrusel.estilo === 'hojas' ? c.tema.ajustes.plantilla : undefined
   // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba)
-  if (historia && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) return aplicarTema(historiaHojas(ctx), c.tema)
-  const html = htmlPlaca(ctx)
+  if (historia && !plantilla && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) return aplicarTema(historiaHojas(ctx), c.tema)
+  const html = plantilla ? hojasIA(ctx, plantilla) : htmlPlaca(ctx)
   return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema)
 }

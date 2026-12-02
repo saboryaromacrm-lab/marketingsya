@@ -5,6 +5,7 @@
 // escribiendo los colores de los diseños aprobados y acá se reemplazan por los elegidos.
 
 import type { EstiloCarrusel } from '@/lib/db/esquema'
+import { leerPlantilla, type PlantillaIA } from './plantilla-ia'
 
 export type BaseDiseno = EstiloCarrusel | 'promo'
 export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'hojas', 'promo']
@@ -61,7 +62,7 @@ export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
 }
 
 type DefTexto = { clave: string; nombre: string; defecto: string; max: number }
-type DefBase = {
+export type DefBase = {
   nombre: string
   grupoFondo: GrupoFondo
   fondo: string
@@ -153,6 +154,16 @@ export const DEF_BASES: Record<BaseDiseno, DefBase> = {
   },
 }
 
+/**
+ * La definición que vale para un diseño: la de su base o, si es un diseño nuevo de la IA (Destacados con
+ * distribución propia), con sus textos fijos y sin los adornos ni los fondos de Hojas (los pone la IA).
+ */
+export function defDe(base: BaseDiseno, plantilla?: PlantillaIA | null): DefBase {
+  const d = DEF_BASES[base]
+  if (!plantilla) return d
+  return { ...d, nombre: 'Diseño nuevo con IA', adornos: [], textos: [...plantilla.textos, HISTORIA('Elegidos de la semana')] }
+}
+
 export const ESCALA = { titulo: { min: 0.8, max: 1.3 }, precio: { min: 0.8, max: 1.4 } }
 
 export type Ajustes = {
@@ -165,10 +176,12 @@ export type Ajustes = {
   escalaPrecio: number
   adornos: Record<string, boolean>
   textos: Record<string, string>
+  /** Solo los diseños nuevos con IA (base Destacados): la distribución que escribió la IA, ya limpia. */
+  plantilla?: PlantillaIA
 }
 
-export function ajustesIniciales(base: BaseDiseno): Ajustes {
-  const d = DEF_BASES[base]
+export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | null): Ajustes {
+  const d = defDe(base, plantilla)
   return {
     destacado: d.roles.destacado,
     principal: d.roles.principal,
@@ -179,6 +192,7 @@ export function ajustesIniciales(base: BaseDiseno): Ajustes {
     escalaPrecio: 1,
     adornos: Object.fromEntries(d.adornos.map((a) => [a.clave, true])),
     textos: Object.fromEntries(d.textos.map((t) => [t.clave, t.defecto])),
+    ...(plantilla ? { plantilla } : {}),
   }
 }
 
@@ -187,9 +201,10 @@ const escala = (v: unknown, r: { min: number; max: number }) =>
 
 /** Toma solo lo conocido, con el tipo y el largo correctos; lo que falta o no sirve queda como el diseño aprobado. */
 export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
-  const d = DEF_BASES[base]
-  const ini = ajustesIniciales(base)
   const v = valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : {}
+  const plantilla = base === 'hojas' ? leerPlantilla(v.plantilla) : null
+  const d = defDe(base, plantilla)
+  const ini = ajustesIniciales(base, plantilla)
   const ad = v.adornos && typeof v.adornos === 'object' ? (v.adornos as Record<string, unknown>) : {}
   const tx = v.textos && typeof v.textos === 'object' ? (v.textos as Record<string, unknown>) : {}
   return {
@@ -205,6 +220,7 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
       const x = typeof tx[t.clave] === 'string' ? (tx[t.clave] as string).replace(/\s+/g, ' ').trim().slice(0, t.max) : ''
       return [t.clave, x || t.defecto]
     })),
+    ...(plantilla ? { plantilla } : {}),
   }
 }
 
@@ -224,7 +240,7 @@ export type Tema = {
 
 export function temaDe(base: BaseDiseno, ajustes?: unknown): Tema {
   const a = limpiarAjustes(base, ajustes)
-  const d = DEF_BASES[base]
+  const d = defDe(base, a.plantilla)
   return {
     base,
     ajustes: a,
@@ -245,7 +261,7 @@ export function cssTitulos(tema: Tema): string {
 }
 
 // Textos de título que no llevan la familia en el atributo style (van por clase en el video, la historia y el flyer)
-const SELECTOR_TITULOS = '[style*="Titulos"], .linea, h1, h2, .kicker, .etiqueta, .sello-in b, .h-arriba b, .oferta, .pestana'
+const SELECTOR_TITULOS = '[style*="Titulos"], .titulo, .linea, h1, h2, .kicker, .etiqueta, .sello-in b, .h-arriba b, .oferta, .pestana'
 const PAPEL = "url('/piezas/papel.svg')"
 const PINCEL = { verde: '/piezas/pincel-verde.svg', lima: '/piezas/pincel-lima.svg' }
 
@@ -258,7 +274,8 @@ export function reemplazosDe(tema: Tema): [string, string][] {
     if (a[rol] !== d.roles[rol]) pares.push([COLORES[d.roles[rol]], COLORES[a[rol]]])
   }
   // El flyer pinta su fondo liso él mismo (un reemplazo de #FFFFFF cambiaría también las letras blancas)
-  if (d.grupoFondo !== 'liso' && a.fondo !== d.fondo) {
+  // Los diseños de la IA traen su propio fondo (sin la perilla «Fondo»)
+  if (d.grupoFondo !== 'liso' && a.fondo !== d.fondo && !a.plantilla) {
     const de = FONDOS[d.grupoFondo][d.fondo]
     const a2 = FONDOS[d.grupoFondo][a.fondo]
     de.colores.forEach((c, i) => pares.push([c, a2.colores[i]]))
@@ -289,8 +306,9 @@ export function aplicarTema(html: string, tema: Tema): string {
 
 /** Renglón para el historial de versiones: qué cambió respecto de la anterior. */
 export function describirCambios(base: BaseDiseno, antes: Ajustes, despues: Ajustes): string {
-  const d = DEF_BASES[base]
+  const d = defDe(base, despues.plantilla)
   const c: string[] = []
+  if (JSON.stringify(antes.plantilla ?? null) !== JSON.stringify(despues.plantilla ?? null)) c.push('distribución')
   if (antes.fondo !== despues.fondo) c.push(`fondo ${FONDOS[d.grupoFondo][despues.fondo].nombre.toLowerCase()}`)
   if (antes.destacado !== despues.destacado) c.push(`destacado ${NOMBRE_COLOR[despues.destacado].toLowerCase()}`)
   if (antes.principal !== despues.principal) c.push(`principal ${NOMBRE_COLOR[despues.principal].toLowerCase()}`)

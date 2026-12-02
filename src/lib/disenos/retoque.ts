@@ -2,6 +2,7 @@ import 'server-only'
 import { leerConfig } from '@/lib/configuracion'
 import { llamarClaude } from '@/lib/ia/claude'
 import { sistemaMarca } from '@/lib/ia/contexto'
+import { instruccionesNuevo } from './captura-reglas'
 import { aplicarRetoque, describirPerillas, esquemaRetoque, type RespuestaRetoque, type Retoque } from './retoque-reglas'
 import { limpiarAjustes, type BaseDiseno } from './reglas'
 
@@ -20,10 +21,11 @@ export async function retocarDiseno(base: BaseDiseno, actuales: unknown, frase: 
   const a = limpiarAjustes(base, actuales)
   const { json } = await llamarClaude<RespuestaRetoque>({
     tipo: 'retoque',
-    system: [sistemaMarca(c), INSTRUCCIONES],
+    system: [sistemaMarca(c), INSTRUCCIONES, ...(a.plantilla ? [`Reglas de la distribución de los diseños de la IA:\n${instruccionesNuevo()}`] : [])],
     mensajes: [{ role: 'user', content: `${describirPerillas(base, a)}\n\nPedido: «${frase.trim().slice(0, 400)}»` }],
-    esquema: esquemaRetoque(base),
-    maxTokens: 3000,
+    esquema: esquemaRetoque(base, a),
+    // Los diseños de la IA pueden devolver la distribución entera (más larga y más cara)
+    ...(a.plantilla ? { tipo: 'retoqueIA' as const, maxTokens: 20000 } : { maxTokens: 3000 }),
   })
   return aplicarRetoque(base, a, json ?? {})
 }

@@ -229,6 +229,9 @@ export async function borrarDiseno(id: number): Promise<Resultado> {
   if (usos) return { error: `Lo usa${usos === 1 ? ' 1 pieza' : `n ${usos} piezas`}: cambiales el diseño o ocultalo en lugar de borrarlo.` }
   const { limpiarMiniaturasDe } = await import('./miniaturas')
   await limpiarMiniaturasDe(id, null)
+  // Y las capturas de las que salió (son privadas: no quedan sueltas)
+  const { borrarCapturasDe } = await import('./captura')
+  await borrarCapturasDe(id)
   await db.delete(disenos).where(eq(disenos.id, id))
   return { ok: true }
 }

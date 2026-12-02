@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Cabecera } from '@/components/Cabecera'
 import { Icono } from '@/components/Icono'
 import { Aviso } from '@/components/Aviso'
 import { Buscador, MiniPlaca, VistaPlaca, type FormatoVista } from '@/components/piezas/Editor'
-import { COLORES, DEF_BASES, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
+import { COLORES, defDe, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
 import { FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
 import { imagenMini } from '@/lib/miniaturas'
 import { buscarParaPromo } from '../../../promos/acciones'
@@ -16,25 +17,26 @@ import { PanelRevision, type AvisoElegido } from './PanelRevision'
 import { PanelRetoque, type Propuesta } from './Retoque'
 import { notaRetoque } from '@/lib/disenos/retoque-reglas'
 import type { DisponibilidadIA } from '@/lib/ia/disponibilidad'
-import { accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
+import { accionAprobarCaptura, accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
 
 type Diseno = { id: number; base: BaseDiseno; variante: string; nombre: string; origen: 'original' | 'copia' | 'ia'; oculto: boolean; deEntrada: boolean; version: number }
 type Version = { numero: number; nota: string; creadoEn: string; ajustes: Ajustes }
 type Producto = { id: number; nombre: string; foto: string | null; tipo: string }
 type Placa = { n: number; nombre: string; formato: 'feed' | 'historia' | 'uno' }
 type Vista = 'placas' | 'historia' | FormatoVideo
+type CapturaDiseno = { id: number; imagenes: number; modo: 'ajustar' | 'nuevo'; explicacion: string; avisos: string[] }
 
 // JSON → base64url, para mandar a la vista previa los ajustes que todavía no se guardaron
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
 const pct = (x: number) => `${Math.round(x * 100)} %`
 
-export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia }: {
+export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia, captura }: {
   diseno: Diseno; versiones: Version[]; actual: Ajustes; usos: number
   productosIniciales: Producto[]; placasIniciales: Placa[]; listaId: number; revisiones: Revisiones; ia: DisponibilidadIA
+  captura: CapturaDiseno | null
 }) {
   const router = useRouter()
-  const def = DEF_BASES[diseno.base]
   const editable = diseno.origen !== 'original'
   const [ajustes, setAjustes] = useState(actual)
   const [guardados, setGuardados] = useState(actual)
@@ -52,10 +54,15 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   // Retoque escrito: lo que propone la IA se ve en la vista; «Antes» muestra cómo estaba
   const [propuesta, setPropuesta] = useState<Propuesta | null>(null)
   const [verAntes, setVerAntes] = useState(false)
+  // Diseños que salieron de una captura: se ve al lado de la vista para comparar (de entrada, mientras está oculto)
+  const [conCaptura, setConCaptura] = useState(!!captura && diseno.oculto)
+  const [capturaVista, setCapturaVista] = useState(0)
 
   // Cuando se guarda una versión, la página vuelve con los ajustes nuevos
   useEffect(() => { setGuardados(actual); setAjustes(actual); setPropuesta(null); setVerAntes(false) }, [actual])
 
+  // Los diseños nuevos de la IA tienen su propia distribución: sin fondo ni adornos de la base, con sus textos fijos
+  const def = defDe(diseno.base, ajustes.plantilla)
   const cambiado = JSON.stringify(ajustes) !== JSON.stringify(guardados)
   const cambiar = (p: Partial<Ajustes>) => { setVerVersion(null); setVerAntes(false); setAjustes((a) => ({ ...a, ...p })) }
 
@@ -67,10 +74,14 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
     const p = new URLSearchParams()
     if (productos.length) p.set('productos', productos.map((x) => x.id).join(','))
     if (verVersion) p.set('v', String(verVersion))
-    else if (JSON.stringify(enVista) !== JSON.stringify(guardados)) p.set('a', b64(JSON.stringify(enVista)))
-    else p.set('v', String(diseno.version))
+    else if (JSON.stringify(enVista) !== JSON.stringify(guardados)) {
+      // La distribución de la IA no viaja en la dirección (es larga): la propuesta va por su clave; si no, la guardada
+      const { plantilla, ...resto } = enVista
+      p.set('a', b64(JSON.stringify(resto)))
+      if (plantilla && propuesta?.plantillaClave && JSON.stringify(plantilla) !== JSON.stringify(guardados.plantilla)) p.set('pl', propuesta.plantillaClave)
+    } else p.set('v', String(diseno.version))
     return p.toString()
-  }, [productos, verVersion, enVista, guardados, diseno.version])
+  }, [productos, verVersion, enVista, guardados, diseno.version, propuesta])
 
   const placa = placas[Math.min(elegida, placas.length - 1)]
   const esPromo = diseno.base === 'promo'
@@ -92,7 +103,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
     else { if (exito) setAviso(exito); router.refresh() }
   })
 
-  const textoDeTipo = esPromo ? 'promos' : `carruseles ${def.nombre}`
+  const textoDeTipo = esPromo ? 'promos' : ajustes.plantilla ? 'carruseles Destacados (distribución hecha con IA)' : `carruseles ${def.nombre}`
   return (
     <>
       <Cabecera
@@ -101,6 +112,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
         miga={[{ texto: 'Creación', href: '/creacion' }, { texto: 'Diseños', href: '/creacion/disenos' }, { texto: diseno.nombre }]}
         acciones={
           <>
+            <Link prefetch={false} className="btn" href={`/creacion/disenos/importar?diseno=${diseno.id}`}><Icono nombre="add_photo_alternate" />Ajustar con una captura</Link>
             <button className="btn" disabled={ocupado} onClick={() => hacer(() => accionDuplicar(diseno.id))}><Icono nombre="content_copy" />Duplicar</button>
             {editable && <button className="btn btn-pri" disabled={ocupado || !cambiado} onClick={() => hacer(() => accionGuardarVersion(diseno.id, ajustes), 'Se guardó la versión nueva.')}><Icono nombre="save" />Guardar versión</button>}
           </>
@@ -128,7 +140,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
           <div className="editor-diseno">
             {/* ---------- perillas ---------- */}
             <div className="editor-diseno-izquierda">
-            <PanelRetoque disenoId={diseno.id} ajustes={ajustes} ia={ia} editable={editable} propuesta={propuesta} verAntes={verAntes} ocupado={ocupado}
+            <PanelRetoque disenoId={diseno.id} ajustes={ajustes} ia={ia} deIA={!!ajustes.plantilla} editable={editable} propuesta={propuesta} verAntes={verAntes} ocupado={ocupado}
               alProponer={(p) => { setVerAntes(false); setVerVersion(null); setPropuesta(p); setAjustes(p.retoque.ajustes) }}
               alVerAntes={setVerAntes}
               alGuardar={() => propuesta && hacer(() => accionGuardarVersion(diseno.id, propuesta.retoque.ajustes, notaRetoque(propuesta.frase)), 'Se guardó la versión nueva con el retoque.')}
@@ -136,7 +148,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
             <section className="tarjeta editor-ajustes" aria-label="Ajustes del diseño">
               <Colores titulo="Color destacado" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.destacado].toLowerCase()} del diseño aprobado`} valor={ajustes.destacado} alCambiar={(c) => cambiar({ destacado: c })} />
               <Colores titulo="Color principal" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.principal].toLowerCase()}`} valor={ajustes.principal} alCambiar={(c) => cambiar({ principal: c })} />
-              <div className="campo">
+              {!ajustes.plantilla && <div className="campo">
                 <span className="rotulo-columna">Fondo</span>
                 <div className="muestras">
                   {Object.entries(FONDOS[def.grupoFondo]).map(([k, f]) => (
@@ -145,7 +157,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
                     </button>
                   ))}
                 </div>
-              </div>
+              </div>}
               <div className="campo">
                 <span className="rotulo-columna">Letra de los títulos</span>
                 <div className="segmentado" role="radiogroup" aria-label="Letra de los títulos">
@@ -155,12 +167,12 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
               </div>
               <Deslizador titulo="Tamaño de títulos y nombres" valor={ajustes.escalaTitulo} rango={ESCALA.titulo} alCambiar={(v) => cambiar({ escalaTitulo: v })} />
               {def.conPrecio && <Deslizador titulo="Tamaño del precio" valor={ajustes.escalaPrecio} rango={ESCALA.precio} alCambiar={(v) => cambiar({ escalaPrecio: v })} />}
-              <div className="campo">
+              {def.adornos.length > 0 && <div className="campo">
                 <span className="rotulo-columna">Adornos</span>
                 {def.adornos.map((a) => (
                   <label key={a.clave} className="casilla-texto"><input type="checkbox" checked={ajustes.adornos[a.clave] !== false} onChange={(e) => cambiar({ adornos: { ...ajustes.adornos, [a.clave]: e.target.checked } })} /><span>{a.nombre}</span></label>
                 ))}
-              </div>
+              </div>}
               <div className="campo">
                 <span className="rotulo-columna">Textos fijos</span>
                 {def.textos.map((t) => (
@@ -172,7 +184,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
                   </label>
                 ))}
               </div>
-              <p className="texto-chico">Logo, tienda, WhatsApp e Instagram van siempre y no se tocan. Los colores son solo los de la marca.</p>
+              <p className="texto-chico">Logo, tienda, WhatsApp e Instagram van siempre y no se tocan. Los colores son solo los de la marca.{ajustes.plantilla ? ' La distribución la armó la IA: para cambiarla (mover la foto, otro fondo), pedilo en «Retoque escrito».' : ''}</p>
             </section>
             </div>
 
@@ -187,6 +199,20 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
               {verVersion && <p className="texto-chico">Mirando la versión {verVersion}. <button className="enlace" onClick={() => setVerVersion(null)}>Volver a la actual</button></p>}
               {avisoElegido && (
                 <p className="texto-chico">Mirando el aviso de <b>{avisoElegido.nombre}</b> (versión guardada, con los productos de la prueba). <button className="enlace" onClick={() => setAvisoElegido(null)}>Volver a la vista</button></p>
+              )}
+              {captura && (
+                <label className="casilla-texto"><input type="checkbox" checked={conCaptura} onChange={(e) => setConCaptura(e.target.checked)} /><span>Ver la captura al lado</span></label>
+              )}
+              <div className={captura && conCaptura ? 'comparar-captura' : undefined}>
+              {captura && conCaptura && (
+                <figure className="comparar-captura-imagen">
+                  <img src={`/api/disenos/capturas/${captura.id}/${capturaVista}`} alt="La captura" />
+                  {captura.imagenes > 1 && (
+                    <figcaption className="fila-chips">
+                      {Array.from({ length: captura.imagenes }, (_, i) => <button key={i} type="button" className={`btn btn-chico ${i === capturaVista ? 'btn-pri' : ''}`} onClick={() => setCapturaVista(i)}>Captura {i + 1}</button>)}
+                    </figcaption>
+                  )}
+                </figure>
               )}
               <div className="editor-vista">
                 {avisoElegido ? <VistaPlaca ruta={avisoElegido.ruta} formato={avisoElegido.formato} marcas={avisoElegido.problema.caja ? [avisoElegido.problema.caja] : []} />
@@ -204,12 +230,37 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
                   </div>
                 )}
               </div>
+              </div>
               {vista === 'reel' && <p className="texto-chico">Así se ve el reel ({FORMATOS_VIDEO.reel.ancho}×{FORMATOS_VIDEO.reel.alto}). Los videos solo toman colores, letra, adornos y textos.</p>}
 
             </section>
 
             {/* ---------- datos, acciones y versiones ---------- */}
             <aside className="editor-lado-diseno">
+              {captura && (
+                <section className="tarjeta captura-diseno" aria-label="Captura de la que salió">
+                  <span className="rotulo-columna"><Icono nombre="photo_library" tamano={16} /> {captura.modo === 'nuevo' ? 'Diseño nuevo desde la captura' : 'Ajustado desde la captura'}</span>
+                  <div className="captura-imagenes">
+                    {Array.from({ length: captura.imagenes }, (_, i) => (
+                      <a key={i} href={`/api/disenos/capturas/${captura.id}/${i}`} target="_blank" rel="noreferrer" title="Ver la captura entera">
+                        <img src={`/api/disenos/capturas/${captura.id}/${i}`} alt={`Captura ${i + 1}`} />
+                      </a>
+                    ))}
+                  </div>
+                  {captura.explicacion && <p className="texto-chico">{captura.explicacion}</p>}
+                  {captura.avisos.map((a, i) => <p key={i} className="texto-chico retoque-no"><Icono nombre="info" tamano={14} /> {a}</p>)}
+                  <p className="texto-chico">Solo se toman la distribución, los colores (llevados a los de la marca) y el estilo: nunca el logo ni los textos de la captura.</p>
+                  {diseno.oculto ? (
+                    <>
+                      <p className="texto-chico"><b>Está oculto</b> hasta que lo apruebes: compará y, si te gusta, mostralo para usarlo en las piezas.</p>
+                      <div className="fila-chips">
+                        <button className="btn btn-chico btn-pri" disabled={ocupado} onClick={() => hacer(() => accionAprobarCaptura(diseno.id), 'Listo: ya se puede elegir en las piezas.')}><Icono nombre="check" tamano={16} />Aprobar y mostrar</button>
+                        {usos === 0 && <button className="btn btn-chico" disabled={ocupado} onClick={() => { if (confirm('¿Descartar este diseño? Se borran el diseño y la captura.')) hacer(() => accionBorrar(diseno.id)) }}><Icono nombre="delete" tamano={16} />Descartar</button>}
+                      </div>
+                    </>
+                  ) : <p className="texto-chico">Aprobado: se puede elegir en las piezas.</p>}
+                </section>
+              )}
               <PanelRevision disenoId={diseno.id} inicial={revisiones} cambiado={cambiado} elegido={avisoElegido} alElegir={setAvisoElegido} />
               <div className="tarjeta productos-prueba">
                 <span className="rotulo-columna">Productos de prueba</span>

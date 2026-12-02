@@ -10,12 +10,14 @@ import type { Ajustes } from '@/lib/disenos/reglas'
 import type { Retoque as ResultadoRetoque } from '@/lib/disenos/retoque-reglas'
 import { accionRetocar } from '../acciones'
 
-export type Propuesta = { frase: string; retoque: ResultadoRetoque; antes: Ajustes }
+export type Propuesta = { frase: string; retoque: ResultadoRetoque; antes: Ajustes; plantillaClave: string | null }
 
 const EJEMPLOS = ['Títulos más grandes y fondo crema', 'Todo en verde, sin naranja', 'Letra angosta en mayúscula', 'Sin adornos, más limpio']
+// En los diseños de la IA también se puede cambiar la distribución
+const EJEMPLOS_IA = ['La foto más grande', 'Fondo crema liso', 'El título más arriba', 'Letra angosta en mayúscula']
 
-export function PanelRetoque({ disenoId, ajustes, ia, editable, propuesta, verAntes, ocupado, alProponer, alVerAntes, alGuardar, alDescartar }: {
-  disenoId: number; ajustes: Ajustes; ia: DisponibilidadIA; editable: boolean; propuesta: Propuesta | null; verAntes: boolean; ocupado: boolean
+export function PanelRetoque({ disenoId, ajustes, ia, deIA, editable, propuesta, verAntes, ocupado, alProponer, alVerAntes, alGuardar, alDescartar }: {
+  disenoId: number; ajustes: Ajustes; ia: DisponibilidadIA; deIA: boolean; editable: boolean; propuesta: Propuesta | null; verAntes: boolean; ocupado: boolean
   alProponer: (p: Propuesta) => void; alVerAntes: (v: boolean) => void; alGuardar: () => void; alDescartar: () => void
 }) {
   const [frase, setFrase] = useState('')
@@ -29,7 +31,7 @@ export function PanelRetoque({ disenoId, ajustes, ia, editable, propuesta, verAn
     if ('error' in r) return setError(r.error ?? 'No se pudo.')
     // Sin cambios: no hay nada que comparar ni guardar
     if (r.retoque.cambios === 'sin cambios') return setNada(r.retoque.noSePuede || 'La IA no encontró nada para cambiar con las perillas de este diseño.')
-    alProponer({ frase, retoque: r.retoque, antes: ajustes })
+    alProponer({ frase, retoque: r.retoque, antes: ajustes, plantillaClave: r.plantillaClave })
   })
 
   return (
@@ -37,11 +39,11 @@ export function PanelRetoque({ disenoId, ajustes, ia, editable, propuesta, verAn
       <span className="rotulo-columna"><Icono nombre="auto_awesome" tamano={16} /> Retoque escrito</span>
       {!propuesta ? (
         <>
-          <p className="texto-chico">Escribí qué querés cambiar y la IA mueve las perillas por vos. Después lo comparás y decidís.</p>
+          <p className="texto-chico">{deIA ? 'Escribí qué querés cambiar y la IA mueve las perillas o la distribución (la foto, el fondo, dónde va cada texto). Después lo comparás y decidís.' : 'Escribí qué querés cambiar y la IA mueve las perillas por vos. Después lo comparás y decidís.'}</p>
           <textarea className="input area" rows={2} maxLength={400} value={frase} placeholder="Por ejemplo: títulos más grandes y fondo crema" aria-label="Qué querés cambiar"
             onChange={(e) => setFrase(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && frase.trim().length >= 3) pedir() }} />
           <div className="fila-chips">
-            {EJEMPLOS.map((x) => <button key={x} type="button" className="chip chip-editable" onClick={() => setFrase(x)}>{x}</button>)}
+            {(deIA ? EJEMPLOS_IA : EJEMPLOS).map((x) => <button key={x} type="button" className="chip chip-editable" onClick={() => setFrase(x)}>{x}</button>)}
           </div>
           <button className="btn btn-chico boton-ia" disabled={!ia.disponible || pensando || frase.trim().length < 3} title={ia.motivo ?? ''} onClick={pedir}>
             <Icono nombre={pensando ? 'sync' : 'auto_awesome'} className={pensando ? 'girando' : ''} tamano={16} />

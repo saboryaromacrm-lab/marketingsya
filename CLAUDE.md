@@ -523,6 +523,35 @@ Poner contador visible y corte automático al llegar al tope.
     que duplicar. Si la IA no cambia nada, lo dice en lugar de proponer. Tipo de pedido `retoque` (~US$ 0,03 con Opus), dentro del tope de texto.
   - Pruebas: 5 de reglas (`retoque.test.ts`) y una de punta a punta (23 de 23) contra el servidor que imita la IA.
 
+- **Importar captura (parte 2, paso 3), hecho el 02/12/2026:**
+  - **Pantalla** `/creacion/disenos/importar` (botón «Importar captura» en Diseños y «Ajustar con una captura» en el editor de un diseño):
+    qué hacer, de 1 a 3 capturas (JPG, PNG o WebP, hasta 10 MB; el celular las achica antes de subir a ~1,15 megapíxeles) y qué le gusta
+    a Lucas (opcional). Se suben por `POST /api/disenos/capturas` (multipart), se guardan en JPEG en `MEDIA_DIR/privado/capturas/` y van
+    a la cola **`ia-disenos`** (pg-boss, aparte del render). La pantalla sigue el pedido cada 2 s y, cuando está, lleva al diseño.
+    Tabla `capturas_ia` (migración 0018): modo, diseño de origen, archivos, pedido, estado, error, diseño que salió, explicación, avisos y costo.
+  - **Privadas:** `/media` y `/media/mini` no sirven nada de `privado/` (`esPrivada` en `src/lib/media.ts`); se ven con sesión por
+    `/api/disenos/capturas/N/i`. Al descartar o borrar el diseño se borran las capturas; las que no dieron diseño, a los 7 días (limpieza de cada hora).
+  - **Modo «ajustar»** (~US$ 0,05, tipo `capturaAjuste`): la IA mira la captura y mueve las perillas de un diseño (mismo esquema que el retoque).
+    Sale una **copia oculta** («… · captura»); el original no se toca. Lo que no se puede con perillas se dice y sugiere el modo nuevo.
+  - **Modo «nuevo»** (~US$ 0,35, tipo `capturaNuevo`): la IA escribe una **distribución nueva** para Destacados (base `hojas`, origen `ia`,
+    oculto): fondo, CSS y el HTML de las 4 placas (portada, uno, trío y cierre) con lugares `{{…}}` (`src/lib/disenos/plantilla-ia.ts`) y sus
+    textos fijos (`{{t:clave}}`, se editan como los de cualquier diseño). Queda en `ajustes.plantilla` y la dibuja `hojasIA`
+    (`src/lib/carruseles/plantilla-ia-hojas.ts`) con el mismo contenido que Hojas; la historia es la envoltura de siempre. Sin videos.
+  - **Lo que escribe la IA pasa siempre por `limpiarPlantilla`** (también al leerlo de la base; limpiar dos veces da lo mismo): solo etiquetas
+    de texto y SVG simple, sin eventos ni enlaces ni imágenes, CSS sin @reglas ni imágenes de afuera (solo papel y pincel nuestros), colores
+    llevados al más parecido de la marca (hex, rgb, hsl y nombres, con su transparencia), letras solo las nuestras, títulos grandes con la
+    perilla de tamaño, y **ningún texto propio**: lo que no es un lugar se borra (así nunca se copia el texto ni el logo de la captura).
+    Foto, precio, QR, logo y pie con contacto los ponemos nosotros. Cada caja de texto se achica sola (AJUSTE) y en «uno» y portada no tapa
+    el producto. Si falta un lugar obligatorio (foto, nombre, precio, QR, tienda, WhatsApp…) no se crea el diseño y se avisa.
+  - **Seguridad extra:** las placas de la IA llevan `<meta name="pieza-ia">` y `respuestaHtml` les agrega una política (CSP) que solo deja correr
+    el script del ajuste (por su huella sha256), sin conexiones ni recursos de afuera.
+  - **Aprobar:** el editor del diseño muestra la captura **al lado de la vista** («Ver la captura al lado», de entrada mientras está oculto), la
+    explicación de la IA y «Aprobar y mostrar» / «Descartar» (borra diseño y captura). Pasa sola por la prueba de desbordes.
+  - **Retoques de los diseños de la IA** (~US$ 0,20, tipo `retoqueIA`): además de las perillas, la IA puede devolver la distribución entera
+    cambiada («la foto más grande», «fondo crema liso»); si viene incompleta queda la de antes y se avisa. Sin perillas de fondo ni adornos.
+    La distribución propuesta no viaja en la dirección de la vista (es larga): queda en memoria (`disenos/borradores.ts`) y se pide con `?pl=`.
+  - Pruebas: 15 de reglas (`plantilla-ia.test.ts`, con intentos de meter scripts) y una de punta a punta (57 de 57) contra el servidor que
+    imita la IA (diseño nuevo, incompleto, ajustar, retoque con distribución, aprobar, descartar, privacidad y celular).
 - **Diseños, parte 3: estilo «Hojas y letra grande», hecho el 02/12/2026** (el de la prueba inspirada en la grilla que pasó Lucas, con su marca):
   - **4.º estilo de carrusel** (`hojas`, `src/lib/carruseles/plantilla-hojas.ts`): fondo verde claro con ramas de hojas, títulos enormes en la
     letra angosta (Barlow Condensed) en mayúscula, foto grande con fondo blanco fundido (`mix-blend-mode: multiply`). **Sin videos** (lo pidió

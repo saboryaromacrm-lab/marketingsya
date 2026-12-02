@@ -254,6 +254,30 @@ export const disenosVersiones = pgTable(
   (t) => [primaryKey({ columns: [t.disenoId, t.numero] })],
 )
 
+// Capturas que sube Lucas para que la IA arme un diseño (Creación › Diseños › Importar captura):
+// «ajustar» mueve las perillas de un diseño que ya existe; «nuevo» escribe una distribución nueva para Destacados.
+// Las imágenes van a MEDIA_DIR/privado/capturas (nunca se sirven en /media). El diseño que sale queda oculto hasta aprobarlo.
+export type ModoCaptura = 'ajustar' | 'nuevo'
+export type EstadoCaptura = 'en_cola' | 'corriendo' | 'lista' | 'error'
+export const capturasIa = pgTable('capturas_ia', {
+  id: serial('id').primaryKey(),
+  modo: text('modo').$type<ModoCaptura>().notNull(),
+  // «ajustar»: el diseño del que parte (se hace una copia; el original no se toca)
+  disenoOrigen: integer('diseno_origen').references(() => disenos.id, { onDelete: 'set null' }),
+  archivos: jsonb('archivos').$type<string[]>().notNull(),
+  // Lo que Lucas quiere que tome de la captura (opcional)
+  pedido: text('pedido').notNull().default(''),
+  estado: text('estado').$type<EstadoCaptura>().notNull(),
+  error: text('error'),
+  // El diseño que armó la IA
+  disenoId: integer('diseno_id').references(() => disenos.id, { onDelete: 'set null' }),
+  explicacion: text('explicacion').notNull().default(''),
+  avisos: jsonb('avisos').$type<string[]>().notNull().default([]),
+  costo: numeric('costo', { precision: 12, scale: 6, mode: 'number' }).notNull().default(0),
+  creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  terminadoEn: timestamp('terminado_en', { withTimezone: true }),
+})
+
 // ---------------------------------------------------------------------------
 // Promos (flyer de promociones). Solo diseñan: nunca tocan precios en el ERP.
 // ---------------------------------------------------------------------------

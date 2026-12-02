@@ -12,6 +12,7 @@ import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { ANIMACION_INICIAL, FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { temaDe, type BaseDiseno, type Tema } from './reglas'
+import type { PlantillaIA } from './plantilla-ia'
 
 const { productos, disenos, disenosVersiones } = esquema
 
@@ -52,11 +53,16 @@ export async function infoPrueba(ids: number[]) {
 }
 
 /** El tema de un diseño en una versión (o con ajustes que todavía no se guardaron, para la vista en vivo). */
-export async function temaDeDiseno(id: number, version: number | null, ajustes?: unknown): Promise<{ base: BaseDiseno; variante: string; tema: Tema } | null> {
+export async function temaDeDiseno(id: number, version: number | null, ajustes?: unknown, plantilla?: PlantillaIA | null): Promise<{ base: BaseDiseno; variante: string; tema: Tema } | null> {
   const [d] = await db.select().from(disenos).where(eq(disenos.id, id))
   if (!d) return null
-  if (ajustes !== undefined) return { base: d.base, variante: d.variante, tema: temaDe(d.base, ajustes) }
   const [v] = await db.select({ ajustes: disenosVersiones.ajustes }).from(disenosVersiones).where(and(eq(disenosVersiones.disenoId, id), eq(disenosVersiones.numero, version ?? d.version)))
+  if (ajustes !== undefined) {
+    // Los diseños de la IA: la distribución no viaja en la dirección (es larga); se toma la propuesta (?pl=) o la guardada
+    const a = ajustes && typeof ajustes === 'object' ? (ajustes as Record<string, unknown>) : {}
+    const guardada = (v?.ajustes as Record<string, unknown> | undefined)?.plantilla
+    return { base: d.base, variante: d.variante, tema: temaDe(d.base, { ...a, plantilla: plantilla ?? a.plantilla ?? guardada }) }
+  }
   return { base: d.base, variante: d.variante, tema: temaDe(d.base, v?.ajustes) }
 }
 

@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { rutaSegura, TIPO_POR_EXTENSION } from '@/lib/media'
+import { esPrivada, rutaSegura, TIPO_POR_EXTENSION } from '@/lib/media'
 import { miniatura } from '@/lib/miniaturas-servidor'
 
 // Sirve los archivos de MEDIA_DIR sin pedir sesión (Meta los tiene que poder leer).
@@ -11,6 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ruta: st
   const { ruta } = await params
   // Miniaturas: /media/mini/<ancho>/<ruta>. Se generan la primera vez y después se sirven como cualquier archivo.
   if (ruta[0] === 'mini') {
+    if (esPrivada(ruta.slice(2).map(decodeURIComponent).join('/'))) return new Response('No encontrado', { status: 404 })
     const hecha = await miniatura(Number(ruta[1]), ruta.slice(2).map(decodeURIComponent).join('/'))
     if (!hecha) return new Response('No encontrado', { status: 404 })
     const datos = await readFile(hecha)
@@ -21,7 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ruta: st
   const relativa = ruta.map(decodeURIComponent).join('/')
   const archivo = rutaSegura(relativa)
   const tipo = TIPO_POR_EXTENSION[path.extname(relativa).slice(1).toLowerCase()]
-  if (!archivo || !tipo) return new Response('No encontrado', { status: 404 })
+  if (!archivo || !tipo || esPrivada(relativa)) return new Response('No encontrado', { status: 404 })
   try {
     const info = await stat(archivo)
     if (!info.isFile()) return new Response('No encontrado', { status: 404 })

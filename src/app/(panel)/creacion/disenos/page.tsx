@@ -29,7 +29,8 @@ export default async function PaginaDisenos({ searchParams }: { searchParams: Pr
   const armando = encolados > 0 || todos.some((d) => d.miniaturaPendiente)
   return (
     <>
-      <Cabecera titulo="Creación" subtitulo="Los diseños de cada pieza: cambiá colores, letra, tamaños, adornos y textos, con versiones para volver atrás." miga={[{ texto: 'Creación', href: '/creacion' }, { texto: 'Diseños' }]} />
+      <Cabecera titulo="Creación" subtitulo="Los diseños de cada pieza: cambiá colores, letra, tamaños, adornos y textos, con versiones para volver atrás." miga={[{ texto: 'Creación', href: '/creacion' }, { texto: 'Diseños' }]}
+        acciones={<Link prefetch={false} className="btn btn-pri" href="/creacion/disenos/importar"><Icono nombre="add_photo_alternate" />Importar captura</Link>} />
       <div className="dos-columnas">
         <MenuCreacion />
         <div className="columna-principal disenos">
