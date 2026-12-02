@@ -39,6 +39,15 @@ export function rutaSegura(relativa: string): string | null {
 
 export const urlMedia = (relativa: string) => `/media/${relativa}`
 
+// Lo que va en MEDIA_DIR/privado (capturas que sube Lucas para la IA) nunca se sirve en /media:
+// se ve solo con sesión, por /api/disenos/capturas/…
+export const CARPETA_PRIVADA = 'privado'
+export function esPrivada(relativa: string): boolean {
+  const base = path.resolve(entorno.mediaDir)
+  const destino = path.resolve(base, relativa)
+  return destino === path.join(base, CARPETA_PRIVADA) || destino.startsWith(path.join(base, CARPETA_PRIVADA) + path.sep)
+}
+
 /**
  * Descarga una imagen y la guarda como <sinExtension>.<ext>, según el tipo que informe el servidor.
  * Escribe primero a un temporal y después renombra: nunca queda una foto a medias.

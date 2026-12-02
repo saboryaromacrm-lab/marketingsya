@@ -1,5 +1,7 @@
 // Utilidades para armar el HTML de las placas.
 
+import { createHash } from 'node:crypto'
+
 export function escaparHtml(s: string | number | null | undefined): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 }
@@ -8,7 +10,18 @@ export function escaparHtml(s: string | number | null | undefined): string {
 export const PALETA = { verde: '#0b3b2e', verde2: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00' }
 
 export function respuestaHtml(html: string) {
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+  const cabeceras: Record<string, string> = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }
+  // Las placas de los diseños de la IA: solo el script del ajuste (por su huella), nada de afuera
+  if (html.includes('<meta name="pieza-ia"')) cabeceras['content-security-policy'] = CSP_IA()
+  return new Response(html, { headers: cabeceras })
+}
+
+let csp: string | null = null
+function CSP_IA() {
+  if (csp) return csp
+  const cuerpo = AJUSTE.replace(/^<script>/, '').replace(/<\/script>$/, '')
+  const huella = createHash('sha256').update(cuerpo).digest('base64')
+  return (csp = `default-src 'none'; script-src 'sha256-${huella}'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`)
 }
 
 /** Achica los textos que no entran y avisa al motor que la placa está lista (data-listo). */

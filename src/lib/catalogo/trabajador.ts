@@ -1,7 +1,8 @@
 import 'server-only'
 import { inArray } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
-import { cola, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
+import { cola, COLA_IA, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
+import { ejecutarCaptura, limpiarCapturas, recuperarCapturas } from '@/lib/disenos/captura'
 import { ejecutarRevision, type TrabajoRevision } from '@/lib/disenos/revision'
 import { ejecutarExportacion } from '@/lib/piezas/exportar'
 import { ejecutarSincronizacion } from './sincronizar'
@@ -24,6 +25,7 @@ export async function arrancarTrabajador() {
     .where(inArray(esquema.exportaciones.estado, ['en_cola', 'corriendo']))
 
   await recuperarAlArrancar()
+  await recuperarCapturas().catch((e) => console.error('[captura] recuperar', e))
 
   const boss = await cola()
   await boss.work<{ id: number }>(COLA_SINCRONIZAR, async ([trabajo]) => {
@@ -37,6 +39,10 @@ export async function arrancarTrabajador() {
     else if (trabajo.data.id) await ejecutarExportacion(trabajo.data.id)
   })
   await recuperarVideos().catch((e) => console.error('[videos] recuperar', e))
+  // Diseños desde una captura (la IA tarda hasta un par de minutos): cola propia, así no frena las exportaciones
+  await boss.work<{ captura: number }>(COLA_IA, async ([trabajo]) => {
+    await ejecutarCaptura(trabajo.data.captura)
+  })
   await boss.work<{ id: number }>(COLA_PUBLICAR, async ([trabajo]) => {
     await ejecutarPublicacion(trabajo.data.id)
   })
@@ -50,6 +56,8 @@ export async function arrancarTrabajador() {
   setInterval(() => void limpiarBiblioteca().catch((e) => console.error('[videos] limpieza', e)), 60 * 60_000).unref()
   // Y las miniaturas de imágenes que ya no existen
   setInterval(() => void limpiarMiniaturas().catch((e) => console.error('[miniaturas] limpieza', e)), 60 * 60_000).unref()
+  // Y las capturas que no dieron un diseño (a los 7 días)
+  setInterval(() => void limpiarCapturas().catch((e) => console.error('[captura] limpieza', e)), 60 * 60_000).unref()
   void limpiarBiblioteca().catch((e) => console.error('[videos] limpieza', e))
   console.log('[cola] atendiendo la sincronización del catálogo, el armado de piezas, las publicaciones y las pautas')
 }

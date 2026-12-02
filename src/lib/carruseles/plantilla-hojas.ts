@@ -15,7 +15,7 @@ const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff
 export const FONDO_HOJAS = { fondo: '#DBE8C9', hojas: '#CFE1B9' }
 const TIT = 'font-family: Titulos, Impact, sans-serif; font-weight: 800; line-height: 0.9; letter-spacing: 0.005em;'
 
-function azar(semilla: number) {
+export function azar(semilla: number) {
   let a = semilla >>> 0 || 1
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -65,14 +65,14 @@ function pie(ctx: ContextoPlaca, abajo: number, conContacto = true): string {
   return `<div class="pie" style="bottom: ${abajo}px;"><img src="/marca/horizontal-verde.svg" alt="Sabor y Aroma">${conContacto ? `<div class="contacto">${e(k.web)}<i></i>WhatsApp ${e(k.whatsapp)}<i></i>${e(k.instagram)}</div>` : ''}</div>`
 }
 
-const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
+export const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
 
 function foto(p: ProductoPieza | undefined, lugar: string, giro = 0, id = ''): string {
   if (!p?.foto) return `<div class="falta" style="${lugar}">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
   return `<img class="foto"${id ? ` id="${id}"` : ''} src="${e(p.foto)}" alt="" style="${lugar} transform: rotate(${giro}deg);">`
 }
 
-function pastillaPrecio(precio: PrecioPieza, tam: number, T: Tema, antesAlLado = true): string {
+export function pastillaPrecio(precio: PrecioPieza, tam: number, T: Tema, antesAlLado = true): string {
   if (!precio) return `<span class="precio" style="font-size: ${T.p(tam * 0.6)}px;">Consultá</span>`
   const pastilla = `<span class="precio" style="font-size: ${T.p(tam)}px;">${e(precio.texto)}${precio.unidad ? `<small>${e(precio.unidad)}</small>` : ''}</span>`
   if (!precio.antes) return pastilla
@@ -85,9 +85,9 @@ function pastillaPrecio(precio: PrecioPieza, tam: number, T: Tema, antesAlLado =
 // ---------------------------------------------------------------------------
 // Textos de cada placa (los que escribe Lucas o los que salen solos)
 // ---------------------------------------------------------------------------
-const fraseDe = (placa: PlacaHojas, p: ProductoPieza | undefined) => placa.frase || p?.fraseGrande || fraseGrande(p?.categoria)
-const nombreUno = (it: ProductoNutri, p: ProductoPieza | undefined) => it.nombre || (p ? nombreCorto(p) : 'Producto')
-function nombresTrio(placa: PlacaHojas, ctx: ContextoPlaca) {
+export const fraseDe = (placa: PlacaHojas, p: ProductoPieza | undefined) => placa.frase || p?.fraseGrande || fraseGrande(p?.categoria)
+export const nombreUno = (it: ProductoNutri, p: ProductoPieza | undefined) => it.nombre || (p ? nombreCorto(p) : 'Producto')
+export function nombresTrio(placa: PlacaHojas, ctx: ContextoPlaca) {
   const ps = placa.productos.map((it) => prod(ctx, it.id))
   const cortos = ps.map((p) => (p ? nombreCorto(p) : 'Producto'))
   const comienzo = comienzoComun(cortos)

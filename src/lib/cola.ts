@@ -8,6 +8,8 @@ import { entorno } from '@/lib/entorno'
 export const COLA_SINCRONIZAR = 'sincronizar-catalogo'
 export const COLA_RENDER = 'renderizar-piezas'
 export const COLA_PUBLICAR = 'publicar-meta'
+// Pedidos largos a la IA (diseños desde una captura): aparte del render, para no frenar las exportaciones
+export const COLA_IA = 'ia-disenos'
 
 const global = globalThis as unknown as { cola?: Promise<PgBoss> }
 
@@ -26,6 +28,9 @@ async function crear(): Promise<PgBoss> {
   // Los reintentos de las publicaciones los maneja la plataforma (por destino), no la cola
   if (!(await boss.getQueue(COLA_PUBLICAR))) {
     await boss.createQueue(COLA_PUBLICAR, { retryLimit: 0, expireInSeconds: 10 * 60 })
+  }
+  if (!(await boss.getQueue(COLA_IA))) {
+    await boss.createQueue(COLA_IA, { retryLimit: 0, expireInSeconds: 10 * 60 })
   }
   return boss
 }

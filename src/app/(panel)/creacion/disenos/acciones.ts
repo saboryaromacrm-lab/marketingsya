@@ -116,10 +116,28 @@ export async function accionRetocar(disenoId: number, ajustes: unknown, frase: s
   if (!d) return { error: 'Ese diseño ya no existe.' }
   try {
     const { retocarDiseno } = await import('@/lib/disenos/retoque')
-    return { ok: true as const, retoque: await retocarDiseno(d.base, ajustes, texto) }
+    const retoque = await retocarDiseno(d.base, ajustes, texto)
+    // La distribución nueva (diseños de la IA) se ve en la vista por su clave
+    const { guardarBorrador } = await import('@/lib/disenos/borradores')
+    return { ok: true as const, retoque, plantillaClave: retoque.ajustes.plantilla ? guardarBorrador(retoque.ajustes.plantilla) : null }
   } catch (e) {
     if (e instanceof ErrorIA) return { error: e.message }
     console.error('[retoque]', e)
     return { error: 'No se pudo hacer el retoque. Probá de nuevo.' }
   }
+}
+
+/** Importar captura: cómo va el pedido (la pantalla lo pide cada 2 s mientras la IA trabaja). */
+export async function accionEstadoCaptura(capturaId: number) {
+  const { leerCaptura } = await import('@/lib/disenos/captura')
+  const c = await leerCaptura(id(capturaId))
+  if (!c) return null
+  return { estado: c.estado, error: c.error, disenoId: c.disenoId }
+}
+
+/** Aprobar el diseño que salió de una captura: deja de estar oculto. */
+export async function accionAprobarCaptura(disenoId: number) {
+  const r = await ocultarDiseno(id(disenoId), false)
+  if ('ok' in r) revalidar()
+  return r
 }
