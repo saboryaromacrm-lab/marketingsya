@@ -141,3 +141,33 @@ export async function accionAprobarCaptura(disenoId: number) {
   if ('ok' in r) revalidar()
   return r
 }
+
+// ---------------------------------------------------------------------------
+// Biblioteca de adornos
+// ---------------------------------------------------------------------------
+
+export async function accionAdornos() {
+  const { listarAdornos } = await import('@/lib/disenos/adornos')
+  return listarAdornos()
+}
+
+export async function accionRenombrarAdorno(adornoId: number, nombre: string) {
+  const { renombrarAdorno } = await import('@/lib/disenos/adornos')
+  const r = await renombrarAdorno(id(adornoId), typeof nombre === 'string' ? nombre : '')
+  if ('ok' in r) revalidar()
+  return r
+}
+
+export async function accionOcultarAdorno(adornoId: number, oculto: boolean) {
+  const { ocultarAdorno } = await import('@/lib/disenos/adornos')
+  const r = await ocultarAdorno(id(adornoId), oculto === true)
+  if ('ok' in r) revalidar()
+  return r
+}
+
+export async function accionBorrarAdorno(adornoId: number) {
+  const { borrarAdorno } = await import('@/lib/disenos/adornos')
+  const r = await borrarAdorno(id(adornoId))
+  if ('ok' in r) revalidar()
+  return r
+}

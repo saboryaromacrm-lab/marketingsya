@@ -10,9 +10,11 @@
 export type Caja = { x: number; y: number; w: number; h: number }
 export type TextoMedido = { el: number; texto: string; lineas: Caja[]; fuente: number; cortado: boolean; conFondo: boolean }
 export type FotoMedida = { caja: Caja; producto: Caja | null; rota: boolean; esProducto: boolean }
-export type Medicion = { ancho: number; alto: number; textos: TextoMedido[]; fotos: FotoMedida[]; todo: string }
+/** Un adorno de la biblioteca: la parte que se ve (sin lo transparente de la imagen) y su capa. */
+export type AdornoMedido = { caja: Caja; capa: 'detras' | 'adelante' }
+export type Medicion = { ancho: number; alto: number; textos: TextoMedido[]; fotos: FotoMedida[]; todo: string; adornos?: AdornoMedido[] }
 
-export type TipoProblema = 'cortado' | 'afuera' | 'encima' | 'sobre-foto' | 'chica' | 'foto-rota' | 'sin-tienda' | 'sin-whatsapp'
+export type TipoProblema = 'cortado' | 'afuera' | 'encima' | 'sobre-foto' | 'chica' | 'foto-rota' | 'adorno-tapa' | 'sin-tienda' | 'sin-whatsapp'
 export type Problema = { tipo: TipoProblema; mensaje: string; caja: Caja | null }
 
 /** Letra más chica que se acepta, en píxeles de la placa de 1080 (en los diseños aprobados, «c/u» y el contacto van en 20–24). */
@@ -136,7 +138,29 @@ async function medir(doc) {
     }
     fotos.push({ caja: caja(b), producto, rota, esProducto })
   }
-  return { ancho, alto, textos, fotos, todo: doc.body.innerText || '' }
+
+  // Adornos de la biblioteca: la parte de la imagen que no es transparente (sobre la caja ya girada)
+  const adornos = []
+  for (const el of doc.querySelectorAll('[data-adorno]')) {
+    if (!visible(el)) continue
+    const b = el.getBoundingClientRect()
+    let fx = 0, fy = 0, fw = 1, fh = 1
+    try {
+      const im = new win.Image()
+      im.src = el.dataset.src
+      await im.decode()
+      ctx.clearRect(0, 0, L, L)
+      ctx.drawImage(im, 0, 0, L, L)
+      const px = ctx.getImageData(0, 0, L, L).data
+      let minX = L, minY = L, maxX = -1, maxY = -1
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) if (px[(y * L + x) * 4 + 3] > 40) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y) }
+      if (maxX < 0) continue
+      // Sin giro es exacto; girado, la misma proporción de la caja que lo encierra (se aproxima)
+      fx = minX / L; fy = minY / L; fw = (maxX + 1 - minX) / L; fh = (maxY + 1 - minY) / L
+    } catch (e) { /* si no carga, cuenta la caja entera */ }
+    adornos.push({ caja: caja({ left: b.left + fx * b.width, top: b.top + fy * b.height, width: fw * b.width, height: fh * b.height }), capa: el.dataset.capa === 'adelante' ? 'adelante' : 'detras' })
+  }
+  return { ancho, alto, textos, fotos, todo: doc.body.innerText || '', adornos }
 }`
 
 /** Expresión para `page.evaluate` de Playwright: mide la página abierta. */
@@ -212,6 +236,13 @@ export function analizar(m: Medicion, o: OpcionesRevision = {}): Problema[] {
     if (g.conFondo) continue
     const tapa = g.lineas.find((l) => productos.some((p) => cruce(nucleo(l), p) > area(nucleo(l)) / 3))
     if (tapa) out.push({ tipo: 'sobre-foto', mensaje: `«${recorte(g.texto)}» queda encima del producto`, caja: union(g.lineas) })
+  }
+
+  // Un adorno puesto «adelante» que tapa más de un cuarto del producto (los textos van siempre arriba)
+  for (const a of m.adornos ?? []) {
+    if (a.capa !== 'adelante') continue
+    const p = productos.find((x) => cruce(a.caja, x) > area(x) / 4)
+    if (p) out.push({ tipo: 'adorno-tapa', mensaje: 'Un adorno puesto adelante tapa el producto', caja: a.caja })
   }
 
   for (const f of m.fotos) if (f.rota) out.push({ tipo: 'foto-rota', mensaje: f.esProducto ? 'Una foto de producto no carga' : 'Una imagen no carga', caja: f.caja })

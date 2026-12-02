@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Cabecera } from '@/components/Cabecera'
@@ -17,12 +17,14 @@ import { PanelRevision, type AvisoElegido } from './PanelRevision'
 import { PanelRetoque, type Propuesta } from './Retoque'
 import { notaRetoque } from '@/lib/disenos/retoque-reglas'
 import type { DisponibilidadIA } from '@/lib/ia/disponibilidad'
+import type { AdornoBiblioteca } from '@/lib/disenos/adornos-reglas'
+import { CapaAdornos, moverEnVista, PanelAdornos } from './Adornos'
 import { accionAprobarCaptura, accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
 
 type Diseno = { id: number; base: BaseDiseno; variante: string; nombre: string; origen: 'original' | 'copia' | 'ia'; oculto: boolean; deEntrada: boolean; version: number }
 type Version = { numero: number; nota: string; creadoEn: string; ajustes: Ajustes }
 type Producto = { id: number; nombre: string; foto: string | null; tipo: string }
-type Placa = { n: number; nombre: string; formato: 'feed' | 'historia' | 'uno' }
+type Placa = { n: number; nombre: string; formato: 'feed' | 'historia' | 'uno'; lugar: string }
 type Vista = 'placas' | 'historia' | FormatoVideo
 type CapturaDiseno = { id: number; imagenes: number; modo: 'ajustar' | 'nuevo'; explicacion: string; avisos: string[] }
 
@@ -31,10 +33,10 @@ const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
 const pct = (x: number) => `${Math.round(x * 100)} %`
 
-export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia, captura }: {
+export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia, captura, biblioteca: bibliotecaInicial }: {
   diseno: Diseno; versiones: Version[]; actual: Ajustes; usos: number
   productosIniciales: Producto[]; placasIniciales: Placa[]; listaId: number; revisiones: Revisiones; ia: DisponibilidadIA
-  captura: CapturaDiseno | null
+  captura: CapturaDiseno | null; biblioteca: AdornoBiblioteca[]
 }) {
   const router = useRouter()
   const editable = diseno.origen !== 'original'
@@ -57,6 +59,10 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   // Diseños que salieron de una captura: se ve al lado de la vista para comparar (de entrada, mientras está oculto)
   const [conCaptura, setConCaptura] = useState(!!captura && diseno.oculto)
   const [capturaVista, setCapturaVista] = useState(0)
+  // Adornos de la biblioteca: el elegido en la placa que se ve (se arrastra sobre la vista)
+  const [biblioteca, setBiblioteca] = useState(bibliotecaInicial)
+  const [adornoElegido, setAdornoElegido] = useState<number | null>(null)
+  const marcoVista = useRef<HTMLDivElement>(null)
 
   // Cuando se guarda una versión, la página vuelve con los ajustes nuevos
   useEffect(() => { setGuardados(actual); setAjustes(actual); setPropuesta(null); setVerAntes(false) }, [actual])
@@ -84,6 +90,14 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   }, [productos, verVersion, enVista, guardados, diseno.version, propuesta])
 
   const placa = placas[Math.min(elegida, placas.length - 1)]
+  const lugar = placa?.lugar ?? null
+  const colocados = ajustes.colocados ?? {}
+  // Al cambiar de placa se deja de elegir; al cambiar un adorno, la vista cargada se mueve enseguida
+  useEffect(() => setAdornoElegido(null), [lugar])
+  useEffect(() => {
+    if (lugar) (ajustes.colocados?.[lugar] ?? []).forEach((c, i) => moverEnVista(marcoVista.current, lugar, i, c))
+  }, [ajustes.colocados, lugar])
+  const conAdornos = editable && vista === 'placas' && !avisoElegido && !verVersion && !(propuesta && verAntes)
   const esPromo = diseno.base === 'promo'
   const rutaPlaca = (pl: Placa, historia = false) => `/render/diseno/${diseno.id}?placa=${pl.n}${historia ? '&historia=1' : ''}&${parametros}`
   const formatoVista = (pl: Placa, historia: boolean): FormatoVista => (historia ? 'historia' : pl.formato)
@@ -140,6 +154,9 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
           <div className="editor-diseno">
             {/* ---------- perillas ---------- */}
             <div className="editor-diseno-izquierda">
+            <PanelAdornos base={diseno.base} lugar={lugar} colocados={colocados} biblioteca={biblioteca} elegido={adornoElegido} editable={editable}
+              enVista={vista === 'placas'} destacado={ajustes.destacado} alElegir={setAdornoElegido}
+              alCambiar={(c) => cambiar({ colocados: c })} alSumarBiblioteca={(a) => setBiblioteca((b) => [...b, a])} />
             <PanelRetoque disenoId={diseno.id} ajustes={ajustes} ia={ia} deIA={!!ajustes.plantilla} editable={editable} propuesta={propuesta} verAntes={verAntes} ocupado={ocupado}
               alProponer={(p) => { setVerAntes(false); setVerVersion(null); setPropuesta(p); setAjustes(p.retoque.ajustes) }}
               alVerAntes={setVerAntes}
@@ -214,11 +231,18 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
                   )}
                 </figure>
               )}
-              <div className="editor-vista">
+              <div className="editor-vista" ref={marcoVista}>
                 {avisoElegido ? <VistaPlaca ruta={avisoElegido.ruta} formato={avisoElegido.formato} marcas={avisoElegido.problema.caja ? [avisoElegido.problema.caja] : []} />
                   : vista === 'reel'
                   ? <VistaPlaca ruta={`/render/diseno/${diseno.id}?video=reel&vista=1&${parametros}`} formato="historia" />
-                  : placa && <VistaPlaca ruta={rutaPlaca(placa, vista === 'historia')} formato={formatoVista(placa, vista === 'historia')} />}
+                  : placa && (
+                    <VistaPlaca ruta={rutaPlaca(placa, vista === 'historia')} formato={formatoVista(placa, vista === 'historia')}>
+                      {conAdornos && lugar && (
+                        <CapaAdornos lista={colocados[lugar] ?? []} lugar={lugar} alto={placa.formato === 'historia' ? 1920 : 1350} elegido={adornoElegido} alElegir={setAdornoElegido}
+                          alCambiar={(i, c) => cambiar({ colocados: { ...colocados, [lugar]: (colocados[lugar] ?? []).map((x, k) => (k === i ? c : x)) } })} />
+                      )}
+                    </VistaPlaca>
+                  )}
                 {vista !== 'reel' && !avisoElegido && (
                   <div className="tira-placas" role="tablist" aria-label="Placas">
                     {placas.map((p, i) => (

@@ -13,6 +13,7 @@ import { ANIMACION_INICIAL, FORMATOS_VIDEO, type FormatoVideo } from '@/lib/vide
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { temaDe, type BaseDiseno, type Tema } from './reglas'
 import type { PlantillaIA } from './plantilla-ia'
+import { lugarDePlaca } from './adornos-reglas'
 
 const { productos, disenos, disenosVersiones } = esquema
 
@@ -130,14 +131,18 @@ export async function promoDeMuestra(variante: string, ids: number[], tema: Tema
 export type FormatoMuestra = 'feed' | 'historia' | 'uno'
 
 /** Las placas que se pueden ver en la vista previa de un diseño (número y nombre). */
-export async function placasDeMuestra(base: BaseDiseno, variante: string, ids: number[]): Promise<{ n: number; nombre: string; formato: FormatoMuestra }[]> {
+/** (Con su «lugar»: el tipo de placa donde van los adornos de la biblioteca.) */
+export async function placasDeMuestra(base: BaseDiseno, variante: string, ids: number[]): Promise<{ n: number; nombre: string; formato: FormatoMuestra; lugar: string }[]> {
   const tema = temaDe(base)
   if (base === 'promo') {
     const plan = planDePlacas(await promoDeMuestra(variante, ids, tema))
-    return plan.map((p, i) => ({ n: i + 1, nombre: { historia: 'Historia', feed: 'Feed', uno: 'Uno' }[p.formato] + (p.paginas > 1 ? ` ${p.pagina}` : ''), formato: p.formato }))
+    return plan.map((p, i) => ({ n: i + 1, nombre: { historia: 'Historia', feed: 'Feed', uno: 'Uno' }[p.formato] + (p.paginas > 1 ? ` ${p.pagina}` : ''), formato: p.formato, lugar: p.formato }))
   }
   const c = await carruselDeMuestra(base, ids, tema)
-  return placasDe(base, c.datos).map((p, i) => ({ n: i + 1, nombre: p.nombre, formato: 'feed' as const }))
+  const hojas = base === 'hojas' ? (c.datos as DatosHojas).placas : []
+  return placasDe(base, c.datos).map((p, i) => ({
+    n: i + 1, nombre: p.nombre, formato: 'feed' as const, lugar: lugarDePlaca(base, p.clave, hojas[Number(p.clave.split('-')[1])]?.tipo),
+  }))
 }
 
 /** HTML final de la placa N (o su historia) de un diseño, con productos de prueba. */

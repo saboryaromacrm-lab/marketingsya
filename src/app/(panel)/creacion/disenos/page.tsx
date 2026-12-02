@@ -7,13 +7,15 @@ import { BASES_DISENO, DEF_BASES, tipoDeBase } from '@/lib/disenos/reglas'
 import { imagenMini } from '@/lib/miniaturas'
 import { MenuCreacion } from '../MenuCreacion'
 import { Alternar, RefrescarMientras } from './Opciones'
+import { Biblioteca } from './Biblioteca'
+import { listarAdornos } from '@/lib/disenos/adornos'
 
 export const dynamic = 'force-dynamic'
 // Las miniaturas se arman solas en la cola: al volver, que se vean las nuevas
 export const unstable_dynamicStaleTime = 0
 export const metadata = { title: 'Diseños' }
 
-const VER = { todos: 'Todos', carruseles: 'Carruseles', promos: 'Promos', ocultos: 'Ocultos' } as const
+const VER = { todos: 'Todos', carruseles: 'Carruseles', promos: 'Promos', ocultos: 'Ocultos', adornos: 'Adornos' } as const
 type Ver = keyof typeof VER
 const ORIGEN = { original: 'Aprobado', copia: 'Copia', ia: 'Hecho con IA' } as const
 
@@ -23,9 +25,10 @@ const pasa = (d: DisenoLista, ver: Ver) =>
 export default async function PaginaDisenos({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams
   const ver: Ver = q.ver && q.ver in VER ? (q.ver as Ver) : 'todos'
-  const [todos, alternar] = await Promise.all([listarDisenos(), leerAlternar()])
+  const [todos, alternar, adornos] = await Promise.all([listarDisenos(), leerAlternar(), listarAdornos()])
   const encolados = await asegurarMiniaturas(todos)
-  const lista = todos.filter((d) => pasa(d, ver))
+  const lista = ver === 'adornos' ? [] : todos.filter((d) => pasa(d, ver))
+  const cuantos = (k: Ver) => (k === 'adornos' ? adornos.filter((a) => !a.oculto).length : todos.filter((d) => pasa(d, k)).length)
   const armando = encolados > 0 || todos.some((d) => d.miniaturaPendiente)
   return (
     <>
@@ -34,15 +37,16 @@ export default async function PaginaDisenos({ searchParams }: { searchParams: Pr
       <div className="dos-columnas">
         <MenuCreacion />
         <div className="columna-principal disenos">
-          <Alternar inicial={alternar} />
+          {ver !== 'adornos' && <Alternar inicial={alternar} />}
           <nav className="pestanas" aria-label="Qué diseños ver">
             {(Object.keys(VER) as Ver[]).map((k) => (
               <Link prefetch={false} key={k} href={k === 'todos' ? '/creacion/disenos' : `/creacion/disenos?ver=${k}`} className={ver === k ? 'pestana-activa' : ''}>
-                {VER[k]} ({todos.filter((d) => pasa(d, k)).length})
+                {VER[k]} ({cuantos(k)})
               </Link>
             ))}
           </nav>
           {armando && <RefrescarMientras />}
+          {ver === 'adornos' && <Biblioteca adornos={adornos} />}
           {BASES_DISENO.map((base) => {
             const deBase = lista.filter((d) => d.base === base)
             if (!deBase.length) return null
@@ -76,8 +80,8 @@ export default async function PaginaDisenos({ searchParams }: { searchParams: Pr
               </section>
             )
           })}
-          {!lista.length && <p className="texto-suave">{ver === 'ocultos' ? 'No hay diseños ocultos.' : 'No hay diseños para mostrar.'}</p>}
-          <p className="texto-chico">Los aprobados no se cambian: duplicalos y cambiá la copia. Lo ya exportado o publicado queda con la versión que tenía; los borradores toman la nueva.</p>
+          {!lista.length && ver !== 'adornos' && <p className="texto-suave">{ver === 'ocultos' ? 'No hay diseños ocultos.' : 'No hay diseños para mostrar.'}</p>}
+          {ver !== 'adornos' && <p className="texto-chico">Los aprobados no se cambian: duplicalos y cambiá la copia. Lo ya exportado o publicado queda con la versión que tenía; los borradores toman la nueva.</p>}
         </div>
       </div>
     </>

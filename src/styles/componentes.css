@@ -1019,3 +1019,55 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 @media (max-width: 560px) { .comparar-captura { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1400px) { .editor-diseno-derecha { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .editor-diseno { grid-template-columns: minmax(0, 1fr); } .editor-diseno-derecha { order: -1; } }
+
+/* Adornos de la biblioteca (Creación › Diseños) */
+.capa-adornos { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.adorno-caja { position: absolute; pointer-events: auto; touch-action: none; cursor: grab; background: transparent; border: 0; padding: 0; outline: 1px dashed rgba(11, 59, 46, .35); outline-offset: 0; border-radius: 2px; }
+.adorno-caja:hover { outline-color: rgba(11, 59, 46, .7); }
+.adorno-caja:active { cursor: grabbing; }
+.adorno-caja-elegida, .adorno-caja-elegida:hover { outline: 2px dashed var(--naranja); outline-offset: 2px; }
+.adorno-caja:focus-visible { outline: 2px solid var(--naranja); }
+.adorno-caja-nombre { position: absolute; left: 50%; top: 50%; translate: -50% -50%; background: var(--naranja); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap; pointer-events: none; }
+.panel-adornos { display: grid; gap: 12px; }
+.panel-adornos-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.panel-adornos-controles { display: grid; gap: 12px; }
+.panel-adornos-controles input[type=range] { width: 100%; }
+.chip-adorno { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); font: inherit; font-size: 13px; cursor: pointer; color: var(--texto); }
+.chip-adorno img { width: 32px; height: 32px; object-fit: contain; background: var(--superficie-sutil); border-radius: 4px; padding: 2px; }
+.chip-adorno-activo { border-color: var(--naranja); box-shadow: 0 0 0 2px rgba(255, 143, 0, .25); font-weight: 600; }
+.chip-adorno-sumar { border-style: dashed; }
+.biblioteca-adornos { display: grid; gap: 14px; }
+.biblioteca-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.biblioteca-barra .input { flex: 1; min-width: 200px; }
+.grilla-adornos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.adorno-item { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); background: var(--superficie); overflow: hidden; padding: 0; font: inherit; color: var(--texto); text-align: left; cursor: pointer; }
+.adorno-item:hover { border-color: var(--verde); }
+.adorno-item-activo { border-color: var(--naranja); box-shadow: 0 0 0 2px rgba(255, 143, 0, .25); }
+.adorno-item-imagen { height: 120px; display: grid; place-items: center; background: repeating-conic-gradient(#eef1ee 0% 25%, #fff 0% 50%) 50% / 16px 16px; }
+.adorno-item-imagen img { max-width: 82%; max-height: 96px; object-fit: contain; }
+.adorno-item-pie { display: grid; gap: 4px; padding: 10px 12px; font-size: 14px; }
+.adorno-elegido { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: start; }
+.adorno-elegido-imagen { aspect-ratio: 1; display: grid; place-items: center; border-radius: var(--radio); background: repeating-conic-gradient(#eef1ee 0% 25%, #fff 0% 50%) 50% / 16px 16px; }
+.adorno-elegido-imagen img { max-width: 86%; max-height: 86%; object-fit: contain; }
+.adorno-elegido-datos { display: grid; gap: 10px; min-width: 0; }
+.elegir-adorno { width: min(760px, 100%); }
+.elegir-adorno-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 18px; }
+.elegir-adorno-barra { display: flex; gap: 10px; }
+.elegir-adorno-barra .input { flex: 1; min-width: 0; }
+@media (max-width: 600px) {
+  .adorno-elegido { grid-template-columns: minmax(0, 1fr); }
+  .adorno-elegido-imagen { max-width: 200px; }
+  .grilla-adornos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* En el celular, la biblioteca sube desde abajo */
+  .elegir-adorno-fondo { place-items: end stretch; padding: 0; }
+  .elegir-adorno { width: 100%; border-radius: 16px 16px 0 0; max-height: 80vh; padding: 16px; }
+  .grilla-adornos-chica { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .grilla-adornos-chica .adorno-item-imagen { height: 84px; }
+  .grilla-adornos-chica .adorno-item-pie { padding: 6px 8px; font-size: 12px; }
+}
+/* En el celular: la vista arriba, enseguida los adornos y las perillas, y después la prueba y las versiones */
+@media (max-width: 900px) {
+  .editor-diseno-derecha { display: contents; }
+  .editor-vista-diseno { order: -2; }
+  .editor-lado-diseno { order: 1; }
+}

@@ -10,11 +10,12 @@ import { hojasIA } from './plantilla-ia-hojas'
 import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
 import { qrDataUri } from '@/lib/piezas/qr'
-import { idsDe, limpiarDatos, placasDe, type DatosCarrusel, type ProductoNutri } from './tipos'
+import { idsDe, limpiarDatos, placasDe, type DatosCarrusel, type DatosHojas, type ProductoNutri } from './tipos'
 import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { envolverHistoria } from './historia'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { aplicarTema } from '@/lib/disenos/reglas'
+import { lugarDePlaca } from '@/lib/disenos/adornos-reglas'
 
 const { carruseles, productos, marcas } = esquema
 
@@ -107,7 +108,11 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
   // Diseño nuevo con IA (Destacados con distribución propia): la historia es la envoltura de siempre
   const plantilla = c.carrusel.estilo === 'hojas' ? c.tema.ajustes.plantilla : undefined
   // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba)
+  // (esa historia no lleva los adornos de la biblioteca: no tiene la placa adentro)
   if (historia && !plantilla && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) return aplicarTema(historiaHojas(ctx), c.tema)
   const html = plantilla ? hojasIA(ctx, plantilla) : htmlPlaca(ctx)
-  return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema)
+  // Los adornos de la biblioteca: los del tipo de placa (en la historia, adentro de la placa del medio)
+  const tipoHojas = c.carrusel.estilo === 'hojas' ? (c.datos as DatosHojas).placas[Number(placa.clave.split('-')[1])]?.tipo : undefined
+  const lugar = lugarDePlaca(c.carrusel.estilo, placa.clave, tipoHojas)
+  return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema, lugar)
 }

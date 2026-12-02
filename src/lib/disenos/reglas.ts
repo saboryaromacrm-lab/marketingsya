@@ -6,6 +6,7 @@
 
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { leerPlantilla, type PlantillaIA } from './plantilla-ia'
+import { cambiosAdornos, htmlColocados, insertarAdornos, limpiarColocados, type ColorAdorno, type Colocados } from './adornos-reglas'
 
 export type BaseDiseno = EstiloCarrusel | 'promo'
 export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'hojas', 'promo']
@@ -178,6 +179,8 @@ export type Ajustes = {
   textos: Record<string, string>
   /** Solo los diseños nuevos con IA (base Destacados): la distribución que escribió la IA, ya limpia. */
   plantilla?: PlantillaIA
+  /** Adornos de la biblioteca puestos en cada tipo de placa (ver adornos-reglas.ts). */
+  colocados?: Colocados
 }
 
 export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | null): Ajustes {
@@ -221,8 +224,12 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
       return [t.clave, x || t.defecto]
     })),
     ...(plantilla ? { plantilla } : {}),
+    ...conColocados(limpiarColocados(base, v.colocados)),
   }
 }
+
+// Sin adornos puestos, el campo no va (así los diseños de antes quedan iguales)
+const conColocados = (c: Colocados) => (Object.keys(c).length ? { colocados: c } : {})
 
 export type Tema = {
   base: BaseDiseno
@@ -236,6 +243,8 @@ export type Tema = {
   adorno: (clave: string) => boolean
   texto: (clave: string) => string
   color: (rol: 'destacado' | 'principal') => string
+  /** HTML de los adornos de la biblioteca puestos en ese tipo de placa (vacío si no hay). */
+  adornosEn: (lugar: string) => string
 }
 
 export function temaDe(base: BaseDiseno, ajustes?: unknown): Tema {
@@ -250,7 +259,16 @@ export function temaDe(base: BaseDiseno, ajustes?: unknown): Tema {
     adorno: (k) => a.adornos[k] !== false,
     texto: (k) => a.textos[k] ?? d.textos.find((t) => t.clave === k)?.defecto ?? '',
     color: (rol) => COLORES[a[rol]],
+    adornosEn: (lugar) => htmlColocados(a.colocados?.[lugar] ?? [], (c) => colorDeAdorno(c, a), lugar),
   }
+}
+
+/** El color con que se pinta un adorno de un solo color (los colores ya elegidos: van después del cambio de colores). */
+function colorDeAdorno(c: ColorAdorno, a: Ajustes): string | null {
+  if (c === 'original') return null
+  if (c === 'blanco') return '#ffffff'
+  if (c === 'destacado') return COLORES[a.destacado]
+  return COLORES[c]
 }
 
 /** La familia «Titulos» que usan todas las plantillas para los títulos, con la letra elegida. */
@@ -292,7 +310,7 @@ const escaparRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
  * Se aplica una sola vez, sobre el HTML terminado de la placa (o del video): cambia los colores
  * (todos a la vez, así un intercambio naranja ↔ verde no se deshace) y pasa los títulos a mayúscula si se pidió.
  */
-export function aplicarTema(html: string, tema: Tema): string {
+export function aplicarTema(html: string, tema: Tema, lugar?: string): string {
   const pares = reemplazosDe(tema)
   let r = html
   if (pares.length) {
@@ -301,6 +319,9 @@ export function aplicarTema(html: string, tema: Tema): string {
     r = r.replace(patron, (m) => mapa.get(m.toLowerCase()) ?? m)
   }
   if (tema.ajustes.mayusculas) r = r.replace('</head>', `<style>${SELECTOR_TITULOS} { text-transform: uppercase; }</style></head>`)
+  // Los adornos de la biblioteca van después del cambio de colores (ya traen el color elegido). Sin lugar
+  // (videos, la historia propia de Destacados) no llevan.
+  if (lugar) r = insertarAdornos(r, tema.adornosEn(lugar))
   return r
 }
 
@@ -319,5 +340,7 @@ export function describirCambios(base: BaseDiseno, antes: Ajustes, despues: Ajus
   for (const a of d.adornos) if (antes.adornos[a.clave] !== despues.adornos[a.clave]) c.push(`${despues.adornos[a.clave] ? 'con' : 'sin'} ${a.nombre.toLowerCase()}`)
   const textos = d.textos.filter((t) => antes.textos[t.clave] !== despues.textos[t.clave]).length
   if (textos) c.push(textos === 1 ? '1 texto fijo' : `${textos} textos fijos`)
+  const ad = cambiosAdornos(base, antes.colocados, despues.colocados)
+  if (ad) c.push(ad)
   return c.length ? c.join(', ') : 'sin cambios'
 }
