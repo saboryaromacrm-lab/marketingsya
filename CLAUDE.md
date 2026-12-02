@@ -506,6 +506,17 @@ Poner contador visible y corte automático al llegar al tope.
     NutriOfertas, Recetas y los dos flyers; en los flyers, los nombres del grupo de 4 tocan la foto; y **NutriOfertas, Lanzamiento
     y Recetas no muestran el WhatsApp en ninguna placa del feed** (solo en sus historias), aunque la regla dice que va siempre.
   - Pruebas: 9 de reglas (`desbordes.test.ts`) y una de punta a punta (24 de 24).
+  - **Lo que encontró en Hojas** (02/12): con frases largas («Cociná / rico y sano / todos los días») el renglón del medio se mete sobre
+    la foto en las placas «uno». Está informado a Lucas; no se cambió la plantilla.
+- **Retoques escritos con IA (parte 2, paso 2), hecho el 02/12/2026:**
+  - Cuadro «Retoque escrito» arriba de las perillas en `/creacion/disenos/N` (con ejemplos para tocar). Lucas escribe «títulos más grandes y
+    fondo crema» y la IA devuelve **todas las perillas** (esquema JSON con las opciones de la base: colores de la marca, fondos, letras,
+    escalas, adornos y textos fijos) más qué hizo y qué no se puede (`src/lib/disenos/retoque-reglas.ts`, puro y con pruebas;
+    `retoque.ts` llama a la IA). Lo devuelto pasa siempre por `limpiarAjustes`: nunca sale de las opciones.
+  - La propuesta queda como cambios sin guardar: «Antes / Después» en la vista, «Guardar como versión» (nota = la frase de Lucas entre
+    comillas, y la versión pasa sola por la prueba de desbordes) o «Descartar». En los originales se puede probar, pero para guardar hay
+    que duplicar. Si la IA no cambia nada, lo dice en lugar de proponer. Tipo de pedido `retoque` (~US$ 0,03 con Opus), dentro del tope de texto.
+  - Pruebas: 5 de reglas (`retoque.test.ts`) y una de punta a punta (23 de 23) contra el servidor que imita la IA.
 
 - **Diseños, parte 3: estilo «Hojas y letra grande», hecho el 02/12/2026** (el de la prueba inspirada en la grilla que pasó Lucas, con su marca):
   - **4.º estilo de carrusel** (`hojas`, `src/lib/carruseles/plantilla-hojas.ts`): fondo verde claro con ramas de hojas, títulos enormes en la
