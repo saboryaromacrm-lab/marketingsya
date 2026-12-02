@@ -975,6 +975,10 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .editor-vista-diseno { display: grid; gap: 12px; min-width: 0; }
 .editor-vista-diseno .editor-vista { position: static; }
 .editor-lado-diseno { display: grid; gap: 16px; }
+.editor-diseno-izquierda { display: grid; gap: 16px; min-width: 0; }
+.retoque { gap: 10px; }
+.retoque .segmentado { justify-self: start; }
+.retoque-no { color: var(--ambar); }
 .muestras { display: flex; flex-wrap: wrap; gap: 6px; }
 .muestra-color, .muestra-fondo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); font: 500 12px var(--fuente), sans-serif; color: var(--texto); cursor: pointer; }
 .muestra-color span, .muestra-fondo span { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgb(0 0 0 / .12); }

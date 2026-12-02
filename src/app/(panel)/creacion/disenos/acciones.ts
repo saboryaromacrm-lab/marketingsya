@@ -9,13 +9,17 @@ import {
 import { infoPrueba, placasDeMuestra, productosPedidos } from '@/lib/disenos/muestra'
 import { esBaseDiseno } from '@/lib/disenos/reglas'
 import { pedirRevision, revisionesActuales } from '@/lib/disenos/revision'
+import { ErrorIA } from '@/lib/ia/claude'
+import { esquema, db } from '@/lib/db'
+import { eq } from 'drizzle-orm'
 
 const esTipo = (x: unknown): x is TipoPiezaDiseno => x === 'carrusel' || x === 'promo'
 const id = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 ? x : 0)
 const revalidar = () => revalidatePath('/creacion/disenos')
 
-export async function accionGuardarVersion(disenoId: number, ajustes: unknown) {
-  const r = await guardarVersion(id(disenoId), ajustes)
+export async function accionGuardarVersion(disenoId: number, ajustes: unknown, nota?: string) {
+  // La nota la pone el retoque escrito (la frase de Lucas); si no, se describe sola
+  const r = await guardarVersion(id(disenoId), ajustes, typeof nota === 'string' && nota.trim() ? nota.slice(0, 200) : undefined)
   if ('ok' in r) revalidar()
   return r
 }
@@ -102,4 +106,20 @@ export async function accionPedirRevision(disenoId: number, largos: boolean) {
   const r = await revisionesActuales(id(disenoId))
   if (!r) return { error: 'Ese diseño ya no existe.' }
   return pedirRevision({ disenoId: id(disenoId), numero: r.version, largos: largos === true })
+}
+
+/** Retoque escrito: la IA pasa la frase a las perillas. Solo propone (no guarda nada). */
+export async function accionRetocar(disenoId: number, ajustes: unknown, frase: string) {
+  const texto = typeof frase === 'string' ? frase.trim() : ''
+  if (texto.length < 3) return { error: 'Escribí qué querés cambiar.' }
+  const [d] = await db.select({ base: esquema.disenos.base }).from(esquema.disenos).where(eq(esquema.disenos.id, id(disenoId)))
+  if (!d) return { error: 'Ese diseño ya no existe.' }
+  try {
+    const { retocarDiseno } = await import('@/lib/disenos/retoque')
+    return { ok: true as const, retoque: await retocarDiseno(d.base, ajustes, texto) }
+  } catch (e) {
+    if (e instanceof ErrorIA) return { error: e.message }
+    console.error('[retoque]', e)
+    return { error: 'No se pudo hacer el retoque. Probá de nuevo.' }
+  }
 }
