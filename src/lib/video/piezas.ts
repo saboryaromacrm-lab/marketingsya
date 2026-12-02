@@ -97,6 +97,8 @@ export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCarga
   let tema: TemaVideo, diseno: Tema, escenas: EscenaVideo[], semilla: number, anim
   if (pieza.tipo === 'carrusel') {
     const { c } = pieza
+    // «Hojas y letra grande» no lleva videos (decisión de Lucas, 02/12/2026)
+    if (c.carrusel.estilo === 'hojas') throw new Error('El estilo «Hojas y letra grande» no tiene videos.')
     tema = c.carrusel.estilo
     diseno = c.tema
     escenas = escenasCarrusel(c)

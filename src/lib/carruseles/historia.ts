@@ -9,6 +9,7 @@ import type { Tema } from '@/lib/disenos/reglas'
 const FONDO: Record<EstiloCarrusel, { fondo: string; color: string; pastilla: string }> = {
   nutriofertas: { fondo: 'background:#FFF1DC', color: '#ff8f00', pastilla: '#137a52' },
   recetas: { fondo: 'background:#EAF3E1', color: '#6E9A35', pastilla: '#6E9A35' },
+  hojas: { fondo: 'background:#DBE8C9', color: '#ff8f00', pastilla: '#0b3b2e' },
   lanzamiento: { fondo: "background-color:#F6EFDF;background-image:url('/piezas/papel.svg')", color: '#0b3b2e', pastilla: '#137a52' },
 }
 

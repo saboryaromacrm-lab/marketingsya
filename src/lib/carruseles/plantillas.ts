@@ -7,6 +7,7 @@ import { partirWeb } from '@/lib/configuracion-tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { cssTitulos, type Tema } from '@/lib/disenos/reglas'
 import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente } from './textos'
+import { hojas } from './plantilla-hojas'
 import type { DatosCarrusel, DatosLanzamiento, DatosNutriofertas, DatosRecetas, Id, PlacaCarrusel, ProductoNutri } from './tipos'
 
 export type ProductoPieza = {
@@ -18,6 +19,7 @@ export type ProductoPieza = {
   categoria: string | null
   presentaciones: { tamano: string; kg: number | null }[]
   frase: string | null
+  fraseGrande?: string | null // la de «Hojas y letra grande» (3 renglones)
 }
 export type PrecioPieza = { texto: string; unidad: string; antes: string | null } | null
 
@@ -415,5 +417,6 @@ function recetas(ctx: ContextoPlaca): string {
 export function htmlPlaca(ctx: ContextoPlaca): string {
   if (ctx.estilo === 'lanzamiento') return lanzamiento(ctx)
   if (ctx.estilo === 'nutriofertas') return nutriofertas(ctx)
+  if (ctx.estilo === 'hojas') return hojas(ctx)
   return recetas(ctx)
 }

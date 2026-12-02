@@ -7,7 +7,7 @@
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 
 export type BaseDiseno = EstiloCarrusel | 'promo'
-export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'promo']
+export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'hojas', 'promo']
 export const esBaseDiseno = (x: unknown): x is BaseDiseno => typeof x === 'string' && (BASES_DISENO as string[]).includes(x)
 export const tipoDeBase = (b: BaseDiseno): 'carrusel' | 'promo' => (b === 'promo' ? 'promo' : 'carrusel')
 
@@ -28,7 +28,7 @@ const esLetra = (x: unknown): x is Letra => typeof x === 'string' && x in LETRAS
 
 // Fondos: cada grupo reemplaza los colores de fondo de su base (en el mismo orden)
 type OpcionFondo = { nombre: string; colores: string[]; pincel?: 'verde' | 'lima' }
-type GrupoFondo = 'ondas' | 'papel' | 'liso'
+type GrupoFondo = 'ondas' | 'papel' | 'liso' | 'hojas'
 export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
   // Ondas (NutriOfertas y Recetas): onda grande, onda chica y el fondo de la historia
   ondas: {
@@ -43,6 +43,13 @@ export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
     blanco: { nombre: 'Blanco cálido', colores: ['#FFFDF7'] },
     verdeClaro: { nombre: 'Verde claro', colores: ['#E8F0DC'] },
     durazno: { nombre: 'Durazno', colores: ['#FCEBD5'] },
+  },
+  // Hojas y letra grande: el fondo y el color de las ramas de hojas
+  hojas: {
+    verdeClaro: { nombre: 'Verde claro', colores: ['#DBE8C9', '#CFE1B9'] },
+    crema: { nombre: 'Crema', colores: ['#F6EFDF', '#E9DFC4'] },
+    durazno: { nombre: 'Durazno', colores: ['#FCE6CB', '#F6D6AE'] },
+    blanco: { nombre: 'Blanco cálido', colores: ['#FFFDF7', '#E6EFD9'] },
   },
   // Liso (Promos): lo usa el flyer directamente
   liso: {
@@ -59,6 +66,7 @@ type DefBase = {
   grupoFondo: GrupoFondo
   fondo: string
   letra: Letra
+  mayusculas?: boolean // títulos en mayúscula de entrada
   // Qué color de los diseños aprobados reemplaza cada perilla
   roles: { destacado: ColorMarca; principal: ColorMarca }
   conPrecio: boolean
@@ -117,6 +125,19 @@ export const DEF_BASES: Record<BaseDiseno, DefBase> = {
       HISTORIA('Novedades en Sabor y Aroma'),
     ],
   },
+  hojas: {
+    nombre: 'Hojas y letra grande',
+    grupoFondo: 'hojas', fondo: 'verdeClaro', letra: 'barlow', mayusculas: true,
+    roles: { destacado: 'naranja', principal: 'oscuro' },
+    conPrecio: true,
+    adornos: [{ clave: 'hojas', nombre: 'Ramas de hojas' }],
+    textos: [
+      { clave: 'botonPortada', nombre: 'Portada: botón de abajo', defecto: 'Deslizá y conocelos →', max: 30 },
+      { clave: 'qrTitulo', nombre: 'Cierre: título junto al QR («/» corta el renglón)', defecto: 'Escaneá / y comprá', max: 40 },
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos. Envíos a todo Formosa Capital.', max: 90 },
+      HISTORIA('Elegidos de la semana'),
+    ],
+  },
   promo: {
     nombre: 'Promos',
     grupoFondo: 'liso', fondo: 'blanco', letra: 'nunito',
@@ -153,7 +174,7 @@ export function ajustesIniciales(base: BaseDiseno): Ajustes {
     principal: d.roles.principal,
     fondo: d.fondo,
     letra: d.letra,
-    mayusculas: false,
+    mayusculas: d.mayusculas ?? false,
     escalaTitulo: 1,
     escalaPrecio: 1,
     adornos: Object.fromEntries(d.adornos.map((a) => [a.clave, true])),
@@ -176,7 +197,7 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
     principal: esColor(v.principal) ? v.principal : ini.principal,
     fondo: typeof v.fondo === 'string' && v.fondo in FONDOS[d.grupoFondo] ? v.fondo : ini.fondo,
     letra: esLetra(v.letra) ? v.letra : ini.letra,
-    mayusculas: v.mayusculas === true,
+    mayusculas: typeof v.mayusculas === 'boolean' ? v.mayusculas : ini.mayusculas,
     escalaTitulo: escala(v.escalaTitulo, ESCALA.titulo),
     escalaPrecio: d.conPrecio ? escala(v.escalaPrecio, ESCALA.precio) : 1,
     adornos: Object.fromEntries(d.adornos.map((a) => [a.clave, typeof ad[a.clave] === 'boolean' ? (ad[a.clave] as boolean) : true])),

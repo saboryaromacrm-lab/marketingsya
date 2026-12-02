@@ -5,7 +5,8 @@ import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { urlMedia } from '@/lib/media'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { detalleBase, pesosPromo, precioPromo } from '@/lib/promos/calculo'
-import { htmlPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
+import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
+import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
 import { qrDataUri } from '@/lib/piezas/qr'
 import { idsDe, limpiarDatos, placasDe, type DatosCarrusel, type ProductoNutri } from './tipos'
@@ -30,6 +31,7 @@ export async function productosPieza(ids: number[]): Promise<Map<number, Product
       tipo: productos.tipo,
       categoria: productos.categoria,
       frase: productos.frasePiezas,
+      fraseGrande: productos.fraseGrande,
       erp: productos.erp,
       dadoDeBaja: productos.dadoDeBaja,
       excluido: productos.excluirDePiezas,
@@ -40,7 +42,7 @@ export async function productosPieza(ids: number[]): Promise<Map<number, Product
   return new Map(
     filas.map((p) => [p.id, {
       id: p.id, nombre: p.nombre, marca: p.marca, foto: p.foto ? urlMedia(p.foto) : null, granel: p.tipo === 'granel',
-      categoria: p.categoria, frase: p.frase, erp: p.erp, dadoDeBaja: p.dadoDeBaja, excluido: p.excluido,
+      categoria: p.categoria, frase: p.frase, fraseGrande: p.fraseGrande, erp: p.erp, dadoDeBaja: p.dadoDeBaja, excluido: p.excluido,
       presentaciones: p.erp.presentaciones.map((x) => ({ tamano: x.tamano, kg: x.kg ?? null })),
     }]),
   )
@@ -89,7 +91,7 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
   const placas = placasDe(c.carrusel.estilo, c.datos)
   const placa = placas[numero - 1]
   if (!placa) return null
-  const html = htmlPlaca({
+  const ctx: ContextoPlaca = {
     estilo: c.carrusel.estilo,
     datos: c.datos as DatosCarrusel,
     placa,
@@ -100,6 +102,9 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     contacto: c.contacto,
     qr: qrDataUri(`https://${c.contacto.web}`),
     tema: c.tema,
-  })
+  }
+  // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba)
+  if (historia && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) return aplicarTema(historiaHojas(ctx), c.tema)
+  const html = htmlPlaca(ctx)
   return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema)
 }
