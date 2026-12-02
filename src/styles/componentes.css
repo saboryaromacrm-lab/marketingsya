@@ -401,6 +401,15 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .vista-placa iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
 .vista-placa .vista-anterior { z-index: 0; }
 .vista-placa .vista-actual { z-index: 1; }
+/* Prueba de desbordes: lo que se ve mal, marcado en rojo sobre la vista previa */
+.marca-desborde { position: absolute; z-index: 2; border: 3px solid var(--rojo); border-radius: 4px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8); pointer-events: none; }
+.revision-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.revision-lista button { width: 100%; text-align: left; display: flex; gap: 6px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.revision-lista button:hover, .revision-lista button[aria-pressed="true"] { border-color: var(--rojo); background: var(--aviso-rojo); }
+.revision-lista b { white-space: nowrap; }
+.revision-estado { display: flex; gap: 6px; align-items: center; }
+/* El iframe con que se mide cada placa: fuera de la pantalla, del tamaño real */
+.medidor-desbordes { position: fixed; left: -12000px; top: 0; border: 0; pointer-events: none; }
 .tira-placas { display: grid; gap: 8px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 2px; }
 .tira-placa { display: grid; justify-items: center; gap: 3px; padding: 3px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; font-size: 12px; color: var(--texto-suave); }
 .tira-placa-activa { border-color: var(--naranja); color: var(--texto); font-weight: 600; }

@@ -8,6 +8,7 @@ import {
 } from '@/lib/disenos/datos'
 import { infoPrueba, placasDeMuestra, productosPedidos } from '@/lib/disenos/muestra'
 import { esBaseDiseno } from '@/lib/disenos/reglas'
+import { pedirRevision, revisionesActuales } from '@/lib/disenos/revision'
 
 const esTipo = (x: unknown): x is TipoPiezaDiseno => x === 'carrusel' || x === 'promo'
 const id = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 ? x : 0)
@@ -89,4 +90,16 @@ export async function accionDisenoDePieza(tipo: TipoPiezaDiseno, piezaId: number
   if (!esTipo(tipo)) return null
   const { disenoDePieza } = await import('@/lib/disenos/datos')
   return disenoDePieza(tipo, id(piezaId))
+}
+
+/** Prueba de desbordes: cómo va (la pantalla la pide cada 2 s mientras se revisa). */
+export async function accionRevisiones(disenoId: number) {
+  return revisionesActuales(id(disenoId))
+}
+
+/** Revisar de nuevo la versión actual, o con los 20 nombres más largos del catálogo. */
+export async function accionPedirRevision(disenoId: number, largos: boolean) {
+  const r = await revisionesActuales(id(disenoId))
+  if (!r) return { error: 'Ese diseño ya no existe.' }
+  return pedirRevision({ disenoId: id(disenoId), numero: r.version, largos: largos === true })
 }

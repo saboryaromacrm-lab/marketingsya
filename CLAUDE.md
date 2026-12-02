@@ -470,7 +470,42 @@ Poner contador visible y corte automático al llegar al tope.
     granel— y cambiables, nombre, de entrada, ocultar, borrar y versiones). En los editores de carrusel y promo, el selector de diseño
     con miniaturas reemplaza a los botones «1 / 2».
   - Sigue: parte 2 (importar una captura y que la IA la adapte a la marca, retoques escritos, biblioteca de adornos y prueba automática
-    de desbordes).
+    de desbordes), en ese orden al revés: primero la prueba de desbordes.
+
+- **Diseños, parte 2 (pedida el 02/12/2026; Lucas aprobó todo como se propuso).** Cuatro pasos, cada uno se sube probado:
+  prueba de desbordes → retoques escritos con IA → importar captura → biblioteca de adornos.
+  - Importar captura: modo A (la IA mueve las perillas de un diseño existente, ~US$ 0,06) y modo B «Diseño nuevo con IA»
+    (distribución nueva con el contenido de Destacados: portada, uno/trío, cierre con QR, precio opcional; carrusel e historia,
+    sin videos; ~US$ 0,40). Hasta 3 capturas (JPG, PNG o WebP, 10 MB), guardadas privadas; colores solo de la marca, letras
+    nuestras, nunca se copia logo ni texto de la captura. Se aprueba al lado de la captura y queda oculto hasta marcarlo visible.
+    Borrador aprobado con las dos capturas de Lucas (café → «Pregunta en cinta», postre → «Frase subrayada»).
+  - Retoques: cuadro en el editor del diseño («títulos más grandes, fondo crema»), antes/después, se guarda como versión con
+    la frase como nota (~US$ 0,03). En los originales y copias solo mueve perillas; en los de IA también la distribución.
+  - Adornos: pestaña en Diseños, PNG/WebP/SVG hasta 5 MB, se arrastran sobre la vista (tamaño, giro, transparencia), por tipo
+    de placa, hasta 4 por placa, detrás del texto (o adelante de la foto), SVG de un color se pintan con la marca, sin videos.
+    Adornos con IA de imágenes: más adelante.
+  - Todo con el modelo de Configuración, dentro del tope de texto, y usable desde el celular.
+- **Prueba de desbordes (parte 2, paso 1), hecha el 02/12/2026:**
+  - **Medidor** (`src/lib/piezas/desbordes.ts`): código JS en texto (`MEDIR`) que corre adentro de la placa armada, en Chromium del
+    servidor (`MEDIR_EN_PAGINA`) o en un iframe de la pantalla (`medirDocumento`): cada renglón de texto (recortado por sus cajas),
+    su letra real (con la escala), si lo corta una caja, si tiene fondo propio, y dónde está el producto en cada foto (píxeles que
+    no son blancos, en un lienzo de 64×64). Las reglas (`analizar`, puras y con pruebas): **cortado**, **afuera** de la placa,
+    **encima** de otro texto (núcleo del renglón, así el interlineado 0,9 no cuenta), **sobre el producto** (si el texto no tiene
+    fondo propio, como las etiquetas washi), **letra chica** (menos de 18 px: los aprobados llevan «c/u» y contacto en 20–24),
+    **foto que no carga**; y en toda la pieza, **tienda** y **WhatsApp** en alguna placa del feed.
+  - **En Diseños:** cada versión se revisa sola en la cola del motor (al guardar, o al abrir el diseño si nunca se revisó; las que
+    quedan colgadas más de 15 min se piden de nuevo) con los productos de prueba, todas las placas y sus historias. Botón «Probar
+    con los 20 nombres más largos» (de a 5 por tanda, ~35 s, gratis). Resultado en `disenos_versiones.revision` y
+    `revision_largos` (migración 0017); cuadro «Prueba de desbordes» que se actualiza solo cada 2 s; tocar un aviso muestra esa
+    placa (con esos productos) y lo marca en rojo (`VistaPlaca` con `marcas`).
+  - **En los editores de carrusel y promo:** en vivo, 1 s después de cada cambio, con un iframe escondido por placa (y las historias
+    del carrusel si sale como historia), sin servidor (`useRevisionEnVivo`, `AvisosDesbordes`). La placa elegida muestra sus marcas.
+    Con avisos de placas, «Exportar» pregunta primero («Exportar igual» / «Revisar»). Los de toda la pieza (tienda, WhatsApp) se
+    muestran pero no frenan: dependen del estilo.
+  - **Lo que encontró en los aprobados** (con el producto de nombre más largo): el nombre «Citrato de magnesio…» queda cortado en
+    NutriOfertas, Recetas y los dos flyers; en los flyers, los nombres del grupo de 4 tocan la foto; y **NutriOfertas, Lanzamiento
+    y Recetas no muestran el WhatsApp en ninguna placa del feed** (solo en sus historias), aunque la regla dice que va siempre.
+  - Pruebas: 9 de reglas (`desbordes.test.ts`) y una de punta a punta (24 de 24).
 
 - **Diseños, parte 3: estilo «Hojas y letra grande», hecho el 02/12/2026** (el de la prueba inspirada en la grilla que pasó Lucas, con su marca):
   - **4.º estilo de carrusel** (`hojas`, `src/lib/carruseles/plantilla-hojas.ts`): fondo verde claro con ramas de hojas, títulos enormes en la

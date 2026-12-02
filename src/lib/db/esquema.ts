@@ -245,6 +245,10 @@ export const disenosVersiones = pgTable(
     // Ajustes del diseño (colores, fondo, letra, tamaños, adornos y textos fijos): ver limpiarAjustes()
     ajustes: jsonb('ajustes').$type<Record<string, unknown>>().notNull(),
     nota: text('nota').notNull().default(''),
+    // Prueba de desbordes de esta versión: con los productos de prueba (se hace sola) y con los 20 nombres más
+    // largos del catálogo (con el botón). Ver src/lib/disenos/revision.ts
+    revision: jsonb('revision').$type<Record<string, unknown>>(),
+    revisionLargos: jsonb('revision_largos').$type<Record<string, unknown>>(),
     creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.disenoId, t.numero] })],

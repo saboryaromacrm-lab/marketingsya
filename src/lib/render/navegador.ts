@@ -94,3 +94,30 @@ export function renderizarJpeg(urls: string[], o: OpcionesRender = {}): Promise<
     }
   })
 }
+
+/** Prueba de desbordes: abre cada dirección y la mide (textos, letra y fotos) sin sacar imagen. Ver lib/piezas/desbordes. */
+export function medirPaginas(urls: string[], alAvanzar?: (hechas: number) => void): Promise<import('@/lib/piezas/desbordes').Medicion[]> {
+  return conNavegador(async (b) => {
+    const { MEDIR_EN_PAGINA } = await import('@/lib/piezas/desbordes')
+    const ctx = await b.newContext({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: 1 })
+    try {
+      const page = await ctx.newPage()
+      const salida: import('@/lib/piezas/desbordes').Medicion[] = []
+      for (const url of urls) {
+        const res = await page.goto(url, { waitUntil: 'networkidle', timeout: 30_000 })
+        if (!res?.ok()) throw new Error(`La placa respondió ${res?.status() ?? 'sin respuesta'}`)
+        if (new URL(page.url()).pathname !== new URL(url).pathname) throw new Error(`La placa ${new URL(url).pathname} se redirigió a ${new URL(page.url()).pathname}`)
+        const declarado = await page.evaluate(() => document.querySelector('meta[name="pieza-tamano"]')?.getAttribute('content') ?? null)
+        const m = declarado?.match(/^(\d{3,4})x(\d{3,4})$/)
+        const [w, h] = m ? [Number(m[1]), Number(m[2])] : [1080, 1350]
+        if (w !== page.viewportSize()?.width || h !== page.viewportSize()?.height) await page.setViewportSize({ width: w, height: h })
+        await page.waitForSelector('html[data-listo]', { state: 'attached', timeout: 5_000 }).catch(() => {})
+        salida.push((await page.evaluate(MEDIR_EN_PAGINA)) as import('@/lib/piezas/desbordes').Medicion)
+        alAvanzar?.(salida.length)
+      }
+      return salida
+    } finally {
+      await ctx.close()
+    }
+  })
+}

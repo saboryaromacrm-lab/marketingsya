@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { cargarDiseno } from '@/lib/disenos/datos'
 import { infoPrueba, placasDeMuestra, productosDePrueba } from '@/lib/disenos/muestra'
 import { leerConfig } from '@/lib/configuracion'
+import { asegurarRevision, revisionesDe } from '@/lib/disenos/revision'
 import { EditorDiseno } from './EditorDiseno'
 
 export const dynamic = 'force-dynamic'
@@ -14,6 +15,12 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
   const d = await cargarDiseno(id)
   if (!d) notFound()
   const ids = await productosDePrueba()
+  // La versión actual se revisa sola si nunca se revisó (los originales y las copias de antes de esta prueba)
+  const previa = await revisionesDe(id, d.diseno.version)
+  if (!previa.revision || previa.revision.estado === 'en_cola' || previa.revision.estado === 'corriendo') {
+    await asegurarRevision(id, d.diseno.version, previa.revision)
+  }
+  const revisiones = await revisionesDe(id, d.diseno.version)
   const [productos, placas, config] = await Promise.all([infoPrueba(ids), placasDeMuestra(d.diseno.base, d.diseno.variante, ids), leerConfig()])
   return (
     <EditorDiseno
@@ -24,6 +31,7 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
       productosIniciales={productos}
       placasIniciales={placas}
       listaId={config.piezas.listaId}
+      revisiones={revisiones}
     />
   )
 }
