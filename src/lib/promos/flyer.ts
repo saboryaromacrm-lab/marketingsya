@@ -59,7 +59,7 @@ const claseOferta = (t: string) => (t.length > 9 ? 'oferta oferta-larga' : 'ofer
 function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string): string {
   if (b.tipo === 'grupo') {
     const cols = b.items
-      .map((it) => `<div class="col">${caja(it)}<div class="texto-col"><div class="nombre-col" ${aj(16, 3)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${it.unidad ? `<small>${e(it.unidad)}</small>` : ''}</div></div>`)
+      .map((it) => `<div class="col">${caja(it)}<div class="texto-col"><div class="nombre-col" ${aj(18, 4)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${it.unidad ? `<small>${e(it.unidad)}</small>` : ''}</div></div>`)
       .join('')
     const lineas = Math.ceil(b.items.length / POR_LINEA)
     return `<div class="grupo" style="height:${altoEscalado({ grupo: true, lineas }, k)}px"><div class="pestana" ${aj(20)}>${e(b.titulo)}${b.continuacion ? ' (sigue)' : ''}</div><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div><div class="columnas">${cols}</div></div>`
@@ -67,7 +67,7 @@ function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string): string {
   const variantes = b.tipo === 'variantes' && b.variantes.length
     ? `<div class="variantes">${b.variantes.slice(0, 4).map((v) => `<span ${aj(18)}>${e(v)}</span>`).join('')}${b.variantes.length > 4 ? `<span>y ${b.variantes.length - 4} más</span>` : ''}</div>`
     : ''
-  return `<div class="fila">${caja(b.item)}<div class="centro">${nombreYMedida(b.nombre, b.tam, 'nombre', 24, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${cuadroPrecio(b.item, rotulo)}</div></div>`
+  return `<div class="fila">${caja(b.item)}<div class="centro">${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${cuadroPrecio(b.item, rotulo)}</div></div>`
 }
 
 function cabeza(d: DatosFlyer) {

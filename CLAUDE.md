@@ -506,8 +506,13 @@ Poner contador visible y corte automático al llegar al tope.
     NutriOfertas, Recetas y los dos flyers; en los flyers, los nombres del grupo de 4 tocan la foto; y **NutriOfertas, Lanzamiento
     y Recetas no muestran el WhatsApp en ninguna placa del feed** (solo en sus historias), aunque la regla dice que va siempre.
   - Pruebas: 9 de reglas (`desbordes.test.ts`) y una de punta a punta (24 de 24).
-  - **Lo que encontró en Hojas** (02/12): con frases largas («Cociná / rico y sano / todos los días») el renglón del medio se mete sobre
-    la foto en las placas «uno». Está informado a Lucas; no se cambió la plantilla.
+  - **Arreglado el 02/12 (Lucas aprobó todo):** el cierre de NutriOfertas, Lanzamiento y Recetas lleva WhatsApp e Instagram; el nombre
+    largo pasa a un renglón más antes de cortarse (NutriOfertas hasta 3, «¿Por qué?» de Recetas hasta 2; flyers hasta 20 px); en Hojas la
+    frase grande y el nombre se achican hasta no tapar el producto. Dos opciones nuevas de `AJUSTE` (`src/lib/piezas/html.ts`):
+    `data-soltar="N:M"` (si no entra, hasta N renglones y M px) y `data-evitar="#foto"` (se achica hasta no quedar encima de lo que no es
+    blanco en esa foto, como mide la prueba). El medidor ahora recorta el producto por su caja (la tarjeta gris del flyer).
+    Con los 20 nombres más largos quedan sin avisos NutriOfertas, Lanzamiento y Recetas; quedan los grupos de 4 de los flyers con nombres de
+    más de ~40 letras (se acortan con el nombre corto del editor) y un caso extremo de Hojas (foto ancha con nombre largo).
 - **Retoques escritos con IA (parte 2, paso 2), hecho el 02/12/2026:**
   - Cuadro «Retoque escrito» arriba de las perillas en `/creacion/disenos/N` (con ejemplos para tocar). Lucas escribe «títulos más grandes y
     fondo crema» y la IA devuelve **todas las perillas** (esquema JSON con las opciones de la base: colores de la marca, fondos, letras,

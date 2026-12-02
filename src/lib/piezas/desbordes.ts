@@ -126,7 +126,12 @@ async function medir(doc) {
           const i = (y * L + x) * 4
           if (px[i + 3] > 40 && Math.min(px[i], px[i + 1], px[i + 2]) < 225) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y) }
         }
-        if (maxX >= 0) producto = caja({ left: x0 + (minX / L) * w, top: y0 + (minY / L) * h, width: ((maxX - minX + 1) / L) * w, height: ((maxY - minY + 1) / L) * h })
+        if (maxX >= 0) {
+          // Recortado por las cajas que lo contienen (la tarjeta del flyer corta la foto: lo cortado no tapa nada)
+          let l = x0 + (minX / L) * w, t = y0 + (minY / L) * h, d = x0 + ((maxX + 1) / L) * w, a = y0 + ((maxY + 1) / L) * h
+          for (const r of recortes(img)) { l = Math.max(l, r.left); t = Math.max(t, r.top); d = Math.min(d, r.right); a = Math.min(a, r.bottom) }
+          if (d - l > 1 && a - t > 1) producto = caja({ left: l, top: t, width: d - l, height: a - t })
+        }
       } catch (e) { producto = null }
     }
     fotos.push({ caja: caja(b), producto, rota, esProducto })

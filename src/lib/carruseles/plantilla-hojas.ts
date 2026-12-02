@@ -67,9 +67,9 @@ function pie(ctx: ContextoPlaca, abajo: number, conContacto = true): string {
 
 const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
 
-function foto(p: ProductoPieza | undefined, lugar: string, giro = 0): string {
+function foto(p: ProductoPieza | undefined, lugar: string, giro = 0, id = ''): string {
   if (!p?.foto) return `<div class="falta" style="${lugar}">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
-  return `<img class="foto" src="${e(p.foto)}" alt="" style="${lugar} transform: rotate(${giro}deg);">`
+  return `<img class="foto"${id ? ` id="${id}"` : ''} src="${e(p.foto)}" alt="" style="${lugar} transform: rotate(${giro}deg);">`
 }
 
 function pastillaPrecio(precio: PrecioPieza, tam: number, T: Tema, antesAlLado = true): string {
@@ -142,17 +142,18 @@ function uno(ctx: ContextoPlaca, d: DatosHojas, placa: PlacaHojas, k: number, r:
     return x.length === 3 ? x : x.length === 2 ? [x[0], x[1], ''] : ['', x[0] ?? '', '']
   })()
   const linea = it?.linea ?? (p ? lineaChica(p) : '')
-  const fila = (t: string, tam: number, min: number, color = '') => (t ? `<div class="una" ${aj(min)} style="max-width: ${p?.granel ? 540 : 600}px; font-size: ${T.t(tam)}px;${color ? ` color: ${color};` : ''}">${e(t)}</div>` : '')
+  // Cada renglón de la frase se achica también hasta no tapar el producto (frases largas: «rico y sano»)
+  const fila = (t: string, tam: number, min: number, color = '') => (t ? `<div class="una" ${aj(min)} data-evitar="#foto-uno" data-evitar-min="${Math.round(min * 0.8)}" style="max-width: ${p?.granel ? 540 : 600}px; font-size: ${T.t(tam)}px;${color ? ` color: ${color};` : ''}">${e(t)}</div>` : '')
   return `${ramas(1350, T, r)}
   ${p?.granel
     // A granel la foto llena el cuadrado: más chica y más al borde, para no tapar la frase
-    ? foto(p, `${derecha ? 'right: -30px;' : 'left: -30px;'} top: 270px; width: 600px; height: 600px;`, giro)
-    : foto(p, `${derecha ? 'right: -90px;' : 'left: -90px;'} top: 200px; width: 820px; height: 820px;`, giro)}
+    ? foto(p, `${derecha ? 'right: -30px;' : 'left: -30px;'} top: 270px; width: 600px; height: 600px;`, giro, 'foto-uno')
+    : foto(p, `${derecha ? 'right: -90px;' : 'left: -90px;'} top: 200px; width: 820px; height: 820px;`, giro, 'foto-uno')}
   <div style="position: absolute; top: 210px; ${lado} width: 600px; ${TIT} display: flex; flex-direction: column; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
     ${fila(a, 118, 60)}${fila(b, 190, 90, V.naranja)}${fila(c, 110, 56)}
   </div>
   <div style="position: absolute; top: ${d.conPrecio ? 900 : 1000}px; ${lado} width: 520px;">
-    <div ${aj(26, 2)} style="font-weight: 800; font-size: 36px; line-height: 1.15; text-align: ${alinear};">${e(renglones(nombreUno(it, p), 2).join(' '))}</div>
+    <div ${aj(26, 2)} data-evitar="#foto-uno" data-evitar-min="24" style="font-weight: 800; font-size: 36px; line-height: 1.15; text-align: ${alinear};">${e(renglones(nombreUno(it, p), 2).join(' '))}</div>
     ${linea ? `<div class="una" ${aj(20)} style="margin-top: 6px; font-weight: 700; font-size: 30px; color: ${V.verde}; text-align: ${alinear};">${e(linea)}</div>` : ''}
   </div>
   ${d.conPrecio && it ? `<div style="position: absolute; top: 1040px; ${lado}">${pastillaPrecio(ctx.precio(it), 76, T)}</div>` : ''}
