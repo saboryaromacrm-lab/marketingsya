@@ -141,6 +141,13 @@
       "when": 1796220651912,
       "tag": "0019_adornos",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796239550078,
+      "tag": "0020_disenos_borrador",
+      "breakpoints": true
     }
   ]
 }

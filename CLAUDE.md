@@ -552,6 +552,10 @@ Poner contador visible y corte automático al llegar al tope.
     La distribución propuesta no viaja en la dirección de la vista (es larga): queda en memoria (`disenos/borradores.ts`) y se pide con `?pl=`.
   - Pruebas: 15 de reglas (`plantilla-ia.test.ts`, con intentos de meter scripts) y una de punta a punta (57 de 57) contra el servidor que
     imita la IA (diseño nuevo, incompleto, ajustar, retoque con distribución, aprobar, descartar, privacidad y celular).
+  - **Los dos del borrador, cargados (02/12/2026, pedido de Lucas):** «Pregunta en cinta» (captura del café) y «Frase subrayada» (captura del
+    postre) están en la plataforma, **visibles**, en la base de Destacados (migración 0020, sin gastar IA; si ya existe uno con ese nombre no
+    se repite). Sus plantillas están en `__tests__/plantilla-ejemplo.ts` y `plantilla-frase.ts`; `disenos-cargados.test.ts` comprueba que
+    pasan la limpieza sin avisos y que la migración tiene lo mismo. Pasaron la prueba de desbordes sin avisos.
 - **Biblioteca de adornos (parte 2, paso 4), hecha el 02/12/2026** (Lucas aprobó las 20 recomendaciones y el borrador):
   - **Biblioteca** compartida en la pestaña «Adornos» de Diseños (`/creacion/disenos?ver=adornos`, `Biblioteca.tsx`), tabla `adornos`
     (migración 0019): 6 de la marca precargados (rama de hojas, hojitas, ramita de olivo, trazos de pincel verde y lima, mancha de acuarela;
