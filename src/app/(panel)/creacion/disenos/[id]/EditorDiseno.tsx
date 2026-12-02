@@ -11,6 +11,11 @@ import { FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
 import { imagenMini } from '@/lib/miniaturas'
 import { buscarParaPromo } from '../../../promos/acciones'
 import { MenuCreacion } from '../../MenuCreacion'
+import type { Revisiones } from '@/lib/disenos/revision'
+import { PanelRevision, type AvisoElegido } from './PanelRevision'
+import { PanelRetoque, type Propuesta } from './Retoque'
+import { notaRetoque } from '@/lib/disenos/retoque-reglas'
+import type { DisponibilidadIA } from '@/lib/ia/disponibilidad'
 import { accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
 
 type Diseno = { id: number; base: BaseDiseno; variante: string; nombre: string; origen: 'original' | 'copia' | 'ia'; oculto: boolean; deEntrada: boolean; version: number }
@@ -24,9 +29,9 @@ const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
 const pct = (x: number) => `${Math.round(x * 100)} %`
 
-export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId }: {
+export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia }: {
   diseno: Diseno; versiones: Version[]; actual: Ajustes; usos: number
-  productosIniciales: Producto[]; placasIniciales: Placa[]; listaId: number
+  productosIniciales: Producto[]; placasIniciales: Placa[]; listaId: number; revisiones: Revisiones; ia: DisponibilidadIA
 }) {
   const router = useRouter()
   const def = DEF_BASES[diseno.base]
@@ -42,16 +47,22 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [ocupado, empezar] = useTransition()
+  // Un aviso de la prueba de desbordes elegido: la vista muestra esa placa (con sus productos) y lo marca en rojo
+  const [avisoElegido, setAvisoElegido] = useState<AvisoElegido>(null)
+  // Retoque escrito: lo que propone la IA se ve en la vista; «Antes» muestra cómo estaba
+  const [propuesta, setPropuesta] = useState<Propuesta | null>(null)
+  const [verAntes, setVerAntes] = useState(false)
 
   // Cuando se guarda una versión, la página vuelve con los ajustes nuevos
-  useEffect(() => { setGuardados(actual); setAjustes(actual) }, [actual])
+  useEffect(() => { setGuardados(actual); setAjustes(actual); setPropuesta(null); setVerAntes(false) }, [actual])
 
   const cambiado = JSON.stringify(ajustes) !== JSON.stringify(guardados)
-  const cambiar = (p: Partial<Ajustes>) => { setVerVersion(null); setAjustes((a) => ({ ...a, ...p })) }
+  const cambiar = (p: Partial<Ajustes>) => { setVerVersion(null); setVerAntes(false); setAjustes((a) => ({ ...a, ...p })) }
 
   // La vista previa se pide 0,35 s después del último cambio (mover un deslizador no recarga en cada paso)
-  const [enVista, setEnVista] = useState(ajustes)
-  useEffect(() => { const t = setTimeout(() => setEnVista(ajustes), 350); return () => clearTimeout(t) }, [ajustes])
+  const aMostrar = propuesta && verAntes ? propuesta.antes : ajustes
+  const [enVista, setEnVista] = useState(aMostrar)
+  useEffect(() => { const t = setTimeout(() => setEnVista(aMostrar), 350); return () => clearTimeout(t) }, [aMostrar])
   const parametros = useMemo(() => {
     const p = new URLSearchParams()
     if (productos.length) p.set('productos', productos.map((x) => x.id).join(','))
@@ -116,6 +127,12 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
 
           <div className="editor-diseno">
             {/* ---------- perillas ---------- */}
+            <div className="editor-diseno-izquierda">
+            <PanelRetoque disenoId={diseno.id} ajustes={ajustes} ia={ia} editable={editable} propuesta={propuesta} verAntes={verAntes} ocupado={ocupado}
+              alProponer={(p) => { setVerAntes(false); setVerVersion(null); setPropuesta(p); setAjustes(p.retoque.ajustes) }}
+              alVerAntes={setVerAntes}
+              alGuardar={() => propuesta && hacer(() => accionGuardarVersion(diseno.id, propuesta.retoque.ajustes, notaRetoque(propuesta.frase)), 'Se guardó la versión nueva con el retoque.')}
+              alDescartar={() => { if (propuesta) setAjustes(propuesta.antes); setPropuesta(null); setVerAntes(false) }} />
             <section className="tarjeta editor-ajustes" aria-label="Ajustes del diseño">
               <Colores titulo="Color destacado" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.destacado].toLowerCase()} del diseño aprobado`} valor={ajustes.destacado} alCambiar={(c) => cambiar({ destacado: c })} />
               <Colores titulo="Color principal" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.principal].toLowerCase()}`} valor={ajustes.principal} alCambiar={(c) => cambiar({ principal: c })} />
@@ -157,21 +174,26 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
               </div>
               <p className="texto-chico">Logo, tienda, WhatsApp e Instagram van siempre y no se tocan. Los colores son solo los de la marca.</p>
             </section>
+            </div>
 
             <div className="editor-diseno-derecha">
             {/* ---------- vista previa ---------- */}
             <section className="editor-vista-diseno" aria-label="Vista previa">
               <div className="segmentado selector-vista" role="tablist" aria-label="Qué ver">
                 {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ...(diseno.base === 'hojas' ? [] : [['reel', 'Video']])] as [Vista, string][]).map(([k, t]) => (
-                  <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'segmentado-activo' : ''} onClick={() => setVista(k)}>{t}</button>
+                  <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'segmentado-activo' : ''} onClick={() => { setVista(k); setAvisoElegido(null) }}>{t}</button>
                 ))}
               </div>
               {verVersion && <p className="texto-chico">Mirando la versión {verVersion}. <button className="enlace" onClick={() => setVerVersion(null)}>Volver a la actual</button></p>}
+              {avisoElegido && (
+                <p className="texto-chico">Mirando el aviso de <b>{avisoElegido.nombre}</b> (versión guardada, con los productos de la prueba). <button className="enlace" onClick={() => setAvisoElegido(null)}>Volver a la vista</button></p>
+              )}
               <div className="editor-vista">
-                {vista === 'reel'
+                {avisoElegido ? <VistaPlaca ruta={avisoElegido.ruta} formato={avisoElegido.formato} marcas={avisoElegido.problema.caja ? [avisoElegido.problema.caja] : []} />
+                  : vista === 'reel'
                   ? <VistaPlaca ruta={`/render/diseno/${diseno.id}?video=reel&vista=1&${parametros}`} formato="historia" />
                   : placa && <VistaPlaca ruta={rutaPlaca(placa, vista === 'historia')} formato={formatoVista(placa, vista === 'historia')} />}
-                {vista !== 'reel' && (
+                {vista !== 'reel' && !avisoElegido && (
                   <div className="tira-placas" role="tablist" aria-label="Placas">
                     {placas.map((p, i) => (
                       <button key={p.n} role="tab" aria-selected={p === placa} className={`tira-placa ${p === placa ? 'tira-placa-activa' : ''}`} onClick={() => setElegida(i)}>
@@ -188,6 +210,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
 
             {/* ---------- datos, acciones y versiones ---------- */}
             <aside className="editor-lado-diseno">
+              <PanelRevision disenoId={diseno.id} inicial={revisiones} cambiado={cambiado} elegido={avisoElegido} alElegir={setAvisoElegido} />
               <div className="tarjeta productos-prueba">
                 <span className="rotulo-columna">Productos de prueba</span>
                 <p className="texto-chico">Se eligen solos los difíciles (nombre largo, nombre corto y uno a granel). Cambialos para ver cómo queda con otros.</p>

@@ -25,8 +25,9 @@ const TIPICO: Record<TipoPedido, Uso> = {
   texto: { entrada: 1500, salida: 700, cacheLectura: 0, cacheEscritura: 0 },
   chat: { entrada: 4000, salida: 1200, cacheLectura: 0, cacheEscritura: 0 },
   pauta: { entrada: 3000, salida: 900, cacheLectura: 0, cacheEscritura: 0 },
+  retoque: { entrada: 4500, salida: 700, cacheLectura: 0, cacheEscritura: 0 },
 }
-export type TipoPedido = 'sugerencias' | 'semana' | 'receta' | 'texto' | 'chat' | 'pauta'
+export type TipoPedido = 'sugerencias' | 'semana' | 'receta' | 'texto' | 'chat' | 'pauta' | 'retoque'
 export const costoEstimado = (modelo: ModeloIA, tipo: TipoPedido) => costo(modelo, TIPICO[tipo])
 
 export const dolares = (n: number) => `US$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Cabecera } from '@/components/Cabecera'
@@ -9,7 +9,7 @@ import { nombresCortos, pesosPromo, precioPromo, textoOferta, textoPrecioErp, ti
 import { estadoPromo, textoVigencia } from '@/lib/promos/fechas'
 import type { BaseProducto, DatosEditor, FilaEditor, InfoProducto } from '@/lib/promos/editor'
 import { borrarPromo, buscarParaPromo, duplicarPromo, exportarPromo, filasParaSumar, guardarPromo, infoParaSumar } from '../acciones'
-import { Buscador, EstadoGuardado, Exportar, MiniPlaca, VistaPlaca, type Exportacion } from '@/components/piezas/Editor'
+import { AvisosDesbordes, avisosDe, Buscador, EstadoGuardado, Exportar, MiniPlaca, useRevisionEnVivo, VistaPlaca, type Exportacion, type PaginaRevisar } from '@/components/piezas/Editor'
 import { BotonIA, ContextoIA, type DisponibilidadIA } from '@/components/piezas/IA'
 import { CasillasFormatos, PanelVideo, type Tema } from '@/components/piezas/Formatos'
 import { FORMATOS_VIDEO, videosDe, type FormatoVideo } from '@/lib/video/tipos'
@@ -183,6 +183,12 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
   const [sobre, setSobre] = useState<number | null>(null)
 
   const placa = placas[Math.min(elegida, placas.length - 1)]
+  // Prueba de desbordes en vivo: cada placa se mide sola al cambiar
+  const paginasRevisar = useMemo<PaginaRevisar[]>(() => placas.map((p) => ({
+    clave: p.ruta, nombre: `${NOMBRE_FORMATO[p.formato]}${p.paginas > 1 ? ` ${p.pagina}/${p.paginas}` : ''}`, ruta: `${p.ruta}&v=${version}`, formato: p.formato,
+  })), [placas, version])
+  const { revision: desbordes, medidor } = useRevisionEnVivo(paginasRevisar, contacto)
+  const marcasDe = (clave: string) => desbordes.placas.find((p) => p.clave === clave)?.problemas.flatMap((p) => (p.caja ? [p.caja] : [])) ?? []
   const hayImagenes = datos.formatos.historia || datos.formatos.feed || datos.formatos.uno
   const verVideo = ver !== 'placas' && datos.filas.length && videosDe(datos.formatos).includes(ver) ? ver : null
   const totalProductos = presentes.size
@@ -208,7 +214,7 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
           <>
             <EstadoGuardado estado={estado} />
             <button className="btn" disabled={yendo} onClick={() => empezarIr(async () => { await guardarYa(); await duplicarPromo(id) })}><Icono nombre="content_copy" />Duplicar</button>
-            <Exportar exportar={() => exportarPromo(id)} inicial={exportacionInicial} antes={guardarYa} habilitado={hayImagenes && placas.length > 0 && !rev.bloquean.length} motivo={!totalProductos ? 'Sumá productos primero' : !hayImagenes ? 'Marcá historia, feed o uno por producto para exportar imágenes' : rev.bloquean.length ? 'Revisá lo que falta (a la derecha)' : ''} />
+            <Exportar exportar={() => exportarPromo(id)} inicial={exportacionInicial} antes={guardarYa} habilitado={hayImagenes && placas.length > 0 && !rev.bloquean.length} motivo={!totalProductos ? 'Sumá productos primero' : !hayImagenes ? 'Marcá historia, feed o uno por producto para exportar imágenes' : rev.bloquean.length ? 'Revisá lo que falta (a la derecha)' : ''} avisos={avisosDe(desbordes)} />
             <button className="btn" disabled={yendo || placas.length === 0 || rev.bloquean.length > 0} title={placas.length === 0 || rev.bloquean.length > 0 ? 'Revisá lo que falta (a la derecha)' : 'Publicar en Instagram y Facebook'} onClick={() => empezarIr(async () => { await guardarYa(); router.push(`/publicaciones/nueva?promo=${id}`) })}><Icono nombre="send" />Publicar</button>
           </>
         }
@@ -269,7 +275,7 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
               </div>
             )}
             {verVideo ? <VistaPlaca ruta={`/render/video/promo/${id}?formato=${verVideo}&vista=1&v=${version}`} formato={FORMATOS_VIDEO[verVideo].alto === 1920 ? 'historia' : 'feed'} />
-              : placa && <VistaPlaca ruta={`${placa.ruta}&v=${version}`} formato={placa.formato} />}
+              : placa && <VistaPlaca ruta={`${placa.ruta}&v=${version}`} formato={placa.formato} marcas={marcasDe(placa.ruta)} />}
             <div className="tira-placas" role="tablist" aria-label="Placas">
               {placas.map((p, i) => (
                 <button key={p.ruta} role="tab" aria-selected={p === placa} className={`tira-placa ${p === placa ? 'tira-placa-activa' : ''}`} onClick={() => setElegida(i)}>
@@ -299,6 +305,10 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
               {quedanErp > 0 && <button className="btn btn-chico" disabled={sumando} onClick={() => sumar('erp')}><Icono nombre="sync" tamano={16} />Sumar promos del ERP ({quedanErp})</button>}
             </div>
           )}
+          {placas.length > 0 && hayImagenes && (
+            <AvisosDesbordes revision={desbordes} elegida={!verVideo && placa ? placa.ruta : null} alElegir={(pl) => { setElegida(Math.max(0, placas.findIndex((x) => x.ruta === pl.clave))); setVer('placas') }} />
+          )}
+          {medidor}
           {(rev.bloquean.length > 0 || rev.avisos.length > 0) && (
             <div className={`revision ${rev.bloquean.length ? 'revision-bloquea' : ''}`} role="status">
               <b><Icono nombre={rev.bloquean.length ? 'error' : 'info'} tamano={16} />{rev.bloquean.length ? 'Para exportar falta:' : 'Antes de exportar, revisá:'}</b>

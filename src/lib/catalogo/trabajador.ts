@@ -2,6 +2,7 @@ import 'server-only'
 import { inArray } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { cola, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
+import { ejecutarRevision, type TrabajoRevision } from '@/lib/disenos/revision'
 import { ejecutarExportacion } from '@/lib/piezas/exportar'
 import { ejecutarSincronizacion } from './sincronizar'
 import { ejecutarPublicacion, recuperarAlArrancar, revisarVencidas } from '@/lib/publicaciones/motor'
@@ -28,9 +29,11 @@ export async function arrancarTrabajador() {
   await boss.work<{ id: number }>(COLA_SINCRONIZAR, async ([trabajo]) => {
     await ejecutarSincronizacion(trabajo.data.id)
   })
-  // Una sola cola para todo lo pesado (de a uno por vez): armar piezas y videos, y comprimir los videos que sube Lucas
-  await boss.work<{ id?: number; video?: number }>(COLA_RENDER, async ([trabajo]) => {
+  // Una sola cola para todo lo pesado (de a uno por vez): armar piezas y videos, comprimir los videos que sube Lucas
+  // y la prueba de desbordes de los diseños
+  await boss.work<{ id?: number; video?: number; revision?: TrabajoRevision }>(COLA_RENDER, async ([trabajo]) => {
     if (trabajo.data.video) await procesarVideo(trabajo.data.video)
+    else if (trabajo.data.revision) await ejecutarRevision(trabajo.data.revision)
     else if (trabajo.data.id) await ejecutarExportacion(trabajo.data.id)
   })
   await recuperarVideos().catch((e) => console.error('[videos] recuperar', e))

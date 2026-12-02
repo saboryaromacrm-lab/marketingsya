@@ -1,11 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Cabecera } from '@/components/Cabecera'
 import { Icono } from '@/components/Icono'
-import { Buscador, EstadoGuardado, Exportar, MiniPlaca, VistaPlaca, type Exportacion } from '@/components/piezas/Editor'
+import { AvisosDesbordes, avisosDe, Buscador, EstadoGuardado, Exportar, MiniPlaca, useRevisionEnVivo, VistaPlaca, type Exportacion, type PaginaRevisar } from '@/components/piezas/Editor'
 import { BotonIA, ContextoIA, type DisponibilidadIA } from '@/components/piezas/IA'
 import type { ContactoTexto } from '@/lib/carruseles/textos'
 import { accionMejorarTexto, accionSugerirCampo } from '../../asesor/acciones'
@@ -163,6 +163,15 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
   const vistas: ['placas' | 'historia' | FormatoVideo, string][] = [['placas', 'Carrusel'], ...(form.formatos.historia ? [['historia', 'Historia'] as ['historia', string]] : []), ...videos.map((f) => [f, FORMATOS_VIDEO[f].nombre] as [FormatoVideo, string])]
   const verActual = vistas.some(([k]) => k === ver) ? ver : 'placas'
 
+  // Prueba de desbordes en vivo: las placas (y sus historias, si sale como historia) se miden solas al cambiar
+  const rutaHistoria = (n: number) => `/render/carrusel/${id}?formato=historia&pagina=${n}&placa=${n}&v=${version}`
+  const paginasRevisar = useMemo<PaginaRevisar[]>(() => [
+    ...placas.map((p) => ({ clave: `p${p.numero}`, nombre: `Placa ${p.numero}`, ruta: `${p.ruta}&v=${version}`, formato: 'carrusel' as const })),
+    ...(form.formatos.historia ? placas.map((p) => ({ clave: `h${p.numero}`, nombre: `Historia ${p.numero}`, ruta: `/render/carrusel/${id}?formato=historia&pagina=${p.numero}&placa=${p.numero}&v=${version}`, formato: 'historia' as const })) : []),
+  ], [placas, version, form.formatos.historia, id])
+  const { revision: desbordes, medidor } = useRevisionEnVivo(paginasRevisar, contacto)
+  const marcasDe = (clave: string) => desbordes.placas.find((p) => p.clave === clave)?.problemas.flatMap((p) => (p.caja ? [p.caja] : [])) ?? []
+
   return (
     <ContextoIA.Provider value={ia}>
     <div className="contenido">
@@ -174,7 +183,7 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
           <>
             <EstadoGuardado estado={estado} />
             <button className="btn" disabled={yendo} onClick={() => empezarIr(async () => { await guardarYa(); await duplicarCarrusel(id) })}><Icono nombre="content_copy" />Duplicar</button>
-            <Exportar exportar={() => exportarCarrusel(id)} inicial={exportacionInicial} antes={guardarYa} habilitado={!rev.bloquean.length} motivo="Revisá lo que falta (a la derecha)" />
+            <Exportar exportar={() => exportarCarrusel(id)} inicial={exportacionInicial} antes={guardarYa} habilitado={!rev.bloquean.length} motivo="Revisá lo que falta (a la derecha)" avisos={avisosDe(desbordes)} />
             <button className="btn" disabled={yendo || rev.bloquean.length > 0} title={rev.bloquean.length > 0 ? 'Revisá lo que falta (a la derecha)' : 'Publicar en Instagram y Facebook'} onClick={() => empezarIr(async () => { await guardarYa(); router.push(`/publicaciones/nueva?carrusel=${id}`) })}><Icono nombre="send" />Publicar</button>
           </>
         }
@@ -273,8 +282,8 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
               {vistas.map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={verActual === k} className={verActual === k ? 'segmentado-activo' : ''} onClick={() => setVer(k)}>{t}</button>)}
             </div>
           )}
-          {verActual === 'placas' && vista && <VistaPlaca ruta={`${vista.ruta}&v=${version}`} formato="carrusel" />}
-          {verActual === 'historia' && vista && <VistaPlaca ruta={`/render/carrusel/${id}?formato=historia&pagina=${vista.numero}&placa=${vista.numero}&v=${version}`} formato="historia" />}
+          {verActual === 'placas' && vista && <VistaPlaca ruta={`${vista.ruta}&v=${version}`} formato="carrusel" marcas={marcasDe(`p${vista.numero}`)} />}
+          {verActual === 'historia' && vista && <VistaPlaca ruta={rutaHistoria(vista.numero)} formato="historia" marcas={marcasDe(`h${vista.numero}`)} />}
           {verActual !== 'placas' && verActual !== 'historia' && <VistaPlaca ruta={`/render/video/carrusel/${id}?formato=${verActual}&vista=1&v=${version}`} formato={FORMATOS_VIDEO[verActual].alto === 1920 ? 'historia' : 'feed'} />}
           <div className="tira-placas" role="tablist" aria-label="Placas">
             {placas.map((p, i) => (
@@ -294,6 +303,11 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
               <ul>{[...rev.bloquean, ...rev.avisos].map((t, k) => <li key={k}>{t}</li>)}</ul>
             </div>
           )}
+          <AvisosDesbordes revision={desbordes} elegida={vista ? `${verActual === 'historia' ? 'h' : 'p'}${vista.numero}` : null} alElegir={(pl) => {
+            setElegida(Math.max(0, placas.findIndex((x) => `p${x.numero}` === pl.clave || `h${x.numero}` === pl.clave)))
+            setVer(pl.formato === 'historia' ? 'historia' : 'placas')
+          }} />
+          {medidor}
           {elegidos > 0 && <p className="texto-chico">Tenés {elegidos} {elegidos === 1 ? 'producto elegido' : 'productos elegidos'} en el catálogo: buscalos con «Cambiar» en cada foto.</p>}
           {placa && (
             <div className="tarjeta panel-placa">

@@ -164,6 +164,9 @@ export async function guardarVersion(id: number, valor: unknown, nota?: string):
     await tx.update(disenos).set({ version: n, actualizadoEn: new Date() }).where(eq(disenos.id, id))
     return n
   })
+  // Cada versión nueva pasa sola por la prueba de desbordes (en la cola, sin frenar el guardado)
+  const { pedirRevision } = await import('./revision')
+  await pedirRevision({ disenoId: id, numero, largos: false }).catch((e) => console.error('[revisión de diseño]', e))
   return { ok: true, version: numero }
 }
 
