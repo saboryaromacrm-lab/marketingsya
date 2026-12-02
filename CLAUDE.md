@@ -483,7 +483,7 @@ Poner contador visible y corte automático al llegar al tope.
     la frase como nota (~US$ 0,03). En los originales y copias solo mueve perillas; en los de IA también la distribución.
   - Adornos: pestaña en Diseños, PNG/WebP/SVG hasta 5 MB, se arrastran sobre la vista (tamaño, giro, transparencia), por tipo
     de placa, hasta 4 por placa, detrás del texto (o adelante de la foto), SVG de un color se pintan con la marca, sin videos.
-    Adornos con IA de imágenes: más adelante.
+    **Adornos con IA de imágenes: descartado** (Lucas, 02/12/2026: no se desarrolla).
   - Todo con el modelo de Configuración, dentro del tope de texto, y usable desde el celular.
 - **Prueba de desbordes (parte 2, paso 1), hecha el 02/12/2026:**
   - **Medidor** (`src/lib/piezas/desbordes.ts`): código JS en texto (`MEDIR`) que corre adentro de la placa armada, en Chromium del
