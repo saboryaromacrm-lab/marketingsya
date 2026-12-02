@@ -10,14 +10,14 @@ import { encolarExportacion } from '@/lib/piezas/exportar'
 import { cargarPieza } from '@/lib/publicaciones/piezas'
 import { ANIMACION_INICIAL, limpiarAnimacion, limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { cargarCarrusel, planDePlacas, placasExportar, precioNutri, productosPieza } from '@/lib/carruseles/datos'
-import { datosIniciales, ESTILOS, idsDe, limpiarDatos, type DatosCarrusel, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { datosIniciales, ESTILOS, idsDe, limpiarDatos, type DatosCarrusel, type DatosHojas, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { hoyFormosa } from '@/lib/promos/fechas'
 import { leerConfig } from '@/lib/configuracion'
 import { detalleBase } from '@/lib/promos/calculo'
 import { disenoParaNueva } from '@/lib/disenos/datos'
 
 const { carruseles, seleccion, productos, listas } = esquema
-const esEstilo = (x: unknown): x is EstiloCarrusel => x === 'lanzamiento' || x === 'nutriofertas' || x === 'recetas'
+const esEstilo = (x: unknown): x is EstiloCarrusel => typeof x === 'string' && x in ESTILOS
 type Resultado<T> = ({ ok: true } & T) | { error: string }
 
 /** Lo que el editor muestra de cada producto (nombre, foto, precio con su unidad y textos para sugerir). */
@@ -27,7 +27,7 @@ export async function infoProductosCarrusel(ids: number[], listaId: number) {
   return Object.fromEntries([...mapa.values()].map((p) => {
     const precio = precioNutri(p, { descuento: 0, presentacion: null }, listaId)
     return [p.id, {
-      id: p.id, nombre: p.nombre, marca: p.marca, foto: p.foto, granel: p.granel, categoria: p.categoria, frase: p.frase,
+      id: p.id, nombre: p.nombre, marca: p.marca, foto: p.foto, granel: p.granel, categoria: p.categoria, frase: p.frase, fraseGrande: p.fraseGrande ?? null,
       presentaciones: p.presentaciones, usable: !!p.foto && !p.dadoDeBaja && !p.excluido,
       precio: precio ? `${precio.texto} ${precio.unidad}` : null,
       // Precio base (sin descuento) por fraccionado ('' = el de siempre), para calcular el precio NutriOferta en el editor
@@ -74,7 +74,7 @@ export async function guardarCarrusel(id: number, g: Guardar): Promise<Resultado
   const cambioDiseno = antes && antes.estilo !== g.estilo ? { disenoId: (await disenoParaNueva(g.estilo)).id, disenoVersion: null } : {}
   const [c] = await db
     .update(carruseles)
-    .set({ ...cambioDiseno, estilo: g.estilo, titulo, listaId: lista.id, datos: limpio, textoPosteo, formatos: limpiarFormatosCarrusel(g.formatos), animacion: limpiarAnimacion(g.animacion), actualizadoEn: new Date() })
+    .set({ ...cambioDiseno, estilo: g.estilo, titulo, listaId: lista.id, datos: limpio, textoPosteo, formatos: limpiarFormatosCarrusel(g.formatos, undefined, g.estilo), animacion: limpiarAnimacion(g.animacion), actualizadoEn: new Date() })
     .where(eq(carruseles.id, id))
     .returning({ id: carruseles.id })
   if (!c) return { error: 'Ese carrusel ya no existe.' }
@@ -90,6 +90,13 @@ async function guardarFrases(estilo: EstiloCarrusel, d: DatosCarrusel) {
   if (estilo === 'nutriofertas') for (const p of (d as DatosNutriofertas).productos) if (p.id && p.frase) frases.push([p.id, p.frase])
   if (estilo === 'recetas') for (const p of (d as DatosRecetas).porQue.items) if (p.id && p.texto) frases.push([p.id, p.texto])
   for (const [id, frase] of frases) await db.update(productos).set({ frasePiezas: frase.slice(0, 160) }).where(eq(productos.id, id))
+  // Hojas y letra grande: la frase grande de las placas de un producto
+  if (estilo === 'hojas') {
+    for (const p of (d as DatosHojas).placas) {
+      const id = p.productos[0]?.id
+      if (p.tipo === 'uno' && id && p.frase) await db.update(productos).set({ fraseGrande: p.frase.slice(0, 160) }).where(eq(productos.id, id))
+    }
+  }
 }
 
 export async function duplicarCarrusel(id: number) {

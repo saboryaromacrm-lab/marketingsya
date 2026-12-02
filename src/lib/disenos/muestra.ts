@@ -5,7 +5,7 @@ import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { leerConfig } from '@/lib/configuracion'
 import { urlMedia } from '@/lib/media'
 import { htmlDePlaca, productosPieza, type CarruselCargado } from '@/lib/carruseles/datos'
-import { datosIniciales, limpiarDatos, placasDe, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { datosIniciales, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { planDePlacas, type FilaPromo, type PromoCargada, type ProductoPromo } from '@/lib/promos/datos'
 import { htmlFlyer } from '@/lib/promos/flyer'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
@@ -76,6 +76,18 @@ export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], t
     const d = datos as DatosRecetas
     d.ingredientes.items = d.ingredientes.items.map((it, i) => ({ ...it, cantidad: ['1 taza', '2 cdas', '100 g', '1', '½ taza'][i] ?? '' }))
     d.preparacion.pasos = ['Mezclá los ingredientes secos en un bowl.', 'Sumá la fruta cortada y el yogur.', 'Terminá con semillas por encima y listo.']
+  }
+  if (estilo === 'hojas' && ids.length) {
+    // Una placa de cada tipo: un producto con descuento, tres juntos, el de granel y el de nombre más largo
+    const d = datos as DatosHojas
+    const it = (id: number | undefined, descuento = 0): ProductoNutri => ({ id: id ?? null, nombre: null, linea: null, descuento, frase: null, presentacion: null })
+    const trio = ids.slice(3, 6).length >= 2 ? ids.slice(3, 6) : ids.slice(0, 3)
+    d.placas = [
+      { tipo: 'uno', frase: null, titulo: null, linea: null, productos: [it(ids[0], config.piezas.descuento || 10)] },
+      { tipo: 'trio', frase: null, titulo: null, linea: null, productos: trio.map((x) => it(x)) },
+      ...(ids[2] != null ? [{ tipo: 'uno' as const, frase: null, titulo: null, linea: null, productos: [it(ids[2])] }] : []),
+      ...(ids[1] != null ? [{ tipo: 'uno' as const, frase: null, titulo: null, linea: null, productos: [it(ids[1])] }] : []),
+    ]
   }
   const limpios = limpiarDatos(estilo, datos)
   const prods = await productosPieza(ids)

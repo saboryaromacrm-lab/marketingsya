@@ -24,6 +24,7 @@ const TIPOS: { clave: TipoNueva; nombre: string; icono: string; detalle: string 
   { clave: 'lanzamiento', nombre: 'Lanzamiento', icono: 'eco', detalle: 'Productos nuevos o destacados. Estilo orgánico, sin precio.' },
   { clave: 'receta', nombre: 'Receta', icono: 'restaurant', detalle: 'Ingredientes del catálogo y pasos. Estilo lima, sin precio.' },
   { clave: 'promo', nombre: 'Promo (flyer)', icono: 'sell', detalle: 'Lista de precios con %, cantidades y vigencia.' },
+  { clave: 'hojas', nombre: 'Destacados', icono: 'format_size', detalle: 'Varios productos con letra grande y hojas. Precio opcional. Sin videos.' },
   { clave: 'destacado', nombre: 'Producto destacado', icono: 'star', detalle: 'Un solo producto, grande, con su precio.' },
   { clave: 'fecha', nombre: 'Fecha especial', icono: 'celebration', detalle: 'Para la próxima fecha especial de Argentina.' },
 ]
@@ -56,7 +57,8 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
   const [pendiente, empezar] = useTransition()
   const [pensando, empezarIA] = useTransition()
   const esPromo = tipo === 'promo'
-  const lista = esPromo ? FORMATOS_PROMO : FORMATOS_CARRUSEL
+  // «Destacados» (Hojas y letra grande) no lleva videos
+  const lista = esPromo ? FORMATOS_PROMO : tipo === 'hojas' ? FORMATOS_CARRUSEL.filter((f) => f.clave === 'carrusel' || f.clave === 'historia') : FORMATOS_CARRUSEL
   const valores = esPromo ? fp : fc
   const setValor = (k: string, v: boolean) => (esPromo ? setFp((x) => ({ ...x, [k]: v })) : setFc((x) => ({ ...x, [k]: v })))
   const marcados = lista.filter((f) => valores[f.clave])
@@ -115,7 +117,7 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           <Link prefetch={false} className="btn btn-chico" href="/catalogo"><Icono nombre="inventory_2" tamano={16} />Elegir en el catálogo</Link>
           <button type="button" className="btn btn-chico boton-ia" disabled={!ia.disponible || pensando} title={ia.motivo ?? ''} onClick={() => empezarIA(async () => {
             setError(null)
-            const r = await elegirConIA(tipo === 'destacado' ? 1 : tipo === 'receta' ? 4 : 4)
+            const r = await elegirConIA(tipo === 'destacado' ? 1 : tipo === 'hojas' ? 6 : 4)
             if ('error' in r) setError(r.error)
             else setElegidos(r.elegidos)
           })}>

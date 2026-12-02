@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const ids = await productosPedidos(q.get('productos'))
   const video = q.get('video')
   if (video) {
-    if (!esFormatoVideo(video)) return new Response('No existe ese video', { status: 404 })
+    if (!esFormatoVideo(video) || d.base === 'hojas') return new Response('No existe ese video', { status: 404 })
     const r = await videoMuestra(d.base, d.variante, d.tema, ids, video, q.get('vista') === '1')
     return respuestaHtml(r.html)
   }

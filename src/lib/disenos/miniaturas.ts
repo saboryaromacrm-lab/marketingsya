@@ -27,7 +27,8 @@ export async function asegurarMiniaturas(lista: DisenoLista[]) {
     if (fallo) continue
     await limpiarMiniaturasDe(d.id, huella)
     const placas = await placasDeMuestra(d.base, d.variante, ids)
-    const placa = placas.find((p) => p.formato === 'feed') ?? placas[0]
+    // Hojas: la portada no tiene fotos; se muestra la primera placa de producto
+    const placa = (d.base === 'hojas' ? placas[1] : undefined) ?? placas.find((p) => p.formato === 'feed') ?? placas[0]
     if (!placa) continue
     await encolarExportacion('diseno', [`/render/diseno/${d.id}?placa=${placa.n}&v=${d.version}`], d.id, huella)
     n++

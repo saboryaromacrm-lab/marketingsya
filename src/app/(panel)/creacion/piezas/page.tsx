@@ -40,7 +40,7 @@ export default async function MisPiezas({ searchParams }: { searchParams: Promis
   const minis = primeros.length ? await db.select({ id: biblioteca.id, miniatura: biblioteca.miniatura }).from(biblioteca).where(inArray(biblioteca.id, primeros)) : []
   const piezas: Pieza[] = [
     ...cs.map((c): Pieza => {
-      const f = limpiarFormatosCarrusel(c.formatos)
+      const f = limpiarFormatosCarrusel(c.formatos, undefined, c.estilo)
       return {
         tipo: 'carrusel', id: c.id, titulo: c.titulo, detalle: ESTILOS[c.estilo].nombre, actualizado: c.actualizadoEn, exportacionId: c.exportacionId,
         formatos: [f.carrusel && 'Carrusel', f.historia && 'Historia', f.reel && 'Reel', f.historiaVideo && 'Historia en video', f.videoFeed && 'Video de feed'].filter((x): x is string => !!x),

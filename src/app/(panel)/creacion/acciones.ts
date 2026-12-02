@@ -23,7 +23,7 @@ import { urlMedia } from '@/lib/media'
 
 const { carruseles, promos, promoFilas, seleccion, productos } = esquema
 
-export type TipoNueva = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha'
+export type TipoNueva = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas'
 
 /** Pieza nueva desde el asistente: el tipo, los formatos y los productos elegidos en el catálogo. */
 export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<string, boolean>): Promise<{ error: string } | void> {
@@ -49,10 +49,11 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
     destino = `/promos/${id}`
   } else {
-    const estilo: EstiloCarrusel = tipo === 'receta' ? 'recetas' : tipo === 'lanzamiento' || tipo === 'fecha' ? 'lanzamiento' : 'nutriofertas'
+    const estilo: EstiloCarrusel = tipo === 'receta' ? 'recetas' : tipo === 'lanzamiento' || tipo === 'fecha' ? 'lanzamiento' : tipo === 'hojas' ? 'hojas' : 'nutriofertas'
     const ids = tipo === 'destacado' ? elegidos.slice(0, 1) : elegidos
     const datos = datosIniciales(estilo, ids)
     let titulo = `${ESTILOS[estilo].nombre} ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
+    if (tipo === 'hojas') titulo = `Destacados ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
     if (tipo === 'destacado') titulo = `Destacado ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
     if (tipo === 'fecha') {
       const fecha = proximasFechas(hoy, 45)[0]
@@ -65,7 +66,7 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
       }
     }
     if (tipo === 'destacado') (datos as DatosNutriofertas).portada.titulo = 'Producto / destacado'
-    const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f)
+    const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo)
     const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: (await disenoParaNueva(estilo)).id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
     destino = `/carruseles/${id}`
   }

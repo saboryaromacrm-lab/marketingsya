@@ -62,6 +62,8 @@ export const productos = pgTable(
     nombrePiezas: text('nombre_piezas'),
     // Frase corta para las piezas («Ideal para tus desayunos»): se guarda al usarla en un carrusel
     frasePiezas: text('frase_piezas'),
+    // Frase grande del estilo «Hojas y letra grande» (3 renglones con «/»): la que escribe Lucas queda para la próxima
+    fraseGrande: text('frase_grande'),
     marcaId: integer('marca_id').references(() => marcas.id),
     categoria: text('categoria'),
     subcategoria: text('subcategoria'),
@@ -302,10 +304,10 @@ export const promoFilas = pgTable(
 )
 
 // ---------------------------------------------------------------------------
-// Carruseles (etapa 2): los 3 estilos aprobados. El contenido de cada estilo va en `datos`
+// Carruseles (etapa 2): los 3 estilos aprobados y «Hojas y letra grande» (Diseños, parte 3). El contenido de cada estilo va en `datos`
 // (ver src/lib/carruseles/tipos.ts); los productos se guardan por id y se leen del catálogo al dibujar.
 // ---------------------------------------------------------------------------
-export type EstiloCarrusel = 'lanzamiento' | 'nutriofertas' | 'recetas'
+export type EstiloCarrusel = 'lanzamiento' | 'nutriofertas' | 'recetas' | 'hojas'
 export type FormatosCarrusel = { carrusel: boolean; historia: boolean; reel: boolean; historiaVideo: boolean; videoFeed: boolean }
 export const carruseles = pgTable('carruseles', {
   id: serial('id').primaryKey(),

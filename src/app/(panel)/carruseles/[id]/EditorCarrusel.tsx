@@ -13,11 +13,11 @@ import type { AnimacionPieza, EstiloCarrusel, FormatosCarrusel } from '@/lib/db/
 import { CasillasFormatos, PanelVideo, type Tema } from '@/components/piezas/Formatos'
 import { ElegirDiseno } from '../../creacion/disenos/ElegirDiseno'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
-import { FORMATOS_VIDEO, videosDe, type FormatoVideo } from '@/lib/video/tipos'
+import { FORMATOS_VIDEO, sinVideos, videosDe, type FormatoVideo } from '@/lib/video/tipos'
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
-import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, textoIngrediente } from '@/lib/carruseles/textos'
+import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaChica, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, tituloTrio } from '@/lib/carruseles/textos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
-import { datosIniciales, ESTILOS, idsDe, MAX, placasDe, type DatosCarrusel, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id } from '@/lib/carruseles/tipos'
+import { datosIniciales, ESTILOS, idsDe, MAX, placasDe, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
 import { imagenMini } from '@/lib/miniaturas'
@@ -62,6 +62,13 @@ function revisar(f: Form, info: Info): { bloquean: string[]; avisos: string[] } 
       falta(it.id, `la placa del producto ${i + 1}`)
       if (it.id != null && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
     })
+  } else if (f.estilo === 'hojas') {
+    const d = f.datos as DatosHojas
+    d.placas.forEach((p, i) => p.productos.forEach((it, k) => {
+      falta(it.id, p.tipo === 'trio' ? `la placa ${i + 2} (producto ${k + 1})` : `la placa ${i + 2}`)
+      if (d.conPrecio && it.id != null && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
+    }))
+    if (!f.formatos.carrusel && !f.formatos.historia) bloquean.push('Elegí al menos un formato (carrusel o historia).')
   } else {
     const d = f.datos as DatosRecetas
     falta(d.portada.producto, 'la portada')
@@ -134,7 +141,11 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
   function cambiarEstilo(nuevo: EstiloCarrusel) {
     if (nuevo === form.estilo) return
     if (!confirm(`¿Pasar este carrusel al estilo ${ESTILOS[nuevo].nombre}? Se mantienen los productos; los textos vuelven a los del estilo nuevo.`)) return
-    setForm((f) => ({ ...f, estilo: nuevo, datos: datosIniciales(nuevo, idsDe(f.estilo, f.datos)), textoPosteo: null }))
+    setForm((f) => ({
+      ...f, estilo: nuevo, datos: datosIniciales(nuevo, idsDe(f.estilo, f.datos)), textoPosteo: null,
+      // «Hojas y letra grande» no lleva videos
+      formatos: sinVideos(nuevo) ? { ...f.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: f.formatos.carrusel || !f.formatos.historia } : f.formatos,
+    }))
     setElegida(0)
   }
 
@@ -147,7 +158,8 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
   const auto = posteoCarrusel(form.estilo, form.datos, info, contacto, hashtags)
   const descripcion = `carrusel ${ESTILOS[form.estilo].nombre} «${form.titulo}»`
   const exportado = exportacionInicial?.estado === 'ok'
-  const videos = videosDe(form.formatos)
+  const conVideos = !sinVideos(form.estilo)
+  const videos = conVideos ? videosDe(form.formatos) : []
   const vistas: ['placas' | 'historia' | FormatoVideo, string][] = [['placas', 'Carrusel'], ...(form.formatos.historia ? [['historia', 'Historia'] as ['historia', string]] : []), ...videos.map((f) => [f, FORMATOS_VIDEO[f].nombre] as [FormatoVideo, string])]
   const verActual = vistas.some(([k]) => k === ver) ? ver : 'placas'
 
@@ -191,15 +203,46 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
             opciones={[
               { clave: 'carrusel', nombre: 'Carrusel', detalle: 'feed · 1080×1350' },
               { clave: 'historia', nombre: 'Historia', detalle: 'imagen · 1080×1920' },
-              { clave: 'reel', nombre: 'Reel', detalle: 'video animado 9:16' },
-              { clave: 'historiaVideo', nombre: 'Historia en video', detalle: 'animada · 8 s' },
-              { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'animado 4:5' },
+              ...(conVideos ? [
+                { clave: 'reel', nombre: 'Reel', detalle: 'video animado 9:16' },
+                { clave: 'historiaVideo', nombre: 'Historia en video', detalle: 'animada · 8 s' },
+                { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'animado 4:5' },
+              ] as const : []),
             ]}
             valores={form.formatos}
             alCambiar={(k, v) => setForm((f) => ({ ...f, formatos: { ...f.formatos, [k]: v } }))}
           />
-          <PanelVideo tipo="carrusel" id={id} animacion={form.animacion} alCambiar={(a) => setForm((f) => ({ ...f, animacion: a }))} musica={musica} formatos={videos} antes={guardarYa} version={version} />
+ {conVideos ? <PanelVideo tipo="carrusel" id={id} animacion={form.animacion} alCambiar={(a) => setForm((f) => ({ ...f, animacion: a }))} musica={musica} formatos={videos} antes={guardarYa} version={version} /> : <p className="texto-chico">Este estilo sale como carrusel e historia, sin videos.</p>}
           <AjustesPlacas form={form} set={set} />
+          {form.estilo === 'hojas' && (
+            <>
+              <div className="campo">
+                <span className="rotulo-columna">Precio</span>
+                <div className="opciones-lado">
+                  {[true, false].map((v) => (
+                    <button key={String(v)} className={`btn btn-chico ${(form.datos as DatosHojas).conPrecio === v ? 'btn-pri' : ''}`} onClick={() => set(['conPrecio'], v)}>{v ? 'Con precio' : 'Sin precio'}</button>
+                  ))}
+                </div>
+              </div>
+              {(form.datos as DatosHojas).conPrecio && (
+                <label className="campo">
+                  <span className="rotulo-columna">Precios de</span>
+                  <select className="input" value={form.listaId} onChange={(e) => setForm((f) => ({ ...f, listaId: Number(e.target.value) }))}>
+                    {listas.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                  </select>
+                </label>
+              )}
+              <div className="campo">
+                <span className="rotulo-columna">Fotos</span>
+                <div className="opciones-lado">
+                  {(['auto', 'derecha'] as const).map((v) => (
+                    <button key={v} className={`btn btn-chico ${(form.datos as DatosHojas).variante === v ? 'btn-pri' : ''}`} onClick={() => set(['variante'], v)}>{v === 'auto' ? 'Primera a la derecha' : 'Primera a la izquierda'}</button>
+                  ))}
+                </div>
+                <span className="texto-chico">En las placas de un producto, la foto se alterna sola de lado.</span>
+              </div>
+            </>
+          )}
           {form.estilo === 'nutriofertas' && (
             <>
               <label className="campo">
@@ -306,6 +349,18 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
       </div>
     )
   }
+  if (form.estilo === 'hojas') {
+    const d = form.datos as DatosHojas
+    return (
+      <div className="campo">
+        <span className="rotulo-columna">Placas</span>
+        {fija('Portada')}
+        <div className="opcion-formato"><span>Productos (uno o tres por placa)</span><small>{d.placas.length} de {MAX.hojasPlacas}</small></div>
+        {fija('Tienda y QR')}
+        <span className="texto-chico">Sumás, sacás o pasás a «tres productos» desde la placa de cada producto.</span>
+      </div>
+    )
+  }
   const d = form.datos as DatosNutriofertas
   return (
     <div className="campo">
@@ -321,7 +376,7 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
 // ---------------------------------------------------------------------------
 // Campos y elección de producto
 // ---------------------------------------------------------------------------
-function Campo({ rotulo, valor, alCambiar, placeholder, ayuda, area = false, max = 160, ia }: { rotulo: string; valor: string | null; alCambiar: (v: string) => void; placeholder?: string; ayuda?: ReactNode; area?: boolean; max?: number; ia?: { campo: 'frase' | 'titulo'; contexto: string } }) {
+function Campo({ rotulo, valor, alCambiar, placeholder, ayuda, area = false, max = 160, ia }: { rotulo: string; valor: string | null; alCambiar: (v: string) => void; placeholder?: string; ayuda?: ReactNode; area?: boolean; max?: number; ia?: { campo: 'frase' | 'titulo' | 'fraseGrande'; contexto: string } }) {
   return (
     <label className="campo">
       <span className="rotulo-columna rotulo-con-ia">{rotulo}{ia && <BotonIA texto="Sugerir" pedir={() => accionSugerirCampo(ia.campo, ia.contexto, valor || placeholder || '')} alObtener={alCambiar} />}</span>
@@ -454,6 +509,8 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
     )
   }
 
+  if (form.estilo === 'hojas') return <PanelHojas form={form} info={info} clave={clave} set={set} elegir={elegir} irA={irA} indice={indice} />
+
   const portada = (base: Ruta, p: DatosNutriofertas['portada'] | DatosRecetas['portada']) => (
     <>
       <Campo rotulo="Título" valor={p.titulo} alCambiar={(v) => set([...base, 'titulo'], v)} ayuda={corte} ia={{ campo: 'titulo', contexto: `portada de un carrusel ${form.estilo === 'recetas' ? 'de receta' : 'NutriOfertas'} con: ${idsDe(form.estilo, form.datos).map((x) => info[x]?.nombre).filter(Boolean).join(', ')}` }} />
@@ -554,6 +611,114 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
             <Campo rotulo="Por qué hace bien" valor={it.texto} area placeholder={prod(it.id)?.frase || fraseSugerida(prod(it.id)?.categoria)} alCambiar={(v) => set(['porQue', 'items', i, 'texto'], v || null)} ayuda="Queda guardada en el producto para la próxima." ia={{ campo: 'frase', contexto: `por qué hace bien ${prod(it.id)?.nombre ?? 'este ingrediente'} en una receta saludable (beneficio general, sin promesas)` }} />
           </>
         )} />
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Hojas y letra grande
+// ---------------------------------------------------------------------------
+const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null })
+
+function PrecioProducto({ it, p, ruta, set }: { it: ProductoNutri; p: InfoCarrusel | undefined; ruta: Ruta; set: (r: Ruta, v: unknown) => void }) {
+  const base = p ? (p.bases[it.presentacion ?? ''] ?? null) : null
+  const promo = base ? precioPromo(base.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: null }) : null
+  return (
+    <>
+      {p?.granel && p.presentaciones.length > 0 && (
+        <label className="campo">
+          <span className="rotulo-columna">Precio de</span>
+          <select className="input" value={it.presentacion ?? ''} onChange={(e) => set([...ruta, 'presentacion'], e.target.value || null)}>
+            <option value="">Por kilo</option>
+            {p.presentaciones.map((x) => <option key={x.tamano} value={x.tamano}>{x.tamano}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="fila-promo-regla">
+        <label>Descuento <input className="input input-num" inputMode="decimal" value={it.descuento ?? 0} onChange={(e) => { const n = Number(e.target.value.replace(',', '.') || 0); if (Number.isFinite(n) && n >= 0 && n <= 90) set([...ruta, 'descuento'], n) }} aria-label="Descuento en %" /> %</label>
+        <span className="texto-chico">Precio: <b className="texto-verde">{promo != null ? `${pesosPromo(promo)} ${base!.unidad}` : 'sin precio'}</b>{it.descuento && base ? <> · antes {pesosPromo(base.precio)}</> : null}</span>
+      </div>
+    </>
+  )
+}
+
+function PanelHojas({ form, info, clave, set, elegir, irA, indice }: { form: Form; info: Info; clave: string; set: (r: Ruta, v: unknown) => void; elegir: (r: Ruta, pid: number) => Promise<void>; irA: (i: number) => void; indice: number }) {
+  const d = form.datos as DatosHojas
+  const corte = 'La barra «/» corta el renglón.'
+  const prod = (id: Id) => (id != null ? info[id] : undefined)
+  const nombresDe = (placa: PlacaHojas) => placa.productos.map((it) => (prod(it.id) ? nombreCorto(prod(it.id)!) : 'Producto'))
+  if (clave === 'portada') {
+    const n = d.placas.reduce((t, p) => t + p.productos.filter((x) => x.id != null).length, 0)
+    return (
+      <>
+        <label className="opcion-formato"><input type="checkbox" checked={d.portada.numero} onChange={(e) => set(['portada', 'numero'], e.target.checked)} /><span>Número grande</span><small>{n} (la cantidad de productos, sale solo)</small></label>
+        <Campo rotulo={d.portada.numero ? 'Al lado del número' : 'Título'} valor={d.portada.titulo} alCambiar={(v) => set(['portada', 'titulo'], v)} ayuda={`${corte} El último renglón va en naranja.`} max={60}
+          ia={{ campo: 'titulo', contexto: `portada de un carrusel con títulos enormes${d.portada.numero ? `, al lado del número ${n} (escribí 3 renglones cortos en minúscula, sin el número)` : ''}, con: ${idsDe(form.estilo, form.datos).map((x) => info[x]?.nombre).filter(Boolean).join(', ')}` }} />
+        <p className="texto-chico">El botón de abajo («Deslizá y conocelos →») se cambia en Creación › Diseños.</p>
+      </>
+    )
+  }
+  if (clave === 'cierre') return (
+    <>
+      <Campo rotulo="Título" valor={d.cierre.titulo} alCambiar={(v) => set(['cierre', 'titulo'], v)} ayuda={`${corte} El último renglón va en naranja.`} max={40} />
+      <Campo rotulo="Debajo del título" valor={d.cierre.bajada} alCambiar={(v) => set(['cierre', 'bajada'], v)} max={40} />
+      <p className="texto-chico">El QR, la tienda, el WhatsApp y el Instagram van siempre.</p>
+    </>
+  )
+  const k = Number(clave.split('-')[1])
+  const placa = d.placas[k]
+  if (!placa) return null
+  const ruta: Ruta = ['placas', k]
+  const mover = (a: number) => { const c = [...d.placas]; const [x] = c.splice(k, 1); c.splice(a, 0, x); set(['placas'], c); irA(indice + (a - k)) }
+  const cambiarTipo = (tipo: PlacaHojas['tipo']) => set(ruta, { ...placa, tipo, productos: tipo === 'uno' ? placa.productos.slice(0, 1) : placa.productos })
+  const acciones = (
+    <div className="foto-acciones">
+      <button className="btn btn-chico" disabled={k === 0} onClick={() => mover(k - 1)}><Icono nombre="arrow_back" tamano={16} />Antes</button>
+      <button className="btn btn-chico" disabled={k === d.placas.length - 1} onClick={() => mover(k + 1)}><Icono nombre="arrow_forward" tamano={16} />Después</button>
+      <button className="btn btn-chico" disabled={d.placas.length >= MAX.hojasPlacas} onClick={() => { const c = [...d.placas]; c.splice(k + 1, 0, { tipo: 'uno', frase: null, titulo: null, linea: null, productos: [productoVacio()] }); set(['placas'], c); irA(indice + 1) }}><Icono nombre="add" tamano={16} />Sumar placa</button>
+      <button className="btn btn-chico" disabled={d.placas.length <= 1} onClick={() => { set(['placas'], d.placas.filter((_, x) => x !== k)); irA(Math.max(1, indice - (k === d.placas.length - 1 ? 1 : 0))) }}><Icono nombre="delete" tamano={16} />Sacar esta placa</button>
+    </div>
+  )
+  const selector = (
+    <div className="segmentado" role="radiogroup" aria-label="Productos en esta placa">
+      <button type="button" role="radio" aria-checked={placa.tipo === 'uno'} className={placa.tipo === 'uno' ? 'segmentado-activo' : ''} onClick={() => cambiarTipo('uno')}>Un producto</button>
+      <button type="button" role="radio" aria-checked={placa.tipo === 'trio'} className={placa.tipo === 'trio' ? 'segmentado-activo' : ''} onClick={() => cambiarTipo('trio')}>Tres productos</button>
+    </div>
+  )
+  if (placa.tipo === 'uno') {
+    const it = placa.productos[0] ?? productoVacio()
+    const p = prod(it.id)
+    return (
+      <>
+        {selector}
+        <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir([...ruta, 'productos', 0, 'id'], pid)} />
+        <Campo rotulo="Frase grande" valor={placa.frase} placeholder={p?.fraseGrande || fraseGrande(p?.categoria)} alCambiar={(v) => set([...ruta, 'frase'], v || null)} max={80}
+          ayuda={`3 renglones con «/»: el del medio va enorme y en naranja. Queda guardada en el producto para la próxima.`}
+          ia={{ campo: 'fraseGrande', contexto: `placa de títulos enormes del producto ${p?.nombre ?? ''}` }} />
+        <Campo rotulo="Nombre" valor={it.nombre} placeholder={p ? nombreCorto(p) : ''} alCambiar={(v) => set([...ruta, 'productos', 0, 'nombre'], v || null)} ayuda="Vacío: sale solo del nombre para piezas." max={60} />
+        <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set([...ruta, 'productos', 0, 'linea'], v || null)} max={50} />
+        {d.conPrecio && <PrecioProducto it={it} p={p} ruta={[...ruta, 'productos', 0]} set={set} />}
+        {acciones}
+      </>
+    )
+  }
+  const cortos = nombresDe(placa)
+  const comienzo = comienzoComun(cortos)
+  return (
+    <>
+      {selector}
+      <Campo rotulo="Título" valor={placa.titulo} placeholder={tituloTrio(cortos)} alCambiar={(v) => set([...ruta, 'titulo'], v || null)} ayuda={`${corte} Vacío: sale solo de lo que tienen en común. El último renglón va en naranja.`} max={60}
+        ia={{ campo: 'titulo', contexto: `placa con tres productos parecidos (${cortos.join(', ')}); 2 renglones, el segundo destacado` }} />
+      <Lista items={placa.productos} max={MAX.hojasTrio} nuevo={() => productoVacio()} set={set} ruta={[...ruta, 'productos']} textoSumar="Sumar producto"
+        render={(it, i) => (
+          <>
+            <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir([...ruta, 'productos', i, 'id'], pid)} />
+            <Campo rotulo="Nombre" valor={it.nombre} placeholder={sinComienzo(cortos[i], comienzo)} alCambiar={(v) => set([...ruta, 'productos', i, 'nombre'], v || null)} max={40} />
+            {d.conPrecio && <PrecioProducto it={it} p={prod(it.id)} ruta={[...ruta, 'productos', i]} set={set} />}
+          </>
+        )} />
+      <Campo rotulo="Línea de abajo" valor={placa.linea} placeholder={lineaTrio(placa.productos.map((x) => prod(x.id)).filter((x): x is InfoCarrusel => !!x)) || 'Vacía: no sale'} alCambiar={(v) => set([...ruta, 'linea'], v || null)} max={60} />
+      {acciones}
     </>
   )
 }

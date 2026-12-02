@@ -93,6 +93,60 @@ export function fraseSugerida(categoria: string | null | undefined): string {
   return FRASES.find(([re]) => re.test(c))?.[1] ?? 'Lo que hace bien, conviene.'
 }
 
+// Frase grande del estilo «Hojas y letra grande»: 3 renglones, el del medio va enorme y en naranja
+const FRASES_GRANDES: [RegExp, string][] = [
+  [/frutos secos|semillas/, 'Un puñado / de energía / natural'],
+  [/cereal|grano|legumbre|granola/, 'Desayunos / que rinden / todo el día'],
+  [/untable|dulce/, 'Para untar / sin culpa / en cada desayuno'],
+  [/l[aá]cteo/, 'Frescura / para toda / la familia'],
+  [/endulzante/, 'Endulzá / sin culpa / tu día'],
+  [/suplemento/, 'Un aliado / natural / para tu día'],
+  [/bebida|infusi|yerba|t[eé]/, 'Para / acompañar / cada momento'],
+  [/harina|panific|galleti/, 'Cociná / rico y sano / todos los días'],
+  [/aceite|condimento|especia/, 'El toque / natural / de tus comidas'],
+  [/pasta|fideo|arroz/, 'Comidas / ricas / y sanas'],
+]
+export function fraseGrande(categoria: string | null | undefined): string {
+  const c = sinTildes(categoria ?? '')
+  return FRASES_GRANDES.find(([re]) => re.test(c))?.[1] ?? 'Lo que / hace bien, / conviene.'
+}
+
+/** Las palabras con que empiezan todos los nombres («Pasta de maní»), o '' si no comparten ninguna. */
+export function comienzoComun(nombres: string[]): string {
+  if (nombres.length < 2) return ''
+  const partes = nombres.map((n) => n.split(/\s+/).filter(Boolean))
+  const comun: string[] = []
+  for (let i = 0; i < partes[0].length; i++) {
+    const w = sinTildes(partes[0][i])
+    if (partes.every((p) => p[i] && sinTildes(p[i]) === w)) comun.push(partes[0][i])
+    else break
+  }
+  // Nunca todo el nombre de alguno (quedaría vacío) ni una palabra suelta de enlace
+  if (partes.some((p) => p.length <= comun.length)) comun.length = Math.min(...partes.map((p) => p.length)) - 1
+  while (comun.length && /^(de|del|con|y|en|sin|la|el|los|las)$/i.test(comun[comun.length - 1])) comun.pop()
+  return comun.join(' ')
+}
+
+/** Lo que queda del nombre después del comienzo común, con mayúscula: «Pasta de maní con coco» → «Con coco». */
+export function sinComienzo(nombre: string, comienzo: string): string {
+  if (!comienzo) return nombre
+  const resto = nombre.split(/\s+/).slice(comienzo.split(/\s+/).length).join(' ')
+  return resto ? resto.charAt(0).toUpperCase() + resto.slice(1) : nombre
+}
+
+/** Título de entrada de una placa de tres en Hojas: «Pasta de maní / para cada gusto», o «Elegí / tu favorito». */
+export function tituloTrio(nombres: string[]): string {
+  const c = comienzoComun(nombres)
+  return c ? `${c} / para cada gusto` : 'Elegí / tu favorito'
+}
+
+/** Línea de abajo del trío: lo que comparten («Entrenuts · 370 g»), si comparten algo. */
+export function lineaTrio(productos: ProductoTexto[]): string {
+  const lineas = productos.map((p) => lineaChica(p).split(' · '))
+  if (!lineas.length) return ''
+  return lineas[0].filter((x, i) => lineas.every((l) => l[i] === x)).join(' · ')
+}
+
 /** Texto del ingrediente en Recetas: «de avena instantánea». */
 export const textoIngrediente = (p: ProductoTexto) => `de ${nombreCorto(p).toLowerCase()}`
 
@@ -104,7 +158,7 @@ const cierre = (k: ContactoTexto) => `🛒 ${k.web} · Sin mínimo de compra\n�
 
 const enumerar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0] ?? '')
 
-export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' | 'promo', d: { titulo: string; bajada?: string; productos: string[]; contacto: ContactoTexto; hashtags?: string[] }): string {
+export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' | 'hojas' | 'promo', d: { titulo: string; bajada?: string; productos: string[]; contacto: ContactoTexto; hashtags?: string[] }): string {
   const CIERRE = cierre(d.contacto)
   const tags = (extra: string) => [...(d.hashtags ?? ['#SaborYAroma', '#Formosa', '#VidaSana']), extra].join(' ')
   if (estilo === 'promo') {
@@ -113,6 +167,10 @@ export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' |
   const productos = enumerar(d.productos.map((x) => x.toLowerCase()))
   if (estilo === 'nutriofertas') {
     return `🧡 NutriOfertas de la semana en Sabor y Aroma${productos ? `: ${productos}` : ''}, a precios bajos que nutren.\n${CIERRE}\n${tags('#NutriOfertas')}`
+  }
+  if (estilo === 'hojas') {
+    const t = d.titulo.charAt(0).toUpperCase() + d.titulo.slice(1)
+    return `🌿 ${t} en Sabor y Aroma${productos ? `: ${productos}` : ''}.\n${CIERRE}\n${tags('#VidaSaludable')}`
   }
   if (estilo === 'recetas') {
     return `🥣 ${d.titulo}${d.bajada ? ` · ${d.bajada}` : ''}\n${productos ? `Ingredientes: ${productos}. ` : ''}Conseguí todo en un solo lugar.\n${CIERRE}\n${tags('#RecetasSaludables')}`

@@ -90,6 +90,8 @@ y la URL siempre bien visible.
 
 ## Los 3 estilos de carrusel (Instagram, 1080×1350, 5 placas)
 
+(Desde el 02/12/2026 hay un 4.º, «Hojas y letra grande»: ver «Diseños, parte 3».)
+
 Son HTML, hechos antes en claude.ai. El cliente los tiene que pasar al repo.
 
 1. **Lanzamiento, orgánico:** papel crema con textura, manchas de acuarela, ramita de olivo
@@ -467,8 +469,30 @@ Poner contador visible y corte automático al llegar al tope.
     `/render/diseno/N?placa=…&a=<ajustes en base64url>`, productos de prueba difíciles elegidos solos —nombre más largo, uno corto y uno a
     granel— y cambiables, nombre, de entrada, ocultar, borrar y versiones). En los editores de carrusel y promo, el selector de diseño
     con miniaturas reemplaza a los botones «1 / 2».
-  - Siguen: parte 2 (importar una captura y que la IA la adapte a la marca, retoques escritos, biblioteca de adornos y prueba automática
-    de desbordes) y parte 3 (el diseño «Hojas y letra grande» de la prueba, con cierre con QR y precio opcional).
+  - Sigue: parte 2 (importar una captura y que la IA la adapte a la marca, retoques escritos, biblioteca de adornos y prueba automática
+    de desbordes).
+
+- **Diseños, parte 3: estilo «Hojas y letra grande», hecho el 02/12/2026** (el de la prueba inspirada en la grilla que pasó Lucas, con su marca):
+  - **4.º estilo de carrusel** (`hojas`, `src/lib/carruseles/plantilla-hojas.ts`): fondo verde claro con ramas de hojas, títulos enormes en la
+    letra angosta (Barlow Condensed) en mayúscula, foto grande con fondo blanco fundido (`mix-blend-mode: multiply`). **Sin videos** (lo pidió
+    Lucas): solo carrusel e historia en imagen (`sinVideos`, `limpiarFormatosCarrusel(…, estilo)`; el armado de video lo rechaza).
+  - **Placas:** portada (número grande = cantidad de productos, sale solo y se puede sacar; 3 renglones al lado, el último en naranja; botón
+    «Deslizá y conocelos →»), de 1 a 6 placas de producto y cierre con QR (tienda en cartel verde con borde naranja, WhatsApp e Instagram).
+    Cada placa de producto es **«uno»** (frase de 3 renglones con el del medio enorme y naranja, foto grande inclinada que cambia de lado sola,
+    nombre, línea chica y precio) o **«trío»** (título de 2 renglones, 3 productos con nombre corto y precio, línea de abajo). Al crear: una
+    placa por producto; con más de 6, las primeras se juntan de a tres (hasta 18 productos).
+  - **Textos que salen solos:** frase grande por categoría (`fraseGrande`); en el trío, el título y los nombres salen de lo que tienen en común
+    («Pasta de maní / para cada gusto», «Con coco») y la línea de abajo de la marca y medida compartidas. La frase que escribe Lucas queda en
+    `productos.frase_grande` (migración 0016).
+  - **Precio opcional** para todo el carrusel («Con precio / Sin precio»), lista elegible, % de descuento con «antes» tachado, granel por kilo
+    o fraccionado. **Historia propia** de las placas de producto (cartel verde con la frase, nombre en cursiva, foto y precio); portada y cierre
+    con las franjas de siempre.
+  - **Diseño original** «Hojas y letra grande» (de entrada en su base): fondos verde claro, crema, durazno o blanco cálido (cada uno con su color
+    de hojas), ramas sí/no, letra, mayúsculas (de entrada sí), colores, tamaños y textos fijos (botón de la portada, QR, historia).
+  - **Dónde aparece:** Nueva pieza › «Destacados» (arranca con los de mayor stock, tope 18, solo carrusel e historia); editor de carrusel
+    (4 estilos); Diseños; asesor IA: tipo «Destacados» en el calendario (Configuración) y «Armar borrador» con el título de la portada y las
+    frases escritas por la IA (si la IA no está, sale igual con las automáticas); «Sugerir» de la frase grande.
+  - Pruebas: 12 de reglas (`hojas.test.ts`) y una de punta a punta (45 de 45).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

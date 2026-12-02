@@ -32,15 +32,45 @@ export type DatosRecetas = {
   cierre: { titulo: string; bajada: string }
 }
 
-export type DatosCarrusel = DatosLanzamiento | DatosNutriofertas | DatosRecetas
+// «Hojas y letra grande»: portada con el número grande, placas de un producto («uno», frase de 3 renglones
+// con el del medio grande) o de tres («trio», título y una línea abajo) y cierre con QR. Sin videos.
+export type TipoPlacaHojas = 'uno' | 'trio'
+export type PlacaHojas = { tipo: TipoPlacaHojas; frase: string | null; titulo: string | null; linea: string | null; productos: ProductoNutri[] }
+export type DatosHojas = {
+  conPrecio: boolean
+  variante: Variante
+  portada: { numero: boolean; titulo: string }
+  placas: PlacaHojas[]
+  cierre: { titulo: string; bajada: string }
+}
+
+export type DatosCarrusel = DatosLanzamiento | DatosNutriofertas | DatosRecetas | DatosHojas
 
 export const ESTILOS: Record<EstiloCarrusel, { nombre: string; descripcion: string }> = {
   lanzamiento: { nombre: 'Lanzamiento', descripcion: 'Papel y ramita de olivo. Para novedades y la tienda. Hasta 9 fotos, sin precio.' },
   nutriofertas: { nombre: 'NutriOfertas', descripcion: 'Ondas durazno y plato. Un producto por placa con su precio.' },
   recetas: { nombre: 'Recetas', descripcion: 'Ondas lima. Ingredientes del catálogo, pasos y por qué hace bien.' },
+  hojas: { nombre: 'Hojas y letra grande', descripcion: 'Hojas de fondo y títulos enormes. Uno o tres productos por placa, con precio o sin.' },
 }
 
-export const MAX = { nutriProductos: 6, lanzamientoItems: 6, ingredientes: 5, porQue: 4, pasos: 4, pasosMin: 2 }
+export const MAX = { nutriProductos: 6, lanzamientoItems: 6, ingredientes: 5, porQue: 4, pasos: 4, pasosMin: 2, hojasPlacas: 6, hojasTrio: 3 }
+
+const productoVacio = (id: Id): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null })
+
+/** Placas de entrada de Hojas: una por producto (hasta 6); con más de 6, las últimas se juntan de a tres. */
+export function placasHojasIniciales(ids: number[]): PlacaHojas[] {
+  if (!ids.length) return [{ tipo: 'uno', frase: null, titulo: null, linea: null, productos: [productoVacio(null)] }]
+  const placas: PlacaHojas[] = []
+  let i = 0
+  while (i < ids.length && placas.length < MAX.hojasPlacas) {
+    const quedanPlacas = MAX.hojasPlacas - placas.length
+    const tres = ids.length - i > quedanPlacas
+    const grupo = ids.slice(i, i + (tres ? MAX.hojasTrio : 1))
+    placas.push({ tipo: tres ? 'trio' : 'uno', frase: null, titulo: null, linea: null, productos: grupo.map(productoVacio) })
+    i += grupo.length
+  }
+  return placas
+}
 
 const tomar = (ids: number[], i: number): Id => ids[i] ?? null
 
@@ -74,6 +104,15 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
         ],
       },
       cierre: { titulo: 'Te esperamos en / nuestra tienda virtual', pie: 'Envíos a todo Formosa Capital · Sin mínimo de compra' },
+    }
+  }
+  if (estilo === 'hojas') {
+    return {
+      conPrecio: true,
+      variante: 'auto',
+      portada: { numero: true, titulo: 'productos / que te / hacen bien' },
+      placas: placasHojasIniciales(ids),
+      cierre: { titulo: 'Pedilos / hoy', bajada: 'Sin mínimo de compra' },
     }
   }
   if (estilo === 'nutriofertas') {
@@ -123,6 +162,7 @@ function limpiarValor(molde: unknown, valor: unknown, clave: string, maximos: Re
   if (NUMEROS.has(clave)) return Number.isInteger(valor) && (valor as number) > 0 ? valor : null
   if (clave === 'descuento') return typeof valor === 'number' && valor >= 0 && valor <= 90 ? Math.round(valor * 100) / 100 : 0
   if (clave === 'variante') return valor === 'derecha' ? 'derecha' : 'auto'
+  if (clave === 'tipo') return valor === 'trio' ? 'trio' : 'uno'
   // Textos: los que van en null (se arman solos) aceptan null; los demás, texto
   if (valor === null || valor === undefined) return molde === null ? null : ''
   if (typeof valor !== 'string') return molde
@@ -134,6 +174,7 @@ const MAXIMOS: Record<EstiloCarrusel, Record<string, number>> = {
   lanzamiento: { 'portada.productos': 2, 'productos.items': MAX.lanzamientoItems, 'comoComprar.pasos': 3, 'porQue.sellos': 3, 'porQue.items': 2 },
   nutriofertas: { productos: MAX.nutriProductos },
   recetas: { 'ingredientes.items': MAX.ingredientes, 'preparacion.pasos': MAX.pasos, 'porQue.items': MAX.porQue },
+  hojas: { placas: MAX.hojasPlacas, 'placas[].productos': MAX.hojasTrio },
 }
 
 // Moldes con un elemento de ejemplo por lista (los datos de entrada con un producto)
@@ -141,6 +182,7 @@ const MOLDES: Record<EstiloCarrusel, DatosCarrusel> = {
   lanzamiento: datosIniciales('lanzamiento', [1, 2, 3]),
   nutriofertas: datosIniciales('nutriofertas', [1]),
   recetas: { ...(datosIniciales('recetas', [1]) as DatosRecetas), preparacion: { titulo: '', foto: null, pasos: [''] } },
+  hojas: datosIniciales('hojas', [1]),
 }
 
 export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarrusel {
@@ -151,6 +193,15 @@ export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarru
     const r = d as DatosRecetas
     if (!r.ingredientes.items.length) r.ingredientes.items = [{ id: null, cantidad: '', texto: null }]
     while (r.preparacion.pasos.length < MAX.pasosMin) r.preparacion.pasos.push('')
+  }
+  if (estilo === 'hojas') {
+    const h = d as DatosHojas
+    if (!h.placas.length) h.placas = placasHojasIniciales([])
+    // «uno» lleva un solo producto; «trio», de 1 a 3
+    for (const p of h.placas) {
+      if (!p.productos.length) p.productos = [productoVacio(null)]
+      if (p.tipo === 'uno') p.productos = p.productos.slice(0, 1)
+    }
   }
   if (estilo === 'lanzamiento' && !(d as DatosLanzamiento).productos.items.length) (d as DatosLanzamiento).productos.items = [{ id: null, etiqueta: null }]
   return d
@@ -173,6 +224,10 @@ export function placasDe(estilo: EstiloCarrusel, d: DatosCarrusel): PlacaCarruse
       { clave: 'cierre', nombre: 'Cierre' },
     ]
   }
+  if (estilo === 'hojas') {
+    const h = d as DatosHojas
+    return [{ clave: 'portada', nombre: 'Portada' }, ...h.placas.map((p, k) => ({ clave: `producto-${k}` as const, nombre: p.tipo === 'trio' ? `Trío ${k + 1}` : `Producto ${k + 1}` })), { clave: 'cierre', nombre: 'Cierre' }]
+  }
   if (estilo === 'nutriofertas') {
     const n = d as DatosNutriofertas
     return [{ clave: 'portada', nombre: 'Portada' }, ...n.productos.map((_, k) => ({ clave: `producto-${k}` as const, nombre: `Producto ${k + 1}` })), { clave: 'cierre', nombre: 'Cierre' }]
@@ -193,6 +248,8 @@ export function idsDe(estilo: EstiloCarrusel, d: DatosCarrusel): number[] {
   if (estilo === 'lanzamiento') {
     const l = d as DatosLanzamiento
     ids.push(...l.portada.productos, ...l.productos.items.map((x) => x.id), l.comoComprar.foto)
+  } else if (estilo === 'hojas') {
+    ids.push(...(d as DatosHojas).placas.flatMap((p) => p.productos.map((x) => x.id)))
   } else if (estilo === 'nutriofertas') {
     const n = d as DatosNutriofertas
     ids.push(n.portada.producto, ...n.productos.map((x) => x.id))
