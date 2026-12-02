@@ -6,6 +6,7 @@
 import { AJUSTE, escaparHtml as e } from '@/lib/piezas/html'
 import { partirWeb } from '@/lib/configuracion-tipos'
 import { factorRitmo, planTiempos, type EscenaTiempo } from './tipos'
+import { aplicarTema, cssTitulos, DEF_BASES, temaDe, type Tema } from '@/lib/disenos/reglas'
 
 export type TemaVideo = 'nutriofertas' | 'recetas' | 'lanzamiento' | 'promo'
 export type PrecioVideo = { texto: string; unidad: string; antes: string | null } | null
@@ -28,6 +29,7 @@ export type OpcionesVideo = {
   contacto: { web: string; whatsapp: string; instagram: string }
   qr: string
   vista: boolean // true: se reproduce sola en la pantalla (vista previa); false: la mueve el motor
+  diseno?: Tema // diseño elegido (Creación › Diseños); sin él, el aprobado del estilo
 }
 
 const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00', gris: '#3e564c' }
@@ -48,7 +50,9 @@ function azar(semilla: number) {
 const tiempoDe = (e: EscenaVideo): EscenaTiempo => ({ tipo: e.tipo, items: e.tipo === 'lista' ? e.items.length : e.tipo === 'pasos' ? e.pasos.length : 1 })
 
 export function htmlVideo(o: OpcionesVideo): { html: string; total: number; omitidas: number } {
-  const T = TEMAS[o.tema]
+  const D = o.diseno ?? temaDe(o.tema)
+  // El flyer liso de promos toma el fondo elegido (los otros fondos se cambian con aplicarTema)
+  const T = o.tema === 'promo' ? { ...TEMAS.promo, fondo: `background:${D.fondo[0]}` } : TEMAS[o.tema]
   const plan = planTiempos(o.escenas.map(tiempoDe), o.maximo, o.ritmo)
   const escenas = plan.indices.map((i) => o.escenas[i])
   const f = factorRitmo(o.ritmo)
@@ -73,28 +77,29 @@ export function htmlVideo(o: OpcionesVideo): { html: string; total: number; omit
     const v = variante(i)
     const lado: 'der' | 'izq' = v === 2 ? 'izq' : 'der'
     const entrada = i === 0 ? 'animation-duration:.001s' : `animation-name:${v === 2 ? 'desdeDer' : v === 3 ? 'acercar' : 'entrar'};animation-delay:${ini.toFixed(2)}s`
-    const deco = decoracion(o.tema, T, lado, i, H, S, d, dur, kt, esc.tipo === 'portada')
-    return `<section class="escena" style="${entrada}">${deco}${url(d)}${logo(d)}${cuerpo(esc, { T, tema: o.tema, lado, d, y, px, H, S, dur, kt, qr: o.qr, contacto: o.contacto })}</section>`
+    const deco = decoracion(o.tema, T, D, lado, i, H, S, d, dur, kt, esc.tipo === 'portada')
+    return `<section class="escena" style="${entrada}">${deco}${url(d)}${logo(d)}${cuerpo(esc, { T, D, tema: o.tema, lado, d, y, px, H, S, dur, kt, qr: o.qr, contacto: o.contacto })}</section>`
   })
   const total = Math.round(inicio * 100) / 100
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="pieza-tamano" content="${o.ancho}x${o.alto}"><meta name="video-duracion" content="${total}"><title>Video</title>
-<style>${estilos(o, T, f)}</style></head><body>${partes.join('')}
+<style>${estilos(o, T, f, D)}</style></head><body>${partes.join('')}
 ${o.vista ? RELOJ(total) : ''}${AJUSTE}</body></html>`
-  return { html, total, omitidas: plan.omitidas }
+  return { html: aplicarTema(html, D), total, omitidas: plan.omitidas }
 }
 
-type Ctx = { T: (typeof TEMAS)[TemaVideo]; tema: TemaVideo; lado: 'der' | 'izq'; d: (x: number) => string; y: (v: number) => number; px: (v: number) => string; H: number; S: number; dur: number; kt: number; qr: string; contacto: OpcionesVideo['contacto'] }
+type Ctx = { T: (typeof TEMAS)[TemaVideo]; D: Tema; tema: TemaVideo; lado: 'der' | 'izq'; d: (x: number) => string; y: (v: number) => number; px: (v: number) => string; H: number; S: number; dur: number; kt: number; qr: string; contacto: OpcionesVideo['contacto'] }
 
-function decoracion(tema: TemaVideo, T: Ctx['T'], lado: 'der' | 'izq', i: number, H: number, S: number, d: (x: number) => string, dur: number, kt: number, portada: boolean): string {
+function decoracion(tema: TemaVideo, T: Ctx['T'], D: Tema, lado: 'der' | 'izq', i: number, H: number, S: number, d: (x: number) => string, dur: number, kt: number, portada: boolean): string {
   if (T.olas) {
     const espejo = lado === 'izq' ? 'transform:scaleX(-1);' : ''
     return `<svg class="olas" width="1080" height="${H}" viewBox="0 0 1080 1920" preserveAspectRatio="none" style="position:absolute;left:0;top:0;${espejo}" aria-hidden="true">
 <g class="a-olas" style="${d(0)}"><path d="M1080 0 H 380 C 470 140, 400 300, 500 430 C 610 580, 790 560, 790 760 C 790 930, 610 1030, 680 1220 C 730 1340, 930 1390, 1080 1410 Z" fill="${T.olas[0]}"/>
 <path d="M1080 0 H 640 C 690 110, 640 230, 720 340 C 800 450, 950 440, 985 590 C 1010 700, 940 800, 1000 910 C 1030 970, 1060 990, 1080 1000 Z" fill="${T.olas[1]}"/></g>
-<g fill="none" stroke="${V.verde}" stroke-width="7" opacity=".45"><path d="M800 1920 A 160 160 0 0 1 1120 1920"/><path d="M850 1920 A 110 110 0 0 1 1070 1920"/></g></svg>`
+${D.adorno('puntos') ? `<g fill="none" stroke="${V.verde}" stroke-width="7" opacity=".45"><path d="M800 1920 A 160 160 0 0 1 1120 1920"/><path d="M850 1920 A 110 110 0 0 1 1070 1920"/></g>` : ''}</svg>`
   }
   if (tema === 'lanzamiento') {
+    if (!D.adorno('ramita')) return ''
     // La ramita de olivo panorámica sigue de una escena a la otra, como en el carrusel
     const s = H / 1350
     const ancho = Math.round(5400 * s)
@@ -109,7 +114,7 @@ function plato(c: Ctx, foto: string | null, granel: boolean | undefined, x: numb
   const img = foto
     ? `<img class="foto a-zoom" style="${c.d(t0)};animation-duration:${c.dur.toFixed(2)}s;${granel ? 'object-fit:cover;transform-origin:center;padding:0' : ''}" src="${e(foto)}" alt="">`
     : '<div class="falta">Sin foto</div>'
-  const pincel = c.T.pincel
+  const pincel = c.T.pincel && c.D.adorno('pincel')
     ? `<img class="pincel a-pincel" style="${c.d(t0 + 0.4)};left:${Math.round(x + tam / 2 - 952 * (tam / 760))}px;top:${Math.round(top + tam / 2 - 1221 * (tam / 760))}px;width:${Math.round(1210 * (tam / 760))}px;height:${Math.round(1512 * (tam / 760))}px;${c.lado === 'izq' ? '' : 'transform:scaleX(-1)'}" src="${c.T.pincel}" alt="">`
     : ''
   const forma = c.tema === 'lanzamiento' ? 'border-radius:46% 54% 42% 58% / 52% 44% 56% 48%' : 'border-radius:50%'
@@ -117,11 +122,18 @@ function plato(c: Ctx, foto: string | null, granel: boolean | undefined, x: numb
 }
 
 function sello(c: Ctx, texto: string, x: number, top: number, tam: number, t0: number) {
+  if (!c.D.adorno('sello')) return ''
   return `<div class="sello a-sello" style="${c.d(t0)};left:${x}px;top:${top}px;width:${tam}px;height:${tam}px;background:${c.T.sello}"><div class="sello-in" style="width:${tam - 38}px;height:${tam - 38}px">${HOJITAS()}<b data-ajustar="20" data-lineas="3" style="font-size:${Math.round(tam * 0.22)}px">${texto.split('/').map((x) => e(x.trim())).join('<br>')}</b>${HOJITAS(-1)}</div></div>`
 }
 
+/** Un texto fijo del diseño, solo si Lucas lo cambió (si no, el video conserva el suyo). */
+function textoPropio(D: Tema, clave: string): string {
+  const t = D.texto(clave)
+  return t && t !== DEF_BASES[D.base].textos.find((x) => x.clave === clave)?.defecto ? t : ''
+}
+
 const lineasTitulo = (c: Ctx, lineas: string[], t0: number, tam: number, min: number, color: string, ultimoColor?: string) =>
-  lineas.map((l, i) => `<span class="linea una a-subir" data-ajustar="${min}" style="${c.d(t0 + i * 0.16)};font-size:${c.px(tam)};color:${i === lineas.length - 1 && ultimoColor && lineas.length > 1 ? ultimoColor : color}">${e(l)}</span>`).join('')
+  lineas.map((l, i) => `<span class="linea una a-subir" data-ajustar="${min}" style="${c.d(t0 + i * 0.16)};font-size:${c.px(c.D.t(tam))};color:${i === lineas.length - 1 && ultimoColor && lineas.length > 1 ? ultimoColor : color}">${e(l)}</span>`).join('')
 
 function cuerpo(esc: EscenaVideo, c: Ctx): string {
   const { d, y, px } = c
@@ -161,8 +173,8 @@ ${esc.boton ? `<div class="boton a-pop" style="${d(1.45)};font-size:${px(44)};ba
     const top = c.H - tam - y(220)
     const precio = esc.precio
       ? `${esc.precio.antes ? `<div class="antes a-fade" style="${d(1.15)};font-size:${px(36)}">antes <span class="tachado">${e(esc.precio.antes)}<i class="raya a-raya" style="${d(1.45)}"></i></span></div>` : ''}
-<div class="rotulo a-fade" style="${d(1.3)};font-size:${px(28)};color:${c.T.acento}">${c.tema === 'promo' ? 'Precio promo' : 'Precio NutriOferta'}</div>
-<div class="precio a-pop una" data-ajustar="40" style="${d(1.4)};font-size:${px(78)}">${e(esc.precio.texto)}${esc.precio.unidad ? ` <small>${e(esc.precio.unidad)}</small>` : ''}</div>`
+<div class="rotulo a-fade" style="${d(1.3)};font-size:${px(28)};color:${c.T.acento}">${e(textoPropio(c.D, 'rotuloPrecio') || (c.tema === 'promo' ? 'Precio promo' : 'Precio NutriOferta'))}</div>
+<div class="precio a-pop una" data-ajustar="40" style="${d(1.4)};font-size:${px(c.D.p(78))}">${e(esc.precio.texto)}${esc.precio.unidad ? ` <small>${e(esc.precio.unidad)}</small>` : ''}</div>`
       : ''
     const etiqueta = c.tema === 'lanzamiento'
       ? `<div class="washi a-pop" style="${d(0.45)}">${e(esc.etiqueta)}</div>`
@@ -206,12 +218,12 @@ ${esc.bajada ? `<div class="a-fade" style="${d(0.6)};font-size:${px(42)};font-we
 <img class="c-logo a-fade" style="${d(1.4)};top:${y(1640)}px" src="/marca/circular-verde.svg" alt="">`
 }
 
-function estilos(o: OpcionesVideo, T: (typeof TEMAS)[TemaVideo], f: number): string {
+function estilos(o: OpcionesVideo, T: (typeof TEMAS)[TemaVideo], f: number, D: Tema): string {
   const H = o.alto, S = H / 1920
   const y = (v: number) => Math.round(v * S)
   const ease = o.ritmo === 'dinamico' ? 'cubic-bezier(.3,1.5,.5,1)' : 'cubic-bezier(.3,1.25,.5,1)'
   const dur = (s: number) => `${(s * f).toFixed(2)}s`
-  return `@font-face { font-family: Fraunces; src: url('/fuentes/fraunces-latin-italica.woff2') format('woff2'); font-weight: 100 900; font-style: italic; }
+  return `${cssTitulos(D)}
 @font-face { font-family: Nunito; src: url('/fuentes/nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }
 *{box-sizing:border-box} body{margin:0;width:${o.ancho}px;height:${H}px;overflow:hidden;background:#FFFDF7;font-family:Nunito,system-ui,sans-serif;color:${V.oscuro}}
 .una{white-space:nowrap;overflow:hidden}
@@ -222,7 +234,7 @@ function estilos(o: OpcionesVideo, T: (typeof TEMAS)[TemaVideo], f: number): str
 .banda{position:absolute;left:0;top:0;width:100%;height:${y(560)}px;background:${V.verde};border-radius:0 0 60px 60px}
 .logo-blanco{position:absolute;left:70px;top:${y(60)}px;width:${y(170)}px}
 .p-promo{position:absolute;left:70px;right:70px;top:${y(270)}px;display:flex;flex-direction:column}
-.p-promo .linea{font-family:Nunito,sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;line-height:1}
+.p-promo .linea{font-family:Titulos,Nunito,sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;line-height:1}
 .vigencia{position:absolute;left:70px;padding:18px 40px;border-radius:999px;background:${V.naranja};color:#fff;font-size:${y(52)}px;font-weight:900;box-shadow:0 0 0 10px #fff}
 .p-fotos{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:30px}
 .p-foto{position:relative;width:${y(330)}px;height:${y(330)}px;border-radius:50%;overflow:hidden;background:#fff;border:10px solid #fff;box-shadow:0 20px 50px rgba(40,60,30,.22)}
@@ -231,8 +243,8 @@ function estilos(o: OpcionesVideo, T: (typeof TEMAS)[TemaVideo], f: number): str
 .p-boton{position:absolute;left:50%;transform:translateX(-50%);padding:22px 50px;border-radius:999px;background:${V.naranja};color:#fff;font-weight:900;white-space:nowrap}
 .deco{opacity:.95}
 .columna{position:absolute;width:940px;display:flex;flex-direction:column;z-index:2}
-.columna .linea{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:800;line-height:1;max-width:940px}
-.kicker{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:800;margin-bottom:10px}
+.columna .linea{font-family:Titulos,Georgia,serif;font-style:italic;font-weight:800;line-height:1;max-width:940px}
+.kicker{font-family:Titulos,Georgia,serif;font-style:italic;font-weight:800;margin-bottom:10px}
 .sub{letter-spacing:9px;font-weight:700;margin-top:26px;text-transform:uppercase}
 .destacado{letter-spacing:6px;font-weight:900;margin-top:10px;text-transform:uppercase}
 .texto-p{font-weight:600;line-height:1.35;margin-top:22px;color:${V.gris};max-width:520px}
@@ -243,11 +255,11 @@ function estilos(o: OpcionesVideo, T: (typeof TEMAS)[TemaVideo], f: number): str
 .pincel{position:absolute;z-index:2;pointer-events:none}
 .sello{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 14px rgba(255,255,255,.7);z-index:3}
 .sello-in{border-radius:50%;border:3px solid rgba(255,255,255,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px}
-.sello-in b{font-family:Fraunces,serif;font-style:italic;font-weight:800;line-height:1.02;max-width:100%}
+.sello-in b{font-family:Titulos,Georgia,serif;font-style:italic;font-weight:800;line-height:1.02;max-width:100%}
 .texto{position:absolute;left:70px;width:940px;z-index:4}
-.etiqueta{font-family:Fraunces,serif;font-style:italic;font-weight:800}
+.etiqueta{font-family:Titulos,Georgia,serif;font-style:italic;font-weight:800}
 .washi{display:inline-block;padding:12px 34px;background:#FFE2B8;color:${V.oscuro};font-weight:900;font-size:${y(36)}px;text-transform:uppercase;letter-spacing:3px;transform:rotate(-3deg);box-shadow:0 6px 14px rgba(0,0,0,.08)}
-h2{margin:6px 0 0;font-family:Fraunces,serif;font-style:italic;font-weight:800;line-height:1.02}
+h2{margin:6px 0 0;font-family:Titulos,Georgia,serif;font-style:italic;font-weight:800;line-height:1.02}
 .linea{display:block;max-width:940px}
 .chica{margin-top:18px;font-weight:700;letter-spacing:5px;text-transform:uppercase;color:${V.gris};max-width:940px}
 .antes{margin-top:30px;font-weight:800;color:${V.gris}}
@@ -265,7 +277,7 @@ h2{margin:6px 0 0;font-family:Fraunces,serif;font-style:italic;font-weight:800;l
 .paso .num{flex:none;width:${y(76)}px;height:${y(76)}px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:900;font-size:${y(40)}px}
 .paso span:last-child{max-width:900px}
 .c-centro{position:absolute;left:70px;right:70px;text-align:center;display:flex;flex-direction:column;align-items:center}
-.c-centro .linea{font-family:Fraunces,serif;font-style:italic;font-weight:800;line-height:1.02;max-width:940px}
+.c-centro .linea{font-family:Titulos,Georgia,serif;font-style:italic;font-weight:800;line-height:1.02;max-width:940px}
 .c-qr{position:absolute;padding:26px;background:#fff;border-radius:34px;box-shadow:0 26px 60px rgba(40,60,30,.22)}.c-qr img{width:100%;height:100%;display:block}
 .c-datos{position:absolute;left:0;right:0;text-align:center;font-weight:800;line-height:1.7}
 .c-tienda{display:inline-block;padding:18px 44px;border-radius:999px;color:#fff;font-weight:900;margin-bottom:20px}

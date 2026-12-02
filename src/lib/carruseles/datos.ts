@@ -10,6 +10,9 @@ import { leerConfig } from '@/lib/configuracion'
 import { qrDataUri } from '@/lib/piezas/qr'
 import { idsDe, limpiarDatos, placasDe, type DatosCarrusel, type ProductoNutri } from './tipos'
 import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
+import { envolverHistoria } from './historia'
+import { temaDePieza } from '@/lib/disenos/datos'
+import { aplicarTema } from '@/lib/disenos/reglas'
 
 const { carruseles, productos, marcas } = esquema
 
@@ -47,8 +50,8 @@ export async function cargarCarrusel(id: number) {
   const [c] = await db.select().from(carruseles).where(eq(carruseles.id, id))
   if (!c) return null
   const datos = limpiarDatos(c.estilo, c.datos)
-  const [prods, config] = await Promise.all([productosPieza(idsDe(c.estilo, datos)), leerConfig()])
-  return { carrusel: c, datos, productos: prods, contacto: config.contacto }
+  const [prods, config, diseno] = await Promise.all([productosPieza(idsDe(c.estilo, datos)), leerConfig(), temaDePieza(c.estilo, c.disenoId, c.disenoVersion)])
+  return { carrusel: c, datos, productos: prods, contacto: config.contacto, tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version }
 }
 export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrusel>>>
 
@@ -81,11 +84,12 @@ export function placasExportar(c: CarruselCargado): { numero: number; nombre: st
   ]
 }
 
-export function htmlDePlaca(c: CarruselCargado, numero: number): string | null {
+/** El HTML final de una placa (o de su versión historia), con el diseño de la pieza aplicado. */
+export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>, numero: number, historia = false): string | null {
   const placas = placasDe(c.carrusel.estilo, c.datos)
   const placa = placas[numero - 1]
   if (!placa) return null
-  return htmlPlaca({
+  const html = htmlPlaca({
     estilo: c.carrusel.estilo,
     datos: c.datos as DatosCarrusel,
     placa,
@@ -95,5 +99,7 @@ export function htmlDePlaca(c: CarruselCargado, numero: number): string | null {
     precio: (it) => precioNutri(it.id != null ? c.productos.get(it.id) : undefined, it, c.carrusel.listaId),
     contacto: c.contacto,
     qr: qrDataUri(`https://${c.contacto.web}`),
+    tema: c.tema,
   })
+  return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema)
 }

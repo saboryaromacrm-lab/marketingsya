@@ -1,0 +1,284 @@
+// Diseños (Creación › Diseños): el «tema» con que se dibuja cada pieza. Puro, sin base de datos.
+// Cada diseño parte de una base (los 3 estilos de carrusel y el flyer de promos) y le cambia
+// colores (siempre de la paleta de marca), fondo, letra de títulos, tamaños, adornos y textos fijos.
+// Los colores se cambian al final, sobre el HTML ya armado (aplicarTema): las plantillas siguen
+// escribiendo los colores de los diseños aprobados y acá se reemplazan por los elegidos.
+
+import type { EstiloCarrusel } from '@/lib/db/esquema'
+
+export type BaseDiseno = EstiloCarrusel | 'promo'
+export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'promo']
+export const esBaseDiseno = (x: unknown): x is BaseDiseno => typeof x === 'string' && (BASES_DISENO as string[]).includes(x)
+export const tipoDeBase = (b: BaseDiseno): 'carrusel' | 'promo' => (b === 'promo' ? 'promo' : 'carrusel')
+
+// Paleta de los carruseles aprobados (nunca la del ERP; sin fucsia)
+export const COLORES = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00' } as const
+export type ColorMarca = keyof typeof COLORES
+export const NOMBRE_COLOR: Record<ColorMarca, string> = { naranja: 'Naranja', verde: 'Verde', oliva: 'Verde oliva', oscuro: 'Verde oscuro' }
+const esColor = (x: unknown): x is ColorMarca => typeof x === 'string' && x in COLORES
+
+export type Letra = 'fraunces' | 'barlow' | 'nunito'
+export const LETRAS: Record<Letra, { nombre: string; normal: string; italica: string; pesos: string }> = {
+  fraunces: { nombre: 'Fraunces', normal: '/fuentes/fraunces-latin.woff2', italica: '/fuentes/fraunces-latin-italica.woff2', pesos: '100 900' },
+  // Un solo grosor (800), derecho también cuando se pide cursiva: no se inventa una cursiva deformada
+  barlow: { nombre: 'Barlow Condensed', normal: '/fuentes/barlow-condensed-800.woff2', italica: '/fuentes/barlow-condensed-800.woff2', pesos: '100 1000' },
+  nunito: { nombre: 'Nunito', normal: '/fuentes/nunito-latin.woff2', italica: '/fuentes/nunito-latin-italica.woff2', pesos: '200 1000' },
+}
+const esLetra = (x: unknown): x is Letra => typeof x === 'string' && x in LETRAS
+
+// Fondos: cada grupo reemplaza los colores de fondo de su base (en el mismo orden)
+type OpcionFondo = { nombre: string; colores: string[]; pincel?: 'verde' | 'lima' }
+type GrupoFondo = 'ondas' | 'papel' | 'liso'
+export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
+  // Ondas (NutriOfertas y Recetas): onda grande, onda chica y el fondo de la historia
+  ondas: {
+    durazno: { nombre: 'Durazno', colores: ['#FFD7A3', '#FFE9CC', '#FFF1DC'], pincel: 'verde' },
+    lima: { nombre: 'Lima', colores: ['#CDE3BC', '#E2EFD6', '#EAF3E1'], pincel: 'lima' },
+    verdeClaro: { nombre: 'Verde claro', colores: ['#D5E5C2', '#E4EED6', '#E8F1DD'], pincel: 'verde' },
+    crema: { nombre: 'Crema', colores: ['#F3E2C4', '#F8EDDA', '#FBF3E6'], pincel: 'verde' },
+  },
+  // Papel (Lanzamiento)
+  papel: {
+    crema: { nombre: 'Papel crema', colores: ['#F6EFDF'] },
+    blanco: { nombre: 'Blanco cálido', colores: ['#FFFDF7'] },
+    verdeClaro: { nombre: 'Verde claro', colores: ['#E8F0DC'] },
+    durazno: { nombre: 'Durazno', colores: ['#FCEBD5'] },
+  },
+  // Liso (Promos): lo usa el flyer directamente
+  liso: {
+    blanco: { nombre: 'Blanco', colores: ['#FFFFFF'] },
+    crema: { nombre: 'Crema', colores: ['#FBF4E6'] },
+    verdeClaro: { nombre: 'Verde claro', colores: ['#EEF5E6'] },
+    durazno: { nombre: 'Durazno', colores: ['#FFF3E3'] },
+  },
+}
+
+type DefTexto = { clave: string; nombre: string; defecto: string; max: number }
+type DefBase = {
+  nombre: string
+  grupoFondo: GrupoFondo
+  fondo: string
+  letra: Letra
+  // Qué color de los diseños aprobados reemplaza cada perilla
+  roles: { destacado: ColorMarca; principal: ColorMarca }
+  conPrecio: boolean
+  adornos: { clave: string; nombre: string }[]
+  textos: DefTexto[]
+}
+
+const QR_TITULO: DefTexto = { clave: 'qrTitulo', nombre: 'Cierre: título junto al QR («/» corta el renglón)', defecto: 'Escaneá / y comprá', max: 40 }
+const HISTORIA = (defecto: string): DefTexto => ({ clave: 'historia', nombre: 'Historia: título de la franja de arriba', defecto, max: 40 })
+
+export const DEF_BASES: Record<BaseDiseno, DefBase> = {
+  nutriofertas: {
+    nombre: 'NutriOfertas',
+    grupoFondo: 'ondas', fondo: 'durazno', letra: 'fraunces',
+    roles: { destacado: 'naranja', principal: 'verde' },
+    conPrecio: true,
+    adornos: [{ clave: 'hojas', nombre: 'Hojas' }, { clave: 'puntos', nombre: 'Puntos y arcos' }, { clave: 'pincel', nombre: 'Trazo de pincel' }, { clave: 'sello', nombre: 'Sellos redondos' }],
+    textos: [
+      { clave: 'kicker', nombre: 'Arriba del nombre del producto', defecto: 'NutriOferta', max: 24 },
+      { clave: 'rotuloPrecio', nombre: 'Arriba del precio', defecto: 'Precio NutriOferta', max: 28 },
+      { clave: 'selloOferta', nombre: 'Sello de los productos', defecto: 'Oferta', max: 16 },
+      { clave: 'botonCierre', nombre: 'Cierre: botón', defecto: 'Ver las NutriOfertas →', max: 30 },
+      { clave: 'selloCierre', nombre: 'Cierre: sello («/» corta el renglón)', defecto: 'Sin / mínimo de / compra', max: 30 },
+      QR_TITULO,
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos.', max: 60 },
+      { clave: 'pieCierre', nombre: 'Cierre: renglón de abajo', defecto: 'Envíos a todo Formosa Capital', max: 50 },
+      HISTORIA('NutriOfertas de la semana'),
+    ],
+  },
+  recetas: {
+    nombre: 'Recetas',
+    grupoFondo: 'ondas', fondo: 'lima', letra: 'fraunces',
+    roles: { destacado: 'verde', principal: 'oliva' },
+    conPrecio: false,
+    adornos: [{ clave: 'hojas', nombre: 'Hojas' }, { clave: 'puntos', nombre: 'Puntos y arcos' }, { clave: 'pincel', nombre: 'Trazo de pincel' }, { clave: 'sello', nombre: 'Sellos redondos' }],
+    textos: [
+      { clave: 'botonCierre', nombre: 'Cierre: botón', defecto: 'Ir a la tienda →', max: 30 },
+      { clave: 'selloCierre', nombre: 'Cierre: sello («/» corta el renglón)', defecto: 'Sin / mínimo de / compra', max: 30 },
+      QR_TITULO,
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos.', max: 60 },
+      { clave: 'pieCierre', nombre: 'Cierre: renglón de abajo', defecto: 'Envíos a todo Formosa Capital', max: 50 },
+      HISTORIA('Receta de la semana'),
+    ],
+  },
+  lanzamiento: {
+    nombre: 'Lanzamiento',
+    grupoFondo: 'papel', fondo: 'crema', letra: 'fraunces',
+    roles: { destacado: 'naranja', principal: 'verde' },
+    conPrecio: false,
+    adornos: [{ clave: 'ramita', nombre: 'Ramita de olivo y acuarelas' }, { clave: 'marcos', nombre: 'Marcos de las fotos' }],
+    textos: [
+      QR_TITULO,
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'desde tu celular, cuando quieras.', max: 60 },
+      { clave: 'botonQr', nombre: 'Cierre: botón', defecto: 'Ir a la tienda', max: 24 },
+      { clave: 'entraA', nombre: 'Cierre: arriba de la tienda', defecto: 'Entrá a', max: 20 },
+      HISTORIA('Novedades en Sabor y Aroma'),
+    ],
+  },
+  promo: {
+    nombre: 'Promos',
+    grupoFondo: 'liso', fondo: 'blanco', letra: 'nunito',
+    roles: { destacado: 'naranja', principal: 'verde' },
+    conPrecio: true,
+    adornos: [{ clave: 'hojas', nombre: 'Hojas y rayitas del encabezado' }],
+    textos: [
+      { clave: 'rotuloPrecio', nombre: 'Arriba del precio', defecto: 'PRECIO PROMO', max: 20 },
+      { clave: 'videoTexto', nombre: 'Video: texto de la portada', defecto: 'Precios especiales en Sabor y Aroma', max: 50 },
+      { clave: 'videoBoton', nombre: 'Video: botón de la portada', defecto: 'Ver promos →', max: 24 },
+      { clave: 'videoCierre', nombre: 'Video: título del cierre', defecto: '¡Aprovechalas!', max: 30 },
+    ],
+  },
+}
+
+export const ESCALA = { titulo: { min: 0.8, max: 1.3 }, precio: { min: 0.8, max: 1.4 } }
+
+export type Ajustes = {
+  destacado: ColorMarca
+  principal: ColorMarca
+  fondo: string
+  letra: Letra
+  mayusculas: boolean
+  escalaTitulo: number
+  escalaPrecio: number
+  adornos: Record<string, boolean>
+  textos: Record<string, string>
+}
+
+export function ajustesIniciales(base: BaseDiseno): Ajustes {
+  const d = DEF_BASES[base]
+  return {
+    destacado: d.roles.destacado,
+    principal: d.roles.principal,
+    fondo: d.fondo,
+    letra: d.letra,
+    mayusculas: false,
+    escalaTitulo: 1,
+    escalaPrecio: 1,
+    adornos: Object.fromEntries(d.adornos.map((a) => [a.clave, true])),
+    textos: Object.fromEntries(d.textos.map((t) => [t.clave, t.defecto])),
+  }
+}
+
+const escala = (v: unknown, r: { min: number; max: number }) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(r.max, Math.max(r.min, v)) * 100) / 100 : 1
+
+/** Toma solo lo conocido, con el tipo y el largo correctos; lo que falta o no sirve queda como el diseño aprobado. */
+export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
+  const d = DEF_BASES[base]
+  const ini = ajustesIniciales(base)
+  const v = valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : {}
+  const ad = v.adornos && typeof v.adornos === 'object' ? (v.adornos as Record<string, unknown>) : {}
+  const tx = v.textos && typeof v.textos === 'object' ? (v.textos as Record<string, unknown>) : {}
+  return {
+    destacado: esColor(v.destacado) ? v.destacado : ini.destacado,
+    principal: esColor(v.principal) ? v.principal : ini.principal,
+    fondo: typeof v.fondo === 'string' && v.fondo in FONDOS[d.grupoFondo] ? v.fondo : ini.fondo,
+    letra: esLetra(v.letra) ? v.letra : ini.letra,
+    mayusculas: v.mayusculas === true,
+    escalaTitulo: escala(v.escalaTitulo, ESCALA.titulo),
+    escalaPrecio: d.conPrecio ? escala(v.escalaPrecio, ESCALA.precio) : 1,
+    adornos: Object.fromEntries(d.adornos.map((a) => [a.clave, typeof ad[a.clave] === 'boolean' ? (ad[a.clave] as boolean) : true])),
+    textos: Object.fromEntries(d.textos.map((t) => {
+      const x = typeof tx[t.clave] === 'string' ? (tx[t.clave] as string).replace(/\s+/g, ' ').trim().slice(0, t.max) : ''
+      return [t.clave, x || t.defecto]
+    })),
+  }
+}
+
+export type Tema = {
+  base: BaseDiseno
+  ajustes: Ajustes
+  /** Colores de fondo elegidos (en el orden de su grupo). */
+  fondo: string[]
+  /** Tamaño de un título, con la escala elegida. */
+  t: (px: number) => number
+  /** Tamaño de un precio, con la escala elegida. */
+  p: (px: number) => number
+  adorno: (clave: string) => boolean
+  texto: (clave: string) => string
+  color: (rol: 'destacado' | 'principal') => string
+}
+
+export function temaDe(base: BaseDiseno, ajustes?: unknown): Tema {
+  const a = limpiarAjustes(base, ajustes)
+  const d = DEF_BASES[base]
+  return {
+    base,
+    ajustes: a,
+    fondo: FONDOS[d.grupoFondo][a.fondo].colores,
+    t: (px) => Math.round(px * a.escalaTitulo),
+    p: (px) => Math.round(px * a.escalaPrecio),
+    adorno: (k) => a.adornos[k] !== false,
+    texto: (k) => a.textos[k] ?? d.textos.find((t) => t.clave === k)?.defecto ?? '',
+    color: (rol) => COLORES[a[rol]],
+  }
+}
+
+/** La familia «Titulos» que usan todas las plantillas para los títulos, con la letra elegida. */
+export function cssTitulos(tema: Tema): string {
+  const l = LETRAS[tema.ajustes.letra]
+  return `@font-face { font-family: Titulos; src: url('${l.normal}') format('woff2'); font-weight: ${l.pesos}; font-style: normal; }
+@font-face { font-family: Titulos; src: url('${l.italica}') format('woff2'); font-weight: ${l.pesos}; font-style: italic; }`
+}
+
+// Textos de título que no llevan la familia en el atributo style (van por clase en el video, la historia y el flyer)
+const SELECTOR_TITULOS = '[style*="Titulos"], .linea, h1, h2, .kicker, .etiqueta, .sello-in b, .h-arriba b, .oferta, .pestana'
+const PAPEL = "url('/piezas/papel.svg')"
+const PINCEL = { verde: '/piezas/pincel-verde.svg', lima: '/piezas/pincel-lima.svg' }
+
+/** Pares «color de los diseños aprobados → color elegido» (y el trazo de pincel que va con el fondo). */
+export function reemplazosDe(tema: Tema): [string, string][] {
+  const d = DEF_BASES[tema.base]
+  const a = tema.ajustes
+  const pares: [string, string][] = []
+  for (const rol of ['destacado', 'principal'] as const) {
+    if (a[rol] !== d.roles[rol]) pares.push([COLORES[d.roles[rol]], COLORES[a[rol]]])
+  }
+  // El flyer pinta su fondo liso él mismo (un reemplazo de #FFFFFF cambiaría también las letras blancas)
+  if (d.grupoFondo !== 'liso' && a.fondo !== d.fondo) {
+    const de = FONDOS[d.grupoFondo][d.fondo]
+    const a2 = FONDOS[d.grupoFondo][a.fondo]
+    de.colores.forEach((c, i) => pares.push([c, a2.colores[i]]))
+    if (de.pincel && a2.pincel && de.pincel !== a2.pincel) pares.push([PINCEL[de.pincel], PINCEL[a2.pincel]])
+    // El papel con textura (Lanzamiento) es una imagen: el color elegido va encima, dejando ver un poco el grano
+    if (d.grupoFondo === 'papel') pares.push([PAPEL, `linear-gradient(${a2.colores[0]}d9, ${a2.colores[0]}d9), ${PAPEL}`])
+  }
+  return pares
+}
+
+const escaparRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+
+/**
+ * Se aplica una sola vez, sobre el HTML terminado de la placa (o del video): cambia los colores
+ * (todos a la vez, así un intercambio naranja ↔ verde no se deshace) y pasa los títulos a mayúscula si se pidió.
+ */
+export function aplicarTema(html: string, tema: Tema): string {
+  const pares = reemplazosDe(tema)
+  let r = html
+  if (pares.length) {
+    const mapa = new Map(pares.map(([de, a]) => [de.toLowerCase(), a]))
+    const patron = new RegExp(pares.map(([de]) => (de.startsWith('#') ? `${escaparRegex(de)}(?![0-9a-f])` : escaparRegex(de))).join('|'), 'gi')
+    r = r.replace(patron, (m) => mapa.get(m.toLowerCase()) ?? m)
+  }
+  if (tema.ajustes.mayusculas) r = r.replace('</head>', `<style>${SELECTOR_TITULOS} { text-transform: uppercase; }</style></head>`)
+  return r
+}
+
+/** Renglón para el historial de versiones: qué cambió respecto de la anterior. */
+export function describirCambios(base: BaseDiseno, antes: Ajustes, despues: Ajustes): string {
+  const d = DEF_BASES[base]
+  const c: string[] = []
+  if (antes.fondo !== despues.fondo) c.push(`fondo ${FONDOS[d.grupoFondo][despues.fondo].nombre.toLowerCase()}`)
+  if (antes.destacado !== despues.destacado) c.push(`destacado ${NOMBRE_COLOR[despues.destacado].toLowerCase()}`)
+  if (antes.principal !== despues.principal) c.push(`principal ${NOMBRE_COLOR[despues.principal].toLowerCase()}`)
+  if (antes.letra !== despues.letra) c.push(`letra ${LETRAS[despues.letra].nombre}`)
+  if (antes.mayusculas !== despues.mayusculas) c.push(despues.mayusculas ? 'títulos en mayúscula' : 'títulos como se escriben')
+  if (antes.escalaTitulo !== despues.escalaTitulo) c.push(`título al ${Math.round(despues.escalaTitulo * 100)} %`)
+  if (antes.escalaPrecio !== despues.escalaPrecio) c.push(`precio al ${Math.round(despues.escalaPrecio * 100)} %`)
+  for (const a of d.adornos) if (antes.adornos[a.clave] !== despues.adornos[a.clave]) c.push(`${despues.adornos[a.clave] ? 'con' : 'sin'} ${a.nombre.toLowerCase()}`)
+  const textos = d.textos.filter((t) => antes.textos[t.clave] !== despues.textos[t.clave]).length
+  if (textos) c.push(textos === 1 ? '1 texto fijo' : `${textos} textos fijos`)
+  return c.length ? c.join(', ') : 'sin cambios'
+}

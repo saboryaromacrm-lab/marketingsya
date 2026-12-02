@@ -10,6 +10,7 @@ import { datosIniciales, ESTILOS, type DatosLanzamiento, type DatosNutriofertas 
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { proximasFechas } from '@/lib/ia/fechas-especiales'
 import { disenoSiguiente, type FilaEditor } from '@/lib/promos/editor'
+import { disenoParaNueva } from '@/lib/disenos/datos'
 import { filasDelErp } from '@/lib/promos/datos'
 import { ANIMACION_INICIAL, limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { ErrorIA } from '@/lib/ia/claude'
@@ -42,7 +43,7 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     ]
     if (!filas.length) return { error: 'Elegí al menos un producto en el catálogo.' }
     const [{ id }] = await db.insert(promos).values({
-      desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), diseno: await disenoSiguiente(), listaId: config.piezas.listaId, animacion,
+      desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
       formatos: { historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed },
     }).returning({ id: promos.id })
     await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
@@ -65,7 +66,7 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     }
     if (tipo === 'destacado') (datos as DatosNutriofertas).portada.titulo = 'Producto / destacado'
     const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f)
-    const [{ id }] = await db.insert(carruseles).values({ estilo, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
+    const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: (await disenoParaNueva(estilo)).id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
     destino = `/carruseles/${id}`
   }
   await db.delete(seleccion)

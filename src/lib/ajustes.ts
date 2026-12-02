@@ -5,7 +5,7 @@ import { db, esquema } from '@/lib/db'
 
 const { ajustes } = esquema
 
-export type ClaveAjuste = 'clave_hash' | 'sesion_secreto' | 'logo' | 'configuracion' | 'ia_clave' | 'meta_token' | 'meta_cuentas' | 'meta_publicidad'
+export type ClaveAjuste = 'clave_hash' | 'sesion_secreto' | 'logo' | 'configuracion' | 'ia_clave' | 'meta_token' | 'meta_cuentas' | 'meta_publicidad' | 'disenos_alternar'
 
 // Una sola lectura por pedido: la tabla tiene pocas filas y una página necesitaba hasta 6 claves (logo, configuración,
 // IA, Meta…), así que se lee entera una vez. Si en el mismo pedido se guarda o se borra un ajuste, cambia la versión

@@ -1,6 +1,7 @@
-import { pgTable, bigserial, bigint, text, timestamp, boolean, index, integer, jsonb, numeric, uniqueIndex, serial } from 'drizzle-orm/pg-core'
+import { pgTable, bigserial, bigint, text, timestamp, boolean, index, integer, jsonb, numeric, uniqueIndex, serial, primaryKey } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
+import type { BaseDiseno } from '@/lib/disenos/reglas'
 
 // Precio principal de un producto en cada lista (clave: id de lista). Ver precioDeLista().
 export type PreciosPorLista = Record<string, { precio: number; unidades: number; presentacion: string | null }>
@@ -206,6 +207,48 @@ export const seleccion = pgTable('seleccion', {
 })
 
 // ---------------------------------------------------------------------------
+// Diseños (Creación › Diseños): cómo se ve cada pieza. Los originales (los diseños aprobados) no se
+// cambian ni se borran; se duplican y se cambia la copia. Cada cambio guarda una versión nueva.
+// ---------------------------------------------------------------------------
+
+export type OrigenDiseno = 'original' | 'copia' | 'ia'
+
+export const disenos = pgTable(
+  'disenos',
+  {
+    id: serial('id').primaryKey(),
+    // De qué base parte: los 3 estilos de carrusel o el flyer de promos (define qué contenido lleva)
+    base: text('base').$type<BaseDiseno>().notNull(),
+    // Promos: qué encabezado usa el motor del flyer ('1' logo en círculo, '2' cinta verde). Carruseles: ''
+    variante: text('variante').notNull().default(''),
+    nombre: text('nombre').notNull(),
+    origen: text('origen').$type<OrigenDiseno>().notNull(),
+    oculto: boolean('oculto').notNull().default(false),
+    // El que toma cada pieza nueva de esa base (uno solo por base)
+    deEntrada: boolean('de_entrada').notNull().default(false),
+    // Versión actual (la que toman las piezas que no quedaron fijas en una)
+    version: integer('version').notNull().default(1),
+    copiadoDe: integer('copiado_de'),
+    creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+    actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('disenos_de_entrada').on(t.base).where(sql`${t.deEntrada}`)],
+)
+
+export const disenosVersiones = pgTable(
+  'disenos_versiones',
+  {
+    disenoId: integer('diseno_id').notNull().references(() => disenos.id, { onDelete: 'cascade' }),
+    numero: integer('numero').notNull(),
+    // Ajustes del diseño (colores, fondo, letra, tamaños, adornos y textos fijos): ver limpiarAjustes()
+    ajustes: jsonb('ajustes').$type<Record<string, unknown>>().notNull(),
+    nota: text('nota').notNull().default(''),
+    creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.disenoId, t.numero] })],
+)
+
+// ---------------------------------------------------------------------------
 // Promos (flyer de promociones). Solo diseñan: nunca tocan precios en el ERP.
 // ---------------------------------------------------------------------------
 
@@ -227,6 +270,9 @@ export const promos = pgTable('promos', {
   // Texto del posteo editado a mano (null = se arma solo)
   textoPosteo: text('texto_posteo'),
   animacion: jsonb('animacion').$type<AnimacionPieza>(),
+  // Diseño (Creación › Diseños) y la versión en que quedó fija al exportar o publicar (null = sigue la actual)
+  disenoId: integer('diseno_id').references(() => disenos.id),
+  disenoVersion: integer('diseno_version'),
   creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
   actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -273,6 +319,9 @@ export const carruseles = pgTable('carruseles', {
   formatos: jsonb('formatos').$type<FormatosCarrusel>(),
   animacion: jsonb('animacion').$type<AnimacionPieza>(),
   exportacionId: integer('exportacion_id'),
+  // Diseño (Creación › Diseños) y la versión en que quedó fija al exportar o publicar (null = sigue la actual)
+  disenoId: integer('diseno_id').references(() => disenos.id),
+  disenoVersion: integer('diseno_version'),
   creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
   actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
 })

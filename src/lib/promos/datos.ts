@@ -9,6 +9,7 @@ import { detalleBase, nombresCortos, paginar, pesosPromo, precioBase, precioProm
 import { textoVigencia } from './fechas'
 import type { BloqueFlyer, DatosFlyer, ItemFlyer } from './flyer'
 import { leerConfig } from '@/lib/configuracion'
+import { temaDePieza } from '@/lib/disenos/datos'
 
 const { promos, promoFilas, productos, listas } = esquema
 
@@ -26,8 +27,10 @@ export async function cargarPromo(id: number) {
         .from(productos)
         .where(inArray(productos.id, ids))
     : []
-  const { contacto } = await leerConfig()
-  return { promo, filas, contacto, productos: new Map<number, ProductoPromo>(prods.map((p) => [p.id, { ...p, foto: p.foto ? urlMedia(p.foto) : null }])) }
+  const [{ contacto }, diseno] = await Promise.all([leerConfig(), temaDePieza('promo', promo.disenoId, promo.disenoVersion)])
+  // La variante (logo en círculo o cinta verde) sale del diseño elegido
+  const variante: '1' | '2' = diseno.diseno ? (diseno.diseno.variante === '2' ? '2' : '1') : promo.diseno
+  return { promo, filas, contacto, tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, variante, productos: new Map<number, ProductoPromo>(prods.map((p) => [p.id, { ...p, foto: p.foto ? urlMedia(p.foto) : null }])) }
 }
 export type PromoCargada = NonNullable<Awaited<ReturnType<typeof cargarPromo>>>
 
@@ -88,11 +91,11 @@ export type Placa = { formato: Formato; pagina: number; paginas: number; datos: 
 /** Todas las placas que salen de la promo, en orden: historias, feed y uno por producto. */
 export function planDePlacas(d: PromoCargada): Placa[] {
   const { promo, filas } = d
-  const base = { titulo: promo.titulo, vigencia: textoVigencia(promo.desde, promo.hasta), diseno: promo.diseno, contacto: d.contacto }
+  const base = { titulo: promo.titulo, vigencia: textoVigencia(promo.desde, promo.hasta), diseno: d.variante, contacto: d.contacto, tema: d.tema }
   const placas: Placa[] = []
   for (const formato of ['historia', 'feed'] as const) {
     if (!promo.formatos[formato]) continue
-    const paginas = paginar(filas, formato, promo.diseno)
+    const paginas = paginar(filas, formato, d.variante)
     paginas.forEach((bloques, n) =>
       placas.push({ formato, pagina: n + 1, paginas: paginas.length, datos: { ...base, formato, pagina: n + 1, paginas: paginas.length, bloques: bloques.map((b) => bloque(d, b.fila, b.desde, b.hasta)) } }),
     )

@@ -2,7 +2,6 @@ import 'server-only'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { cargarCarrusel, htmlDePlaca, placasExportar } from '@/lib/carruseles/datos'
-import { envolverHistoria } from '@/lib/carruseles/historia'
 import { idsDe } from '@/lib/carruseles/tipos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
 import { textoPosteo } from '@/lib/carruseles/textos'
@@ -52,7 +51,7 @@ export async function cargarPieza(tipo: TipoPieza, id: number): Promise<PiezaPub
       subtitulo: `Carrusel · ${plan.filter((p) => p.grupo === 'feed').length} placas${plan.some((p) => p.grupo === 'historia') ? ' + historias' : ''}`,
       editar: `/carruseles/${id}`,
       placas: plan.map((p, i) => ({ indice: i, ruta: p.ruta, grupo: p.grupo, formato: p.grupo === 'historia' ? 'historia' : 'carrusel', etiqueta: p.grupo === 'historia' ? `Historia ${p.numero}` : `${p.numero}` })),
-      huella: huellaDe(plan.map((p) => { const h = htmlDePlaca(c, p.numero) ?? ''; return p.grupo === 'historia' ? envolverHistoria(h, c.carrusel.estilo, c.contacto) : h })),
+      huella: huellaDe(plan.map((p) => htmlDePlaca(c, p.numero, p.grupo === 'historia') ?? '')),
       texto: c.carrusel.textoPosteo ?? posteoCarrusel(c.carrusel.estilo, c.datos, info, config.contacto, config.ia.hashtags),
       nombres: [...new Set(prods.map((p) => p.nombre))],
       productos: [...new Set(ids)],

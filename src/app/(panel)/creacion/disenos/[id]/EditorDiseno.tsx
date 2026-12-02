@@ -1,0 +1,277 @@
+'use client'
+
+import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { Cabecera } from '@/components/Cabecera'
+import { Icono } from '@/components/Icono'
+import { Aviso } from '@/components/Aviso'
+import { Buscador, MiniPlaca, VistaPlaca, type FormatoVista } from '@/components/piezas/Editor'
+import { COLORES, DEF_BASES, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
+import { FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
+import { imagenMini } from '@/lib/miniaturas'
+import { buscarParaPromo } from '../../../promos/acciones'
+import { MenuCreacion } from '../../MenuCreacion'
+import { accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
+
+type Diseno = { id: number; base: BaseDiseno; variante: string; nombre: string; origen: 'original' | 'copia' | 'ia'; oculto: boolean; deEntrada: boolean; version: number }
+type Version = { numero: number; nota: string; creadoEn: string; ajustes: Ajustes }
+type Producto = { id: number; nombre: string; foto: string | null; tipo: string }
+type Placa = { n: number; nombre: string; formato: 'feed' | 'historia' | 'uno' }
+type Vista = 'placas' | 'historia' | FormatoVideo
+
+// JSON → base64url, para mandar a la vista previa los ajustes que todavía no se guardaron
+const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const fecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
+const pct = (x: number) => `${Math.round(x * 100)} %`
+
+export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId }: {
+  diseno: Diseno; versiones: Version[]; actual: Ajustes; usos: number
+  productosIniciales: Producto[]; placasIniciales: Placa[]; listaId: number
+}) {
+  const router = useRouter()
+  const def = DEF_BASES[diseno.base]
+  const editable = diseno.origen !== 'original'
+  const [ajustes, setAjustes] = useState(actual)
+  const [guardados, setGuardados] = useState(actual)
+  const [verVersion, setVerVersion] = useState<number | null>(null)
+  const [productos, setProductos] = useState(productosIniciales)
+  const [placas, setPlacas] = useState(placasIniciales)
+  const [elegida, setElegida] = useState(0)
+  const [vista, setVista] = useState<Vista>('placas')
+  const [nombre, setNombre] = useState(diseno.nombre)
+  const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [ocupado, empezar] = useTransition()
+
+  // Cuando se guarda una versión, la página vuelve con los ajustes nuevos
+  useEffect(() => { setGuardados(actual); setAjustes(actual) }, [actual])
+
+  const cambiado = JSON.stringify(ajustes) !== JSON.stringify(guardados)
+  const cambiar = (p: Partial<Ajustes>) => { setVerVersion(null); setAjustes((a) => ({ ...a, ...p })) }
+
+  // La vista previa se pide 0,35 s después del último cambio (mover un deslizador no recarga en cada paso)
+  const [enVista, setEnVista] = useState(ajustes)
+  useEffect(() => { const t = setTimeout(() => setEnVista(ajustes), 350); return () => clearTimeout(t) }, [ajustes])
+  const parametros = useMemo(() => {
+    const p = new URLSearchParams()
+    if (productos.length) p.set('productos', productos.map((x) => x.id).join(','))
+    if (verVersion) p.set('v', String(verVersion))
+    else if (JSON.stringify(enVista) !== JSON.stringify(guardados)) p.set('a', b64(JSON.stringify(enVista)))
+    else p.set('v', String(diseno.version))
+    return p.toString()
+  }, [productos, verVersion, enVista, guardados, diseno.version])
+
+  const placa = placas[Math.min(elegida, placas.length - 1)]
+  const esPromo = diseno.base === 'promo'
+  const rutaPlaca = (pl: Placa, historia = false) => `/render/diseno/${diseno.id}?placa=${pl.n}${historia ? '&historia=1' : ''}&${parametros}`
+  const formatoVista = (pl: Placa, historia: boolean): FormatoVista => (historia ? 'historia' : pl.formato)
+
+  async function cambiarProductos(ids: number[]) {
+    const r = await accionMuestra(diseno.base, diseno.variante, ids)
+    if ('error' in r) return setError(r.error ?? 'No se pudo.')
+    setProductos(r.productos)
+    setPlacas(r.placas)
+    setElegida((i) => Math.min(i, r.placas.length - 1))
+  }
+
+  const hacer = (fn: () => Promise<{ error?: string } | { ok: true } | unknown>, exito?: string) => empezar(async () => {
+    setError(null); setAviso(null)
+    const r = (await fn()) as { error?: string } | undefined
+    if (r && typeof r === 'object' && 'error' in r && r.error) setError(r.error)
+    else { if (exito) setAviso(exito); router.refresh() }
+  })
+
+  const textoDeTipo = esPromo ? 'promos' : `carruseles ${def.nombre}`
+  return (
+    <>
+      <Cabecera
+        titulo={<>{diseno.nombre} {diseno.deEntrada && <span className="chip chip-titulo chip-ok">DE ENTRADA</span>}{diseno.oculto && <span className="chip chip-titulo chip-excluido">OCULTO</span>}</>}
+        subtitulo={`Diseño de ${textoDeTipo} · versión ${diseno.version} · ${usos === 0 ? 'todavía sin piezas' : usos === 1 ? 'en 1 pieza' : `en ${usos} piezas`}`}
+        miga={[{ texto: 'Creación', href: '/creacion' }, { texto: 'Diseños', href: '/creacion/disenos' }, { texto: diseno.nombre }]}
+        acciones={
+          <>
+            <button className="btn" disabled={ocupado} onClick={() => hacer(() => accionDuplicar(diseno.id))}><Icono nombre="content_copy" />Duplicar</button>
+            {editable && <button className="btn btn-pri" disabled={ocupado || !cambiado} onClick={() => hacer(() => accionGuardarVersion(diseno.id, ajustes), 'Se guardó la versión nueva.')}><Icono nombre="save" />Guardar versión</button>}
+          </>
+        }
+      />
+      <div className="dos-columnas">
+        <MenuCreacion />
+        <div className="columna-principal">
+          {!editable && (
+            <Aviso tono="verde" dato="Es un diseño aprobado: no se cambia." accion={<button className="btn btn-chico" disabled={ocupado} onClick={() => hacer(() => accionDuplicar(diseno.id))}>Duplicar</button>}>
+              Duplicalo y cambiá la copia. Podés probar las perillas igual para ver cómo quedaría.
+            </Aviso>
+          )}
+          {error && <p className="texto-error" role="alert">{error}</p>}
+          {aviso && <p className="texto-ok" role="status">{aviso}</p>}
+          {cambiado && (
+            <Aviso tono="ambar" dato="Hay cambios sin guardar." accion={<span className="fila-chips">
+              <button className="btn btn-chico" disabled={ocupado} onClick={() => setAjustes(guardados)}>Descartar</button>
+              {editable && <button className="btn btn-chico btn-pri" disabled={ocupado} onClick={() => hacer(() => accionGuardarVersion(diseno.id, ajustes), 'Se guardó la versión nueva.')}>Guardar versión</button>}
+            </span>}>
+              {editable ? 'Se ven en la vista previa. Al guardar, los borradores que usan este diseño toman la versión nueva; lo ya exportado o publicado no cambia.' : 'Es solo para mirar: para quedártelos, duplicá el diseño.'}
+            </Aviso>
+          )}
+
+          <div className="editor-diseno">
+            {/* ---------- perillas ---------- */}
+            <section className="tarjeta editor-ajustes" aria-label="Ajustes del diseño">
+              <Colores titulo="Color destacado" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.destacado].toLowerCase()} del diseño aprobado`} valor={ajustes.destacado} alCambiar={(c) => cambiar({ destacado: c })} />
+              <Colores titulo="Color principal" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.principal].toLowerCase()}`} valor={ajustes.principal} alCambiar={(c) => cambiar({ principal: c })} />
+              <div className="campo">
+                <span className="rotulo-columna">Fondo</span>
+                <div className="muestras">
+                  {Object.entries(FONDOS[def.grupoFondo]).map(([k, f]) => (
+                    <button key={k} type="button" className={`muestra-fondo ${ajustes.fondo === k ? 'muestra-activa' : ''}`} aria-pressed={ajustes.fondo === k} onClick={() => cambiar({ fondo: k })}>
+                      <span style={{ background: f.colores[0] }} aria-hidden="true" />{f.nombre}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="campo">
+                <span className="rotulo-columna">Letra de los títulos</span>
+                <div className="segmentado" role="radiogroup" aria-label="Letra de los títulos">
+                  {(Object.keys(LETRAS) as Letra[]).map((l) => <button key={l} type="button" role="radio" aria-checked={ajustes.letra === l} className={ajustes.letra === l ? 'segmentado-activo' : ''} onClick={() => cambiar({ letra: l })}>{LETRAS[l].nombre}</button>)}
+                </div>
+                <label className="casilla-texto"><input type="checkbox" checked={ajustes.mayusculas} onChange={(e) => cambiar({ mayusculas: e.target.checked })} /><span>Títulos en mayúsculas</span></label>
+              </div>
+              <Deslizador titulo="Tamaño de títulos y nombres" valor={ajustes.escalaTitulo} rango={ESCALA.titulo} alCambiar={(v) => cambiar({ escalaTitulo: v })} />
+              {def.conPrecio && <Deslizador titulo="Tamaño del precio" valor={ajustes.escalaPrecio} rango={ESCALA.precio} alCambiar={(v) => cambiar({ escalaPrecio: v })} />}
+              <div className="campo">
+                <span className="rotulo-columna">Adornos</span>
+                {def.adornos.map((a) => (
+                  <label key={a.clave} className="casilla-texto"><input type="checkbox" checked={ajustes.adornos[a.clave] !== false} onChange={(e) => cambiar({ adornos: { ...ajustes.adornos, [a.clave]: e.target.checked } })} /><span>{a.nombre}</span></label>
+                ))}
+              </div>
+              <div className="campo">
+                <span className="rotulo-columna">Textos fijos</span>
+                {def.textos.map((t) => (
+                  <label key={t.clave} className="campo">
+                    <span className="texto-chico">{t.nombre}</span>
+                    <input className="input" value={ajustes.textos[t.clave] ?? t.defecto} maxLength={t.max} placeholder={t.defecto}
+                      onChange={(e) => cambiar({ textos: { ...ajustes.textos, [t.clave]: e.target.value } })}
+                      onBlur={(e) => !e.target.value.trim() && cambiar({ textos: { ...ajustes.textos, [t.clave]: t.defecto } })} />
+                  </label>
+                ))}
+              </div>
+              <p className="texto-chico">Logo, tienda, WhatsApp e Instagram van siempre y no se tocan. Los colores son solo los de la marca.</p>
+            </section>
+
+            <div className="editor-diseno-derecha">
+            {/* ---------- vista previa ---------- */}
+            <section className="editor-vista-diseno" aria-label="Vista previa">
+              <div className="segmentado selector-vista" role="tablist" aria-label="Qué ver">
+                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ['reel', 'Video']] as [Vista, string][]).map(([k, t]) => (
+                  <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'segmentado-activo' : ''} onClick={() => setVista(k)}>{t}</button>
+                ))}
+              </div>
+              {verVersion && <p className="texto-chico">Mirando la versión {verVersion}. <button className="enlace" onClick={() => setVerVersion(null)}>Volver a la actual</button></p>}
+              <div className="editor-vista">
+                {vista === 'reel'
+                  ? <VistaPlaca ruta={`/render/diseno/${diseno.id}?video=reel&vista=1&${parametros}`} formato="historia" />
+                  : placa && <VistaPlaca ruta={rutaPlaca(placa, vista === 'historia')} formato={formatoVista(placa, vista === 'historia')} />}
+                {vista !== 'reel' && (
+                  <div className="tira-placas" role="tablist" aria-label="Placas">
+                    {placas.map((p, i) => (
+                      <button key={p.n} role="tab" aria-selected={p === placa} className={`tira-placa ${p === placa ? 'tira-placa-activa' : ''}`} onClick={() => setElegida(i)}>
+                        <MiniPlaca ruta={rutaPlaca(p, vista === 'historia')} formato={formatoVista(p, vista === 'historia')} />
+                        <span>{p.nombre}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {vista === 'reel' && <p className="texto-chico">Así se ve el reel ({FORMATOS_VIDEO.reel.ancho}×{FORMATOS_VIDEO.reel.alto}). Los videos solo toman colores, letra, adornos y textos.</p>}
+
+            </section>
+
+            {/* ---------- datos, acciones y versiones ---------- */}
+            <aside className="editor-lado-diseno">
+              <div className="tarjeta productos-prueba">
+                <span className="rotulo-columna">Productos de prueba</span>
+                <p className="texto-chico">Se eligen solos los difíciles (nombre largo, nombre corto y uno a granel). Cambialos para ver cómo queda con otros.</p>
+                <div className="fila-chips">
+                  {productos.map((p) => (
+                    <span key={p.id} className="chip chip-editable">
+                      {p.foto && <img {...imagenMini(p.foto, 20)} alt="" className="chip-foto" />}{p.nombre}{p.tipo === 'granel' ? ' (granel)' : ''}
+                      {productos.length > 1 && <button type="button" aria-label={`Sacar «${p.nombre}»`} onClick={() => cambiarProductos(productos.filter((x) => x.id !== p.id).map((x) => x.id))}><Icono nombre="close" tamano={14} /></button>}
+                    </span>
+                  ))}
+                  <button className="btn btn-chico" onClick={() => cambiarProductos([])}><Icono nombre="refresh" tamano={16} />Los automáticos</button>
+                </div>
+                {productos.length < 6 && (
+                  <Buscador listaId={listaId} presentes={new Set(productos.map((p) => p.id))} buscar={buscarParaPromo} textoBoton="Probar" placeholder="Buscar otro producto para probar…" cerrarAlSumar
+                    alSumar={async (ids) => { await cambiarProductos([...productos.map((p) => p.id), ...ids]) }} />
+                )}
+              </div>
+              <section className="tarjeta">
+                <span className="rotulo-columna">Nombre</span>
+                {editable ? (
+                  <div className="fila-chips">
+                    <input className="input" value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} aria-label="Nombre del diseño" />
+                    {nombre.trim() !== diseno.nombre && <button className="btn btn-chico" disabled={ocupado || !nombre.trim()} onClick={() => hacer(() => accionRenombrar(diseno.id, nombre))}>Guardar</button>}
+                  </div>
+                ) : <b>{diseno.nombre}</b>}
+                <div className="fila-chips">
+                  {!diseno.deEntrada && <button className="btn btn-chico" disabled={ocupado} onClick={() => hacer(() => accionDeEntrada(diseno.id), 'Ahora es el de entrada.')}><Icono nombre="star" tamano={16} />Usar de entrada</button>}
+                  {!diseno.deEntrada && <button className="btn btn-chico" disabled={ocupado} onClick={() => hacer(() => accionOcultar(diseno.id, !diseno.oculto))}><Icono nombre={diseno.oculto ? 'visibility' : 'visibility_off'} tamano={16} />{diseno.oculto ? 'Mostrar' : 'Ocultar'}</button>}
+                  {editable && !diseno.deEntrada && usos === 0 && (
+                    <button className="btn btn-chico" disabled={ocupado} onClick={() => { if (confirm(`¿Borrar «${diseno.nombre}»? No se puede deshacer.`)) hacer(() => accionBorrar(diseno.id)) }}><Icono nombre="delete" tamano={16} />Borrar</button>
+                  )}
+                </div>
+                <p className="texto-chico">
+                  {diseno.deEntrada ? `Las ${textoDeTipo} nuevas salen con este diseño.` : diseno.oculto ? 'Oculto: no se ofrece en las piezas nuevas ni al alternar.' : ''}
+                  {editable && !diseno.deEntrada && usos > 0 ? ' Lo usan piezas: no se puede borrar (se puede ocultar).' : ''}
+                </p>
+              </section>
+              <section className="tarjeta">
+                <span className="rotulo-columna">Versiones</span>
+                <ol className="lista-versiones">
+                  {versiones.map((v) => (
+                    <li key={v.numero} className={verVersion === v.numero || (!verVersion && v.numero === diseno.version) ? 'version-vista' : ''}>
+                      <div><b>v{v.numero}</b>{v.numero === diseno.version && <span className="chip chip-mini chip-ok">ACTUAL</span>} <span className="texto-chico">{fecha(v.creadoEn)}</span></div>
+                      <span className="texto-chico">{v.nota || 'sin cambios'}</span>
+                      {v.numero !== diseno.version && (
+                        <span className="fila-chips">
+                          <button className="btn btn-chico" onClick={() => { setAjustes(guardados); setVerVersion(verVersion === v.numero ? null : v.numero) }}>{verVersion === v.numero ? 'Dejar de ver' : 'Ver'}</button>
+                          {editable && <button className="btn btn-chico" disabled={ocupado} onClick={() => hacer(() => accionVolverAVersion(diseno.id, v.numero), `Se volvió a la v${v.numero} (queda como versión nueva).`)}>Volver a esta</button>}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </aside>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Colores({ titulo, ayuda, valor, alCambiar }: { titulo: string; ayuda: string; valor: ColorMarca; alCambiar: (c: ColorMarca) => void }) {
+  return (
+    <div className="campo">
+      <span className="rotulo-columna">{titulo}</span>
+      <div className="muestras" role="radiogroup" aria-label={titulo}>
+        {(Object.keys(COLORES) as ColorMarca[]).map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={valor === c} title={NOMBRE_COLOR[c]} className={`muestra-color ${valor === c ? 'muestra-activa' : ''}`} onClick={() => alCambiar(c)}>
+            <span style={{ background: COLORES[c] }} aria-hidden="true" />{NOMBRE_COLOR[c]}
+          </button>
+        ))}
+      </div>
+      <span className="texto-chico">{ayuda}</span>
+    </div>
+  )
+}
+
+function Deslizador({ titulo, valor, rango, alCambiar }: { titulo: string; valor: number; rango: { min: number; max: number }; alCambiar: (v: number) => void }) {
+  return (
+    <label className="campo">
+      <span className="rotulo-columna">{titulo}: {pct(valor)}</span>
+      <input type="range" min={rango.min} max={rango.max} step={0.05} value={valor} onChange={(e) => alCambiar(Number(e.target.value))} />
+    </label>
+  )
+}

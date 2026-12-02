@@ -9,6 +9,7 @@ import { qrDataUri } from '@/lib/piezas/qr'
 import { huellaDe } from '@/lib/piezas/huella'
 import { urlMedia } from '@/lib/media'
 import { htmlVideo, type EscenaVideo } from '../escenas'
+import { temaDeEntrada } from '@/lib/disenos/datos'
 import { FORMATOS_VIDEO, type FormatoVideo } from '../tipos'
 import { htmlCapas, type ProductoCapa } from './capas'
 import { DUR_APERTURA, DUR_CIERRE, limpiarContenido, limpiarFormatosPropio, revisarPieza, tiempos, type VideoBiblioteca } from './reglas'
@@ -30,8 +31,9 @@ export async function cargarPiezaVideo(id: number) {
   // Los clips de videos que todavía se preparan conservan sus segundos (se usa lo que dijo la pieza)
   const duraciones = Object.fromEntries(filas.map((v) => [v.id, v.duracion ?? 600]))
   const contenido = limpiarContenido(p.contenido, duraciones)
-  const [prods, config] = await Promise.all([productosPieza(contenido.productos.map((x) => x.id)), leerConfig()])
-  return { pieza: p, contenido, formatos: limpiarFormatosPropio(p.formatos), videos: deVideos, productos: prods, config }
+  // Apertura y cierre con el diseño de entrada del estilo elegido (Creación › Diseños)
+  const [prods, config, diseno] = await Promise.all([productosPieza(contenido.productos.map((x) => x.id)), leerConfig(), temaDeEntrada(contenido.estilo)])
+  return { pieza: p, contenido, formatos: limpiarFormatosPropio(p.formatos), videos: deVideos, productos: prods, config, diseno }
 }
 export type PiezaVideoCargada = NonNullable<Awaited<ReturnType<typeof cargarPiezaVideo>>>
 
@@ -84,7 +86,7 @@ export function htmlParte(d: PiezaVideoCargada, formato: FormatoVideo, parte: Pa
     ? { tipo: 'portada', kicker: c.apertura.kicker || null, titulo: lineas(c.apertura.titulo || ' '), fotos: primera ? [primera] : [], sub: null, sello: null }
     : { tipo: 'cierre', titulo: renglones(c.cierre.titulo), bajada: c.cierre.bajada || null }
   return htmlVideo({
-    tema: c.estilo, escenas: [escena], ancho: fv.ancho, alto: fv.alto, maximo: parte === 'apertura' ? DUR_APERTURA : DUR_CIERRE,
+    tema: c.estilo, diseno: d.diseno, escenas: [escena], ancho: fv.ancho, alto: fv.alto, maximo: parte === 'apertura' ? DUR_APERTURA : DUR_CIERRE,
     ritmo: 'suave', variante: '1', semilla: d.pieza.id * 7919, contacto: d.config.contacto, qr: qrDataUri(`https://${d.config.contacto.web}`), vista: false,
   }).html
 }

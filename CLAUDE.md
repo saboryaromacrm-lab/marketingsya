@@ -141,7 +141,7 @@ Poner contador visible y corte automático al llegar al tope.
 
 - **Interfaz:** fuente Nunito Sans (vía `next/font`) e íconos Material Icons rellenos, como el ERP.
   Solo modo claro, con vista para celular (la barra lateral pasa a ser un cajón).
-- **Menú:** las etapas que todavía no existen se muestran en gris con «ETAPA n» (desde el 20/11/2026 están todas habilitadas). Desde el 21/11, «Creación» agrupa Carruseles y Promos.
+- **Menú:** las etapas que todavía no existen se muestran en gris con «ETAPA n» (desde el 20/11/2026 están todas habilitadas). Desde el 21/11, «Creación» agrupa Carruseles y Promos (y desde el 02/12, Diseños).
 - **Precio en piezas:** Minorista (lista 3) por defecto, con opción de elegir otra lista.
 - **Sucursales:** la id 3 (Express 2) cerró; son solo las 4 del catálogo.
 - **Cola de tareas:** `pg-boss`, guardada en el mismo PostgreSQL (sin Redis).
@@ -444,6 +444,31 @@ Poner contador visible y corte automático al llegar al tope.
     `src/styles/fuentes/material-icons-sya.woff2` (~8 KB, unos 120 íconos; la completa pesaba 125 KB), cargada desde `src/styles/iconos.css`.
     La genera `scripts/iconos/recortar.py` (busca en el código los textos que son nombres de ícono). **Al usar un ícono nuevo** la prueba
     `src/lib/__tests__/iconos.test.ts` falla y dice cuál falta: correr `python3 -m pip install fonttools brotli` y `python3 scripts/iconos/recortar.py`.
+
+- **Diseños, parte 1 (Creación › Diseños), hecha el 02/12/2026** (pedido de Lucas: ir cambiando los diseños con el tiempo):
+  - **Qué es un diseño:** una base (NutriOfertas, Lanzamiento, Recetas o el flyer de Promos, con su variante 1/2) + versiones de
+    **ajustes**: color destacado y principal (solo los 4 de la marca), fondo (durazno, lima, verde claro, crema…), letra de títulos
+    (Fraunces, **Barlow Condensed** —la «letra angosta», OFL en `public/fuentes/`— o Nunito) y mayúsculas, tamaño de títulos y de precio
+    (80–130 % y 80–140 %), adornos (hojas, puntos, pincel, sellos; ramita y marcos en Lanzamiento) y textos fijos («Precio NutriOferta»,
+    sellos, cierre, título de la historia, textos del video de promos…). Tablas `disenos` y `disenos_versiones` (migración 0015).
+  - **Cómo se aplica** (`src/lib/disenos/reglas.ts`, puro y con pruebas): las plantillas siguen escribiendo los colores aprobados y
+    `aplicarTema` los cambia **una sola vez** sobre el HTML terminado (de una pasada: un intercambio naranja ↔ verde no se deshace); la
+    familia `Titulos` sale de `cssTitulos`; tamaños con `tema.t()`/`tema.p()`, adornos con `tema.adorno()`, textos con `tema.texto()`.
+    El papel de Lanzamiento lleva el color elegido encima de la textura. Vale para placas, historias, flyer y videos (los videos solo toman
+    colores, letra, adornos y textos). Los videos propios usan el diseño de entrada del estilo elegido.
+  - **Originales protegidos:** los 5 aprobados no se cambian (se duplican); se pueden ocultar si no son los de entrada; las copias se borran
+    solo si ninguna pieza las usa. Uno «de entrada» por base. Ajuste `disenos_alternar`: carruseles nuevos con el de entrada (de entrada) y
+    promos alternando entre los visibles (como antes con los dos diseños).
+  - **Versiones:** «Guardar versión» crea una nueva con una nota automática de lo que cambió; «Volver a esta» crea otra copiando la vieja.
+    **Lo exportado o publicado queda fijo** en su versión (`diseno_version`, se fija en `encolarExportacion`); los borradores siguen la actual.
+    El editor de la pieza avisa «Ya se exportó con la versión N» y ofrece «Usar la versión nueva».
+  - **Pantallas:** `/creacion/disenos` (por base, pestañas Todos / Carruseles / Promos / Ocultos, miniaturas armadas solas en la cola con
+    exportaciones tipo `diseno`, una por versión) y `/creacion/disenos/N` (perillas, vista en vivo de placas, historia y reel con
+    `/render/diseno/N?placa=…&a=<ajustes en base64url>`, productos de prueba difíciles elegidos solos —nombre más largo, uno corto y uno a
+    granel— y cambiables, nombre, de entrada, ocultar, borrar y versiones). En los editores de carrusel y promo, el selector de diseño
+    con miniaturas reemplaza a los botones «1 / 2».
+  - Siguen: parte 2 (importar una captura y que la IA la adapte a la marca, retoques escritos, biblioteca de adornos y prueba automática
+    de desbordes) y parte 3 (el diseño «Hojas y letra grande» de la prueba, con cierre con QR y precio opcional).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

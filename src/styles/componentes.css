@@ -953,3 +953,29 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 @keyframes esqueleto-brillo { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .esqueleto-barra, .esqueleto-tarjeta, .esqueleto-submenu { animation: none; } }
 @media (max-width: 900px) { .esqueleto-submenu { display: none; } }
+
+/* Creación › Diseños */
+.disenos { display: grid; gap: 18px; }
+.opciones-disenos { gap: 8px; }
+.casilla-texto { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.casilla-texto input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--verde); }
+.grupo-disenos { display: grid; gap: 10px; }
+.editor-diseno { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; align-items: start; }
+.editor-diseno-derecha { display: grid; grid-template-columns: minmax(340px, 1fr) 260px; gap: 20px; align-items: start; }
+.editor-vista-diseno { display: grid; gap: 12px; min-width: 0; }
+.editor-vista-diseno .editor-vista { position: static; }
+.editor-lado-diseno { display: grid; gap: 16px; }
+.muestras { display: flex; flex-wrap: wrap; gap: 6px; }
+.muestra-color, .muestra-fondo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); font: 500 12px var(--fuente), sans-serif; color: var(--texto); cursor: pointer; }
+.muestra-color span, .muestra-fondo span { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgb(0 0 0 / .12); }
+.muestra-activa { border-color: var(--verde); outline: 2px solid var(--verde); outline-offset: -1px; }
+.productos-prueba { gap: 8px; }
+.chip-foto { width: 20px; height: 20px; border-radius: 4px; object-fit: contain; background: #fff; }
+.lista-versiones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 420px; overflow-y: auto; }
+.lista-versiones li { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--borde); border-radius: var(--radio); }
+.lista-versiones li b { margin-right: 6px; }
+.version-vista { border-color: var(--naranja) !important; }
+.opcion-diseno-vacia { display: grid; place-items: center; width: 100%; height: 62px; background: var(--superficie-sutil); border-radius: 4px; color: var(--texto-suave); }
+.tarjeta-pieza-vacia .texto-chico { display: block; margin-top: 6px; }
+@media (max-width: 1280px) { .editor-diseno-derecha { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .editor-diseno { grid-template-columns: minmax(0, 1fr); } .editor-diseno-derecha { order: -1; } }
