@@ -278,6 +278,25 @@ export const capturasIa = pgTable('capturas_ia', {
   terminadoEn: timestamp('terminado_en', { withTimezone: true }),
 })
 
+// Biblioteca de adornos (Creación › Diseños › Adornos): los de la marca (en /piezas/adornos) y los que sube
+// Lucas (pasados a WebP con transparencia en MEDIA_DIR/adornos). Los diseños guardan una copia de lo que
+// necesitan para dibujarlos (ver disenos/adornos-reglas.ts): ocultar o renombrar uno no cambia lo ya hecho.
+export type OrigenAdorno = 'marca' | 'subido'
+export const adornos = pgTable('adornos', {
+  id: serial('id').primaryKey(),
+  nombre: text('nombre').notNull(),
+  // /piezas/adornos/x.svg (de la marca) o adornos/<uuid>.webp (relativo a MEDIA_DIR)
+  archivo: text('archivo').notNull(),
+  origen: text('origen').$type<OrigenAdorno>().notNull(),
+  ancho: integer('ancho').notNull(),
+  alto: integer('alto').notNull(),
+  // De un solo color: se puede pintar con los colores de la marca
+  pintable: boolean('pintable').notNull().default(false),
+  oculto: boolean('oculto').notNull().default(false),
+  peso: integer('peso').notNull().default(0),
+  creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+})
+
 // ---------------------------------------------------------------------------
 // Promos (flyer de promociones). Solo diseñan: nunca tocan precios en el ERP.
 // ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import { disponibilidad } from '@/lib/ia/disponibilidad'
 import { aprox, costoEstimado } from '@/lib/ia/precios'
 import { capturaDeDiseno } from '@/lib/disenos/captura'
 import { EditorDiseno } from './EditorDiseno'
+import { listarAdornos } from '@/lib/disenos/adornos'
 
 export const dynamic = 'force-dynamic'
 export const unstable_dynamicStaleTime = 0
@@ -25,7 +26,7 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
     await asegurarRevision(id, d.diseno.version, previa.revision)
   }
   const revisiones = await revisionesDe(id, d.diseno.version)
-  const [productos, placas, config] = await Promise.all([infoPrueba(ids), placasDeMuestra(d.diseno.base, d.diseno.variante, ids), leerConfig()])
+  const [productos, placas, config, adornos] = await Promise.all([infoPrueba(ids), placasDeMuestra(d.diseno.base, d.diseno.variante, ids), leerConfig(), listarAdornos()])
   const conPlantilla = !!d.actual.plantilla
   const ia = disponibilidad(await estadoIA(config), aprox(costoEstimado(config.ia.modelo, conPlantilla ? 'retoqueIA' : 'retoque')))
   // Si salió de una captura: se muestra al lado para compararla mientras se aprueba
@@ -41,6 +42,7 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
       listaId={config.piezas.listaId}
       revisiones={revisiones}
       ia={ia}
+      biblioteca={adornos.map(({ disenos: _d, peso: _p, ...a }) => a)}
       captura={cap && { id: cap.id, imagenes: cap.archivos.length, modo: cap.modo, explicacion: cap.explicacion, avisos: cap.avisos }}
     />
   )

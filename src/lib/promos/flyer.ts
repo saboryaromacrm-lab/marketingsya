@@ -121,7 +121,8 @@ export function htmlFlyer(d: DatosFlyer): string {
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Promo</title><style>${css(alto, d.tema)}</style></head><body class="d${d.diseno}">
 ${d.borrador ? '<span class="borrador">VISTA PREVIA</span>' : ''}${d.paginas > 1 ? `<span class="numero">${d.pagina}/${d.paginas}</span>` : ''}
 ${cabeza(d)}${cuerpo}${pie(d)}${AJUSTE}</body></html>`
-  return aplicarTema(html, d.tema)
+  // Los adornos de la biblioteca van por formato (historia, feed y uno por producto tienen otra medida)
+  return aplicarTema(html, d.tema, d.formato)
 }
 
 function css(alto: number, T: Tema) {

@@ -552,6 +552,31 @@ Poner contador visible y corte automático al llegar al tope.
     La distribución propuesta no viaja en la dirección de la vista (es larga): queda en memoria (`disenos/borradores.ts`) y se pide con `?pl=`.
   - Pruebas: 15 de reglas (`plantilla-ia.test.ts`, con intentos de meter scripts) y una de punta a punta (57 de 57) contra el servidor que
     imita la IA (diseño nuevo, incompleto, ajustar, retoque con distribución, aprobar, descartar, privacidad y celular).
+- **Biblioteca de adornos (parte 2, paso 4), hecha el 02/12/2026** (Lucas aprobó las 20 recomendaciones y el borrador):
+  - **Biblioteca** compartida en la pestaña «Adornos» de Diseños (`/creacion/disenos?ver=adornos`, `Biblioteca.tsx`), tabla `adornos`
+    (migración 0019): 6 de la marca precargados (rama de hojas, hojitas, ramita de olivo, trazos de pincel verde y lima, mancha de acuarela;
+    SVG en `public/piezas/adornos/`) y los que sube Lucas. Buscador, renombrar, ocultar (los diseños que lo usan siguen igual), «Está en» con
+    enlaces y borrar solo si no lo usa la versión actual de ningún diseño **ni una versión fija de una pieza exportada** (los de la marca no se borran).
+  - **Subir** (`POST /api/adornos`, de a uno por pedido; también desde la ventana «Sumar adorno» del editor): PNG, WebP o SVG hasta 5 MB; JPG se
+    rechaza explicando que no tiene transparencia. Todo se pasa a **WebP con transparencia** (`src/lib/disenos/adornos.ts`): el SVG se limpia
+    (`limpiarSvg`: sin scripts, eventos, entidades ni enlaces de afuera) y se dibuja a ~1600 px, se recorta el borde transparente y queda hasta
+    1600 px en `MEDIA_DIR/adornos/`. Nunca se sirve un SVG subido. «Se pinta» si es de un solo color con transparencia (`esDeUnColor`).
+  - **En el diseño** (`ajustes.colocados`, reglas puras en `src/lib/disenos/adornos-reglas.ts`): por tipo de placa (`LUGARES`: portada, placas de
+    producto, cierre…; en Destacados «uno» y «trío»; en promos por formato), hasta 4 por placa, con una copia de lo necesario para dibujarlo (así
+    las versiones quedan fijas). Cada uno: lugar (centro en fracciones, puede quedar cortado por el borde), ancho en px de 1080, giro, transparencia,
+    capa **detrás** o **adelante** y color (como el destacado, un color de la marca, blanco u original). Solo en copias (los aprobados se duplican);
+    cambiarlos crea versión con nota («adornos (portada, cierre)»). El retoque con IA no los mueve. **No van en videos**; en la historia van adentro
+    de la placa del medio (la historia propia de Destacados no los lleva).
+  - **Dibujo:** `aplicarTema(html, tema, lugar)` los suma al final (después del cambio de colores) como cajas con la imagen de fondo o pintadas con
+    máscara CSS (no son `<img>`: no cuentan como fotos). El `AJUSTE` (`src/lib/piezas/html.ts`) los acomoda: los de atrás antes de lo primero con
+    contenido (y lo que va en el flujo pasa a `position: relative` para quedar arriba); los de adelante con z-index 50 y los textos, logo y QR a 60.
+  - **Editor del diseño** (`[id]/Adornos.tsx`): panel «Adornos · placa» arriba de las perillas, chips, «Sumar adorno» (ventana con buscador; en el
+    celular, hoja desde abajo), arrastrar sobre la vista (o flechas, Shift = 5 %), tamaño, giro, transparencia, capa, color, Centrar, Copiar a las
+    otras placas y Sacar. La vista se mueve en vivo (`moverEnVista`) y se recarga al soltar. En el celular la vista queda arriba de las perillas.
+  - **Prueba de desbordes:** mide cada adorno por su parte visible y avisa si uno **adelante** tapa más de ¼ del producto (`adorno-tapa`).
+  - Pruebas: 11 de reglas (`adornos.test.ts`) y una de punta a punta (52 de 52): subir (PNG, SVG con script, JPG rechazado), renombrar, buscar,
+    ocultar, duplicar, sumar, arrastrar, perillas, copiar, subir desde la ventana, guardar versión, render, aviso de desbordes, borrar bloqueado
+    por uso o por pieza exportada, y celular.
 - **Diseños, parte 3: estilo «Hojas y letra grande», hecho el 02/12/2026** (el de la prueba inspirada en la grilla que pasó Lucas, con su marca):
   - **4.º estilo de carrusel** (`hojas`, `src/lib/carruseles/plantilla-hojas.ts`): fondo verde claro con ramas de hojas, títulos enormes en la
     letra angosta (Barlow Condensed) en mayúscula, foto grande con fondo blanco fundido (`mix-blend-mode: multiply`). **Sin videos** (lo pidió

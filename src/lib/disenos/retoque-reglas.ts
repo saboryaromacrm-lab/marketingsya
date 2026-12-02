@@ -76,6 +76,8 @@ export function aplicarRetoque(base: BaseDiseno, actuales: Ajustes, r: Respuesta
   }
   const ajustes = limpiarAjustes(base, {
     ...actuales, ...resto, plantilla,
+    // Los adornos de la biblioteca no los mueve la IA
+    colocados: actuales.colocados,
     adornos: { ...actuales.adornos, ...(resto.adornos ?? {}) },
     textos: { ...actuales.textos, ...(resto.textos ?? {}) },
   })

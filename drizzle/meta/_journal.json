@@ -134,6 +134,13 @@
       "when": 1796215740600,
       "tag": "0018_capturas",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796220651912,
+      "tag": "0019_adornos",
+      "breakpoints": true
     }
   ]
 }

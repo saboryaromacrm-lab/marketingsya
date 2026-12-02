@@ -109,7 +109,7 @@ const ALTO_FORMATO: Record<FormatoVista, number> = { historia: 1920, feed: 1350,
 /** Las cajas marcadas en rojo (prueba de desbordes), en píxeles de la placa. */
 export type Marca = { x: number; y: number; w: number; h: number }
 
-export function VistaPlaca({ ruta, formato, marcas = [] }: { ruta: string; formato: FormatoVista; marcas?: Marca[] }) {
+export function VistaPlaca({ ruta, formato, marcas = [], children }: { ruta: string; formato: FormatoVista; marcas?: Marca[]; children?: React.ReactNode }) {
   const marco = useRef<HTMLDivElement>(null)
   const [escala, setEscala] = useState(0.35)
   useLayoutEffect(() => {
@@ -138,6 +138,7 @@ export function VistaPlaca({ ruta, formato, marcas = [] }: { ruta: string; forma
       {visible === ruta && marcas.map((m, i) => (
         <span key={i} className="marca-desborde" aria-hidden="true" style={{ left: m.x * escala - 4, top: m.y * escala - 4, width: m.w * escala + 8, height: m.h * escala + 8 }} />
       ))}
+      {children}
     </div>
   )
 }

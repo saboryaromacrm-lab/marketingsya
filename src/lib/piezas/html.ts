@@ -28,6 +28,44 @@ function CSP_IA() {
 export const AJUSTE = `<script>(async () => {
   await document.fonts.ready
   await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))))
+  // Adornos de la biblioteca (data-adorno): se espera su imagen y se acomodan en su capa.
+  // «Detrás»: sobre el fondo, antes de lo primero que tiene foto, texto, logo o QR. «Adelante»: encima de la
+  // foto, y los textos, el logo y el QR se suben por encima (los textos quedan siempre arriba de todo).
+  const adornos = [...document.querySelectorAll('[data-adorno]')]
+  await Promise.all(adornos.map((a) => { const i = new Image(); i.src = a.dataset.src; return i.decode().catch(() => null) }))
+  if (adornos.length) {
+    const cont = adornos[0].parentElement
+    const esAdorno = (el) => !!el.closest('[data-adorno]')
+    const decorado = (i) => /\\/piezas\\//.test(i.getAttribute('src') || '')
+    const conTexto = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+    const lleva = (el) => (el.tagName === 'IMG' && !decorado(el)) || conTexto(el)
+    const contenido = (el) => lleva(el) || [...el.querySelectorAll('*')].some(lleva)
+    const primero = [...cont.children].find((h) => !esAdorno(h) && !/^(SCRIPT|STYLE)$/.test(h.tagName) && contenido(h))
+    for (const a of adornos) if (a.dataset.capa !== 'adelante' && primero) cont.insertBefore(a, primero)
+    // Lo que va en el flujo (sin posición) se pinta siempre debajo de lo posicionado: se le da posición para que
+    // quede arriba del adorno de atrás (solo si no cambia dónde quedan las cajas que tiene adentro)
+    const seguro = (el) => [...el.querySelectorAll('*')].every((d) => { const p = getComputedStyle(d).position; return (p !== 'absolute' && p !== 'fixed') || (d.offsetParent && el.contains(d.offsetParent)) })
+    if (primero && adornos.some((a) => a.dataset.capa !== 'adelante')) {
+      for (let h = primero; h; h = h.nextElementSibling) if (!esAdorno(h) && !/^(SCRIPT|STYLE)$/.test(h.tagName) && getComputedStyle(h).position === 'static' && seguro(h)) h.style.position = 'relative'
+    }
+    if (adornos.some((a) => a.dataset.capa === 'adelante')) {
+      for (const a of adornos) if (a.dataset.capa === 'adelante') a.style.zIndex = '50'
+      const esFoto = (el) => el.tagName === 'IMG' && (el.getAttribute('src') || '').includes('/media/')
+      const contexto = (el) => { const c = getComputedStyle(el); return (c.position !== 'static' && c.zIndex !== 'auto') || parseFloat(c.opacity) < 1 || c.transform !== 'none' || c.filter !== 'none' || c.mixBlendMode !== 'normal' || c.isolation === 'isolate' }
+      const subir = new Set()
+      for (const el of cont.querySelectorAll('*')) {
+        if (esAdorno(el) || !lleva(el) || esFoto(el)) continue
+        let t = el
+        for (let p = el.parentElement; p && p !== cont; p = p.parentElement) if (contexto(p)) t = p
+        subir.add(t)
+      }
+      for (const t of subir) {
+        const c = getComputedStyle(t)
+        if (c.position === 'static' && !/flex|grid/.test(getComputedStyle(t.parentElement).display) && seguro(t)) t.style.position = 'relative'
+        t.style.zIndex = '60'
+      }
+    }
+  }
   const tam = (el) => parseFloat(getComputedStyle(el).fontSize)
   const achicar = (el, entra, min) => { let f = tam(el); while (!entra() && f > min) { f -= 1; el.style.fontSize = f + 'px' } }
   for (const el of document.querySelectorAll('[data-ajustar]')) {
