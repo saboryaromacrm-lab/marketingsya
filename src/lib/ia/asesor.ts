@@ -5,7 +5,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { leerConfig } from '@/lib/configuracion'
 import { DIAS, NOMBRE_DIA, TIPOS_IDEA, type Config, type TipoIdea } from '@/lib/configuracion-tipos'
-import { datosIniciales, MAX, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { datosIniciales, MAX, type DatosHojas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { ErrorIA, llamarClaude } from './claude'
 import { disenoParaNueva } from '@/lib/disenos/datos'
@@ -50,7 +50,7 @@ export type Borrador = { tipo: 'carrusel' | 'promo'; id: number }
 export type IdeaDia = { dia: string; tipo: TipoIdea; titulo: string; angulo: string; productos: number[]; borrador: Borrador | null }
 export type Semana = { lunes: string; ideas: IdeaDia[]; fecha: string }
 
-const PRODUCTOS_POR_TIPO: Record<TipoIdea, [number, number]> = { nutriofertas: [2, 4], receta: [3, 5], promo: [2, 6], lanzamiento: [4, 6], historia: [0, 2] }
+const PRODUCTOS_POR_TIPO: Record<TipoIdea, [number, number]> = { nutriofertas: [2, 4], receta: [3, 5], promo: [2, 6], lanzamiento: [4, 6], destacados: [3, 6], historia: [0, 2] }
 
 /** Lunes de la semana de una fecha (AAAA-MM-DD). */
 export function lunesDe(fecha: string): string {
@@ -114,6 +114,8 @@ export async function armarBorrador(lunes: string, indice: number): Promise<Borr
     borrador = { tipo: 'carrusel', id: await generarReceta({ restriccion: '', idea: `${idea.titulo}. ${idea.angulo}`, productos: idea.productos }) }
   } else if (idea.tipo === 'promo') {
     borrador = { tipo: 'promo', id: await crearPromo(c, idea) }
+  } else if (idea.tipo === 'destacados') {
+    borrador = { tipo: 'carrusel', id: await crearDestacados(c, idea) }
   } else if (idea.tipo === 'nutriofertas' || idea.tipo === 'lanzamiento') {
     const datos = datosIniciales(idea.tipo, idea.productos)
     const [{ id }] = await db.insert(carruseles).values({ estilo: idea.tipo, disenoId: (await disenoParaNueva(idea.tipo)).id, titulo: idea.titulo.slice(0, 80), listaId: c.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos: c.creacion.formatos, animacion: { ...ANIMACION_INICIAL, ...c.creacion.animacion } }).returning({ id: carruseles.id })
@@ -131,6 +133,36 @@ async function crearPromo(c: Config, idea: IdeaDia): Promise<number> {
   const titulo = idea.titulo.toUpperCase().slice(0, 24)
   const [{ id }] = await db.insert(promos).values({ ...(await disenoSiguiente()), titulo, desde, hasta: sumarDias(desde, c.piezas.vigenciaDias), listaId: c.piezas.listaId, formatos: formatosNuevaPromo(c), animacion: { ...ANIMACION_INICIAL, ...c.creacion.animacion } }).returning({ id: promos.id })
   if (idea.productos.length) await db.insert(promoFilas).values(idea.productos.map((pid, orden) => ({ promoId: id, orden, tipo: 'producto' as const, descuento: c.piezas.descuento, productos: [{ id: pid }] })))
+  return id
+}
+
+/** Carrusel «Hojas y letra grande» de una idea: la IA escribe el título de la portada y la frase grande de cada producto.
+ *  Si la IA no está disponible (o llegó al tope), el carrusel sale igual con las frases automáticas. */
+async function crearDestacados(c: Config, idea: IdeaDia): Promise<number> {
+  const d = datosIniciales('hojas', idea.productos) as DatosHojas
+  const unos = d.placas.filter((p) => p.tipo === 'uno').map((p) => p.productos[0]?.id).filter((x): x is number => x != null)
+  try {
+    const nombres = unos.length ? await db.select({ id: productos.id, nombre: productos.nombreSugerido }).from(productos).where(inArray(productos.id, unos)) : []
+    const { json } = await llamarClaude<{ portada: string; frases: { id: number; frase: string }[] }>({
+      tipo: 'texto',
+      system: sistemaMarca(c),
+      mensajes: [{ role: 'user', content: `Carrusel «${idea.titulo}» (${idea.angulo}) con títulos enormes en letra angosta.
+- Portada: al lado de un número grande (la cantidad de productos) van 3 renglones cortos separados por « / » (ejemplo: «productos / que te / hacen bien»), en minúscula, sin el número.
+- Para cada producto, una frase de 3 renglones separados por « / »: el del medio corto (1 o 2 palabras, va enorme y en naranja). Ejemplo: «Estas galletas / no paran / de salir». Sin el nombre del producto, sin promesas medicinales, máximo 40 letras.
+Productos (id | nombre): ${nombres.map((x) => `${x.id} | ${x.nombre}`).join('; ')}` }],
+      esquema: { type: 'object', properties: { portada: { type: 'string' }, frases: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, frase: { type: 'string' } }, required: ['id', 'frase'], additionalProperties: false } } }, required: ['portada', 'frases'], additionalProperties: false },
+      maxTokens: 3000,
+    })
+    if (typeof json?.portada === 'string' && json.portada.trim()) d.portada.titulo = json.portada.slice(0, 60)
+    const frases = Array.isArray(json?.frases) ? json.frases : []
+    for (const p of d.placas) {
+      const f = frases.find((x) => x?.id === p.productos[0]?.id)
+      if (p.tipo === 'uno' && typeof f?.frase === 'string' && f.frase.trim()) p.frase = f.frase.slice(0, 80)
+    }
+  } catch (e) {
+    if (!(e instanceof ErrorIA)) throw e
+  }
+  const [{ id }] = await db.insert(carruseles).values({ estilo: 'hojas', disenoId: (await disenoParaNueva('hojas')).id, titulo: idea.titulo.slice(0, 80), listaId: c.piezas.listaId, datos: d as unknown as Record<string, unknown>, formatos: { ...c.creacion.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: true }, animacion: { ...ANIMACION_INICIAL, ...c.creacion.animacion } }).returning({ id: carruseles.id })
   return id
 }
 
@@ -234,16 +266,18 @@ Respondé solo con el texto del posteo, sin comillas ni explicaciones.`.slice(0,
   return texto.slice(0, 2200)
 }
 
-export async function sugerirCampo(p: { campo: 'frase' | 'titulo'; contexto: string; actual: string }): Promise<string> {
+export async function sugerirCampo(p: { campo: 'frase' | 'titulo' | 'fraseGrande'; contexto: string; actual: string }): Promise<string> {
   const c = await leerConfig()
   const pedido = p.campo === 'frase'
     ? 'Escribí una frase corta para acompañar este producto en una placa (máximo 60 letras, sin el nombre del producto, sin promesas medicinales).'
-    : 'Escribí un título corto para esta placa (máximo 4 palabras; si conviene en 2 renglones, separalos con « / »).'
+    : p.campo === 'fraseGrande'
+      ? 'Escribí una frase para títulos enormes, en 3 renglones separados por « / »: el del medio corto (1 o 2 palabras, va gigante y en naranja). Ejemplo: «Estas galletas / no paran / de salir». Sin el nombre del producto, sin promesas medicinales, máximo 40 letras.'
+      : 'Escribí un título corto para esta placa (máximo 4 palabras; si conviene en 2 renglones, separalos con « / »).'
   const { texto } = await llamarClaude({
     tipo: 'texto',
     system: sistemaMarca(c),
     mensajes: [{ role: 'user', content: `${pedido}\nPieza: ${p.contexto.slice(0, 500)}\nTexto actual: «${p.actual.slice(0, 200)}»\nRespondé solo con el texto, sin comillas.` }],
     maxTokens: 2000,
   })
-  return texto.replace(/^[«"']|[»"']$/g, '').slice(0, p.campo === 'frase' ? 160 : 60)
+  return texto.replace(/^[«"']|[»"']$/g, '').slice(0, p.campo === 'frase' ? 160 : p.campo === 'fraseGrande' ? 80 : 60)
 }

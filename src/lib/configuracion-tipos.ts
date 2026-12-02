@@ -13,6 +13,7 @@ export const TIPOS_IDEA = {
   receta: 'Carrusel de receta',
   promo: 'Promo (historia y feed)',
   lanzamiento: 'Carrusel Lanzamiento',
+  destacados: 'Carrusel Destacados (letra grande)',
   historia: 'Idea para historia',
 } as const
 export type TipoIdea = keyof typeof TIPOS_IDEA

@@ -3,7 +3,7 @@
 
 import { MAX } from '@/lib/carruseles/tipos'
 
-export type TipoPieza = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha'
+export type TipoPieza = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas'
 export type OrdenLista = 'stock' | 'nombre' | 'precio-asc' | 'precio-desc' | 'nuevos'
 export type FiltrosLista = {
   q: string
@@ -27,6 +27,8 @@ export const ORDENES: Record<OrdenLista, string> = { stock: 'Mayor stock', nombr
 // Cuántos productos entran en cada pieza (Promo no tiene tope)
 export const TOPE_POR_TIPO: Record<TipoPieza, number | null> = {
   nutriofertas: MAX.nutriProductos, lanzamiento: MAX.lanzamientoItems, receta: MAX.ingredientes, promo: null, destacado: 1, fecha: MAX.lanzamientoItems,
+  // «Destacados» (Hojas y letra grande): hasta 6 placas de 3
+  hojas: MAX.hojasPlacas * MAX.hojasTrio,
 }
 
 const BASE: FiltrosLista = { q: '', marca: null, categoria: null, tipo: 'todos', nuevos: false, bajaron: false, conStock: false, sucursal: null, orden: 'stock', pagina: 1 }

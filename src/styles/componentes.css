@@ -480,7 +480,7 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .opcion-estilo { gap: 10px; align-content: start; }
 .opcion-estilo img { width: 100%; aspect-ratio: 1080 / 1350; object-fit: cover; border: 1px solid var(--borde); border-radius: var(--radio); }
 .opcion-estilo b { font-size: 16px; font-weight: 600; }
-.opciones-estilo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.opciones-estilo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .opciones-estilo .opcion-diseno img { height: 86px; }
 .opciones-lado { display: flex; flex-wrap: wrap; gap: 6px; }
 .panel-placa, .panel-posteo { gap: 14px; padding: 16px; }
@@ -560,6 +560,7 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .t-receta { background: #e4f0d6; color: #41631d; }
 .t-promo { background: #dcefe3; color: var(--verde); }
 .t-lanzamiento { background: #efe7d6; color: #6b5323; }
+.t-destacados { background: #e3eed6; color: #2f5a1d; }
 .t-historia { background: #ececec; color: #4b4b4b; }
 .minis-ia { display: flex; flex-wrap: wrap; gap: 3px; }
 .minis-ia .miniatura { width: 30px; height: 30px; }

@@ -162,7 +162,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
             {/* ---------- vista previa ---------- */}
             <section className="editor-vista-diseno" aria-label="Vista previa">
               <div className="segmentado selector-vista" role="tablist" aria-label="Qué ver">
-                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ['reel', 'Video']] as [Vista, string][]).map(([k, t]) => (
+                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ...(diseno.base === 'hojas' ? [] : [['reel', 'Video']])] as [Vista, string][]).map(([k, t]) => (
                   <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'segmentado-activo' : ''} onClick={() => setVista(k)}>{t}</button>
                 ))}
               </div>

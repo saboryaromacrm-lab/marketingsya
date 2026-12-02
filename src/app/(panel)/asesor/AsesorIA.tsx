@@ -33,9 +33,9 @@ type Props = {
 }
 
 const PESTANAS: [Pestana, string, string][] = [['calendario', 'Calendario', 'calendar_month'], ['sugerencias', 'Qué promocionar', 'lightbulb'], ['recetas', 'Recetas', 'restaurant'], ['chat', 'Chat', 'forum']]
-const CLASE_TIPO = { nutriofertas: 't-nutri', receta: 't-receta', promo: 't-promo', lanzamiento: 't-lanzamiento', historia: 't-historia' }
+const CLASE_TIPO = { nutriofertas: 't-nutri', receta: 't-receta', promo: 't-promo', lanzamiento: 't-lanzamiento', destacados: 't-destacados', historia: 't-historia' }
 const DIA_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-const ETIQUETA = { nutriofertas: 'NUTRIOFERTAS', receta: 'RECETA', promo: 'PROMO', lanzamiento: 'LANZAMIENTO', historia: 'HISTORIA' }
+const ETIQUETA = { nutriofertas: 'NUTRIOFERTAS', receta: 'RECETA', promo: 'PROMO', lanzamiento: 'LANZAMIENTO', destacados: 'DESTACADOS', historia: 'HISTORIA' }
 const fechaCorta = (f: string) => `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}`
 
 export function AsesorIA(p: Props) {

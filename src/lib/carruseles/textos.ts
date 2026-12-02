@@ -158,7 +158,7 @@ const cierre = (k: ContactoTexto) => `🛒 ${k.web} · Sin mínimo de compra\n�
 
 const enumerar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0] ?? '')
 
-export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' | 'promo', d: { titulo: string; bajada?: string; productos: string[]; contacto: ContactoTexto; hashtags?: string[] }): string {
+export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' | 'hojas' | 'promo', d: { titulo: string; bajada?: string; productos: string[]; contacto: ContactoTexto; hashtags?: string[] }): string {
   const CIERRE = cierre(d.contacto)
   const tags = (extra: string) => [...(d.hashtags ?? ['#SaborYAroma', '#Formosa', '#VidaSana']), extra].join(' ')
   if (estilo === 'promo') {
@@ -167,6 +167,10 @@ export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' |
   const productos = enumerar(d.productos.map((x) => x.toLowerCase()))
   if (estilo === 'nutriofertas') {
     return `🧡 NutriOfertas de la semana en Sabor y Aroma${productos ? `: ${productos}` : ''}, a precios bajos que nutren.\n${CIERRE}\n${tags('#NutriOfertas')}`
+  }
+  if (estilo === 'hojas') {
+    const t = d.titulo.charAt(0).toUpperCase() + d.titulo.slice(1)
+    return `🌿 ${t} en Sabor y Aroma${productos ? `: ${productos}` : ''}.\n${CIERRE}\n${tags('#VidaSaludable')}`
   }
   if (estilo === 'recetas') {
     return `🥣 ${d.titulo}${d.bajada ? ` · ${d.bajada}` : ''}\n${productos ? `Ingredientes: ${productos}. ` : ''}Conseguí todo en un solo lugar.\n${CIERRE}\n${tags('#RecetasSaludables')}`

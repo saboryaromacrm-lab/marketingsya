@@ -74,7 +74,7 @@ export function planDePlacas(c: CarruselCargado) {
   return placasDe(c.carrusel.estilo, c.datos).map((p, i) => ({ ...p, numero: i + 1, ruta: rutaPlaca(c.carrusel.id, i + 1) }))
 }
 
-export const formatosDe = (c: CarruselCargado) => limpiarFormatosCarrusel(c.carrusel.formatos)
+export const formatosDe = (c: CarruselCargado) => limpiarFormatosCarrusel(c.carrusel.formatos, undefined, c.carrusel.estilo)
 
 /** Todo lo que se exporta como imagen: las placas del carrusel y, si está marcada, su versión historia. */
 export function placasExportar(c: CarruselCargado): { numero: number; nombre: string; ruta: string; grupo: 'feed' | 'historia' }[] {

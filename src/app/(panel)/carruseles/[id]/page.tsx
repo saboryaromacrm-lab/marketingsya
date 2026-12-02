@@ -28,7 +28,7 @@ export default async function PaginaCarrusel({ params }: { params: Promise<{ id:
   return (
     <EditorCarrusel
       id={id}
-      inicial={{ titulo: c.carrusel.titulo, estilo: c.carrusel.estilo, listaId: c.carrusel.listaId, datos: c.datos, textoPosteo: c.carrusel.textoPosteo, formatos: limpiarFormatosCarrusel(c.carrusel.formatos), animacion: limpiarAnimacion(c.carrusel.animacion, { ...ANIMACION_INICIAL, ...config.creacion.animacion }) }}
+      inicial={{ titulo: c.carrusel.titulo, estilo: c.carrusel.estilo, listaId: c.carrusel.listaId, datos: c.datos, textoPosteo: c.carrusel.textoPosteo, formatos: limpiarFormatosCarrusel(c.carrusel.formatos, undefined, c.carrusel.estilo), animacion: limpiarAnimacion(c.carrusel.animacion, { ...ANIMACION_INICIAL, ...config.creacion.animacion }) }}
       infoInicial={info}
       placasIniciales={planDePlacas(c).map(({ numero, nombre, ruta }) => ({ numero, nombre, ruta }))}
       listas={listas}

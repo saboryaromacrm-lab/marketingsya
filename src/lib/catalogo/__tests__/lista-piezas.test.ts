@@ -13,7 +13,7 @@ describe('lista del asistente: filtros de entrada según el tipo', () => {
     expect(filtrosDeTipo('receta')).toMatchObject({ tipo: 'granel', orden: 'stock' })
   })
   it('topes: lo que entra en cada pieza', () => {
-    expect(TOPE_POR_TIPO).toEqual({ nutriofertas: 6, lanzamiento: 6, receta: 5, promo: null, destacado: 1, fecha: 6 })
+    expect(TOPE_POR_TIPO).toEqual({ nutriofertas: 6, lanzamiento: 6, receta: 5, promo: null, destacado: 1, fecha: 6, hojas: 18 })
   })
 })
 

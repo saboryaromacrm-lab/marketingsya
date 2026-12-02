@@ -65,6 +65,6 @@ export async function accionMejorarTexto(pieza: string, productos: number[], act
   return correr(async () => ({ texto: await asesor.mejorarTexto({ pieza: String(pieza).slice(0, 300), productos: (Array.isArray(productos) ? productos : []).filter(Number.isInteger), actual: String(actual ?? '') }) }))
 }
 
-export async function accionSugerirCampo(campo: 'frase' | 'titulo', contexto: string, actual: string) {
-  return correr(async () => ({ texto: await asesor.sugerirCampo({ campo: campo === 'titulo' ? 'titulo' : 'frase', contexto: String(contexto ?? ''), actual: String(actual ?? '') }) }))
+export async function accionSugerirCampo(campo: 'frase' | 'titulo' | 'fraseGrande', contexto: string, actual: string) {
+  return correr(async () => ({ texto: await asesor.sugerirCampo({ campo: campo === 'titulo' || campo === 'fraseGrande' ? campo : 'frase', contexto: String(contexto ?? ''), actual: String(actual ?? '') }) }))
 }
