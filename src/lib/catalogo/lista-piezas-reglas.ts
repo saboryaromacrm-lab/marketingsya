@@ -13,6 +13,9 @@ export type FiltrosLista = {
   nuevos: boolean
   bajaron: boolean
   conStock: boolean
+  // Solo los que tienen una oferta vigente en el ERP; `vencimiento` suma las ofertas por vencimiento (de entrada no)
+  oferta: boolean
+  vencimiento: boolean
   // null = las 4 sucursales juntas
   sucursal: number | null
   orden: OrdenLista
@@ -31,15 +34,19 @@ export const TOPE_POR_TIPO: Record<TipoPieza, number | null> = {
   hojas: 20,
 }
 
-const BASE: FiltrosLista = { q: '', marca: null, categoria: null, tipo: 'todos', nuevos: false, bajaron: false, conStock: false, sucursal: null, orden: 'stock', pagina: 1 }
+export const FILTROS_VACIOS: FiltrosLista = { q: '', marca: null, categoria: null, tipo: 'todos', nuevos: false, bajaron: false, conStock: false, oferta: false, vencimiento: false, sucursal: null, orden: 'stock', pagina: 1 }
+
+// Las piezas de ofertas arrancan con los productos en oferta en el ERP
+export const TIPOS_CON_OFERTA: TipoPieza[] = ['nutriofertas', 'promo', 'destacado']
 
 /** Cómo arranca la lista según lo que se va a comunicar. */
 export function filtrosDeTipo(tipo: TipoPieza): FiltrosLista {
   // Lanzamiento y fecha especial: los productos nuevos a mano
-  if (tipo === 'lanzamiento' || tipo === 'fecha') return { ...BASE, nuevos: true, orden: 'nuevos' }
+  if (tipo === 'lanzamiento' || tipo === 'fecha') return { ...FILTROS_VACIOS, nuevos: true, orden: 'nuevos' }
   // Receta: ingredientes (a granel), los que más hay primero
-  if (tipo === 'receta') return { ...BASE, tipo: 'granel' }
-  return { ...BASE }
+  if (tipo === 'receta') return { ...FILTROS_VACIOS, tipo: 'granel' }
+  if (TIPOS_CON_OFERTA.includes(tipo)) return { ...FILTROS_VACIOS, oferta: true }
+  return { ...FILTROS_VACIOS }
 }
 
 const esTipo = (x: unknown): x is TipoPieza => typeof x === 'string' && x in TOPE_POR_TIPO
@@ -49,7 +56,7 @@ type Params = Record<string, string | undefined>
 
 /** Los filtros desde la dirección de la página (si no hay ninguno, los de entrada del tipo). */
 export function leerFiltrosLista(p: Params, tipo: TipoPieza): FiltrosLista {
-  const claves = ['q', 'marca', 'categoria', 'granel', 'nuevos', 'bajaron', 'stock', 'sucursal', 'orden', 'pag']
+  const claves = ['q', 'marca', 'categoria', 'granel', 'nuevos', 'bajaron', 'stock', 'oferta', 'venc', 'sucursal', 'orden', 'pag']
   if (!claves.some((k) => p[k] != null)) return filtrosDeTipo(tipo)
   const entero = (s: string | undefined) => { const n = Number(s); return Number.isInteger(n) && n > 0 ? n : null }
   return {
@@ -60,6 +67,8 @@ export function leerFiltrosLista(p: Params, tipo: TipoPieza): FiltrosLista {
     nuevos: p.nuevos === '1',
     bajaron: p.bajaron === '1',
     conStock: p.stock === '1',
+    oferta: p.oferta === '1',
+    vencimiento: p.venc === '1',
     sucursal: entero(p.sucursal),
     orden: p.orden && p.orden in ORDENES ? (p.orden as OrdenLista) : 'stock',
     pagina: entero(p.pag) ?? 1,
@@ -76,15 +85,26 @@ export function parametrosLista(f: FiltrosLista, tipo: TipoPieza): Record<string
   if (f.nuevos) r.nuevos = '1'
   if (f.bajaron) r.bajaron = '1'
   if (f.conStock) r.stock = '1'
+  if (f.oferta) r.oferta = '1'
+  if (f.vencimiento) r.venc = '1'
   if (f.sucursal) r.sucursal = String(f.sucursal)
   r.orden = f.orden
   if (f.pagina > 1) r.pag = String(f.pagina)
   return r
 }
 
+/** Por qué no se muestran productos en oferta (y qué se muestra en su lugar). */
+export function avisoSinOfertas(error: string | null, cuantos: { comunes: number; vencimiento: number }, conVencimiento: boolean): string {
+  if (error) return `No pudimos leer las ofertas del ERP: ${error} Te mostramos los de mayor stock.`
+  if (!conVencimiento && cuantos.vencimiento > 0) {
+    return `No hay ofertas vigentes en el ERP fuera de las de vencimiento: tildá «Mostrar las de vencimiento» para ver ${cuantos.vencimiento === 1 ? 'la que hay' : `las de ${cuantos.vencimiento} productos`}. Mientras, te mostramos los de mayor stock.`
+  }
+  return 'No hay productos con ofertas vigentes en el ERP (con foto y que vayan en piezas): te mostramos los de mayor stock.'
+}
+
 /** Cuántos filtros hay puestos (para el botón «Filtros (2)» del celular). */
 export const filtrosPuestos = (f: FiltrosLista) =>
-  [f.marca != null, !!f.categoria, f.tipo !== 'todos', f.nuevos, f.bajaron, f.conStock, f.sucursal != null].filter(Boolean).length
+  [f.marca != null, !!f.categoria, f.tipo !== 'todos', f.nuevos, f.bajaron, f.conStock, f.oferta, f.sucursal != null].filter(Boolean).length
 
 /** «48 u.», «6,75 kg», «sin stock». */
 export function textoStock(n: number, granel: boolean): string {

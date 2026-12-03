@@ -6,8 +6,9 @@ describe('lista del asistente: filtros de entrada según el tipo', () => {
     expect(filtrosDeTipo('lanzamiento')).toMatchObject({ nuevos: true, orden: 'nuevos' })
     expect(filtrosDeTipo('fecha')).toMatchObject({ nuevos: true })
   })
-  it('NutriOfertas, Promo y destacado: mayor stock, sin filtros', () => {
-    for (const t of ['nutriofertas', 'promo', 'destacado'] as const) expect(filtrosDeTipo(t)).toMatchObject({ orden: 'stock', nuevos: false, tipo: 'todos' })
+  it('NutriOfertas, Promo y destacado: mayor stock y en oferta en el ERP (sin las de vencimiento)', () => {
+    for (const t of ['nutriofertas', 'promo', 'destacado'] as const) expect(filtrosDeTipo(t)).toMatchObject({ orden: 'stock', nuevos: false, tipo: 'todos', oferta: true, vencimiento: false })
+    for (const t of ['lanzamiento', 'receta', 'hojas', 'fecha'] as const) expect(filtrosDeTipo(t).oferta).toBe(false)
   })
   it('Receta: a granel', () => {
     expect(filtrosDeTipo('receta')).toMatchObject({ tipo: 'granel', orden: 'stock' })
@@ -22,10 +23,14 @@ describe('lista del asistente: dirección de la página', () => {
     expect(leerFiltrosLista({}, 'lanzamiento').nuevos).toBe(true)
   })
   it('ida y vuelta', () => {
-    const f = { ...filtrosDeTipo('nutriofertas'), q: 'mani', marca: 12, categoria: 'Untables y Dulces', tipo: 'granel' as const, bajaron: true, conStock: true, sucursal: 2, orden: 'precio-asc' as const, pagina: 3 }
+    const f = { ...filtrosDeTipo('nutriofertas'), vencimiento: true, q: 'mani', marca: 12, categoria: 'Untables y Dulces', tipo: 'granel' as const, bajaron: true, conStock: true, sucursal: 2, orden: 'precio-asc' as const, pagina: 3 }
     const p = parametrosLista(f, 'nutriofertas')
-    expect(p).toMatchObject({ tipo: 'nutriofertas', q: 'mani', marca: '12', granel: 'si', bajaron: '1', stock: '1', sucursal: '2', orden: 'precio-asc', pag: '3' })
+    expect(p).toMatchObject({ tipo: 'nutriofertas', oferta: '1', venc: '1', q: 'mani', marca: '12', granel: 'si', bajaron: '1', stock: '1', sucursal: '2', orden: 'precio-asc', pag: '3' })
     expect(leerFiltrosLista(p, 'nutriofertas')).toEqual(f)
+  })
+  it('con el filtro de ofertas sacado en NutriOfertas, al volver no se vuelve a poner', () => {
+    const p = parametrosLista({ ...filtrosDeTipo('nutriofertas'), oferta: false }, 'nutriofertas')
+    expect(leerFiltrosLista(p, 'nutriofertas').oferta).toBe(false)
   })
   it('con los filtros sacados en Lanzamiento, al volver no se vuelven a poner los nuevos', () => {
     const p = parametrosLista({ ...filtrosDeTipo('lanzamiento'), nuevos: false, orden: 'stock' }, 'lanzamiento')
@@ -37,7 +42,8 @@ describe('lista del asistente: dirección de la página', () => {
     expect(leerFiltrosLista({ marca: 'sin' }, 'promo').marca).toBe('sin')
   })
   it('cuenta los filtros puestos', () => {
-    expect(filtrosPuestos(filtrosDeTipo('nutriofertas'))).toBe(0)
+    expect(filtrosPuestos(filtrosDeTipo('receta'))).toBe(1)
+    expect(filtrosPuestos(filtrosDeTipo('nutriofertas'))).toBe(1)
     expect(filtrosPuestos({ ...filtrosDeTipo('lanzamiento'), marca: 3, sucursal: 1 })).toBe(3)
   })
 })

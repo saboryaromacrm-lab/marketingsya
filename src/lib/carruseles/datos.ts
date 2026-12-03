@@ -60,10 +60,10 @@ export async function cargarCarrusel(id: number) {
 export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrusel>>>
 
 /** Precio NutriOferta de un producto: lista elegida menos el descuento; con su unidad y el «antes» si hay descuento. */
-export function precioNutri(p: ProductoCarrusel | undefined, it: Pick<ProductoNutri, 'descuento' | 'presentacion'>, listaId: number): PrecioPieza {
+export function precioNutri(p: ProductoCarrusel | undefined, it: Pick<ProductoNutri, 'descuento' | 'presentacion' | 'precioFijo'>, listaId: number): PrecioPieza {
   const det = p ? detalleBase(p.erp, p.granel, listaId, it.presentacion) : null
   if (!det) return null
-  const promo = precioPromo(det.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: null })
+  const promo = precioPromo(det.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: it.precioFijo ?? null })
   if (promo == null) return null
   return { texto: pesosPromo(promo), unidad: det.unidad, antes: promo < det.precio ? pesosPromo(det.precio) : null }
 }

@@ -16,7 +16,7 @@ type Props = {
   fecha: string | null
   ia: DisponibilidadIA
   tipoInicial: TipoNueva
-  listaProductos: { filtros: FiltrosLista; inicial: ListaPiezas; opciones: OpcionesListaPiezas; listaNombre: string; aviso: string | null }
+  listaProductos: { filtros: FiltrosLista; inicial: ListaPiezas; opciones: OpcionesListaPiezas; listaNombre: string; aviso: string | null; ofertasError: string | null }
 }
 
 const TIPOS: { clave: TipoNueva; nombre: string; icono: string; detalle: string }[] = [
@@ -135,11 +135,13 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           tope={TOPE_POR_TIPO[tipo]}
           listaNombre={listaProductos.listaNombre}
           avisoInicial={listaProductos.aviso}
+          ofertasError={listaProductos.ofertasError}
           alCambiar={setElegidos}
         />
         <button type="button" className="btn btn-pri boton-izquierda" disabled={pendiente || !marcados.length || (!elegidos.length && !esPromo)} onClick={() => empezar(async () => {
           setError(null)
-          const r = await crearDesdeAsistente(tipo, valores)
+          // Las ofertas de vencimiento pasan a la pieza solo si se estaban mostrando (la casilla queda en la dirección)
+          const r = await crearDesdeAsistente(tipo, valores, new URLSearchParams(window.location.search).get('venc') === '1')
           if (r && 'error' in r) setError(r.error)
         })}><Icono nombre={pendiente ? 'sync' : 'arrow_forward'} className={pendiente ? 'girando' : ''} />{pendiente ? 'Creando…' : textoCrear}</button>
         {error && <span className="texto-error" role="alert">{error}</span>}
