@@ -1,7 +1,7 @@
 import 'server-only'
 import { cargarCarrusel, precioNutri, type CarruselCargado } from '@/lib/carruseles/datos'
 import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente } from '@/lib/carruseles/textos'
-import type { DatosLanzamiento, DatosNutriofertas, DatosRecetas } from '@/lib/carruseles/tipos'
+import { MAX, repartoParejo, tandas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { bloque, cargarPromo, type PromoCargada } from '@/lib/promos/datos'
 import { textoVigencia } from '@/lib/promos/fechas'
 import { partirEnDos } from '@/lib/carruseles/textos'
@@ -41,7 +41,11 @@ function escenasCarrusel(c: CarruselCargado): EscenaVideo[] {
     const ingredientes = d.ingredientes.items.filter((it) => p(it.id))
     return [
       { tipo: 'portada', titulo: lineas(d.portada.titulo), sub: d.portada.bajada, destacado: d.portada.destacado, texto: d.portada.texto, sello: d.portada.sello, boton: d.portada.boton, fotos: [p(d.portada.producto)?.foto ?? null] },
-      ...(ingredientes.length ? [{ tipo: 'lista' as const, titulo: lineas(d.ingredientes.titulo), bajada: d.ingredientes.bajada, items: ingredientes.map((it) => ({ foto: p(it.id)!.foto, texto: `${it.cantidad} ${it.texto || textoIngrediente(p(it.id)!)}`.trim(), detalle: null })) }] : []),
+      // De a 5 por escena (como las placas): con más, la lista no se lee en el celular
+      ...tandas(repartoParejo(ingredientes.length, MAX.ingredientesPorPlaca)).filter((t) => t.cuantos && ingredientes.length).map((t) => ({
+        tipo: 'lista' as const, titulo: lineas(d.ingredientes.titulo), bajada: d.ingredientes.bajada,
+        items: ingredientes.slice(t.desde, t.desde + t.cuantos).map((it) => ({ foto: p(it.id)!.foto, texto: `${it.cantidad} ${it.texto || textoIngrediente(p(it.id)!)}`.trim(), detalle: null })),
+      })),
       ...(d.preparacion.pasos.some((x) => x.trim()) ? [{ tipo: 'pasos' as const, titulo: lineas(d.preparacion.titulo), pasos: d.preparacion.pasos.filter((x) => x.trim()), foto: p(d.preparacion.foto)?.foto ?? null }] : []),
       cierre(d.cierre.titulo, d.cierre.bajada),
     ]

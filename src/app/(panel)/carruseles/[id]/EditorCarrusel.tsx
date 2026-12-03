@@ -15,9 +15,9 @@ import { ElegirDiseno } from '../../creacion/disenos/ElegirDiseno'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
 import { FORMATOS_VIDEO, sinVideos, videosDe, type FormatoVideo } from '@/lib/video/tipos'
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
-import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaChica, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, tituloTrio } from '@/lib/carruseles/textos'
+import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaChica, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, textosGrupo, tituloTrio } from '@/lib/carruseles/textos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
-import { datosIniciales, ESTILOS, idsDe, MAX, placasDe, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, repartoNutri, tandas, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
 import { imagenMini } from '@/lib/miniaturas'
@@ -51,15 +51,14 @@ function revisar(f: Form, info: Info): { bloquean: string[]; avisos: string[] } 
     const d = f.datos as DatosLanzamiento
     d.portada.productos.forEach((id, i) => falta(id, `la portada (foto ${i + 1})`))
     if (d.placas.productos) {
-      d.productos.items.forEach((it, i) => falta(it.id, `la placa de productos (${i + 1})`))
-      if (d.productos.items.length < 6) avisos.push(`La placa de productos queda mejor con 6 (tiene ${d.productos.items.length}).`)
+      d.productos.items.forEach((it, i) => falta(it.id, `las placas de productos (foto ${i + 1})`))
     }
     if (d.placas.comoComprar) falta(d.comoComprar.foto, '«Cómo comprar»')
   } else if (f.estilo === 'nutriofertas') {
     const d = f.datos as DatosNutriofertas
     falta(d.portada.producto, 'la portada')
     d.productos.forEach((it, i) => {
-      falta(it.id, `la placa del producto ${i + 1}`)
+      falta(it.id, `el producto ${i + 1}`)
       if (it.id != null && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
     })
   } else if (f.estilo === 'hojas') {
@@ -380,9 +379,9 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
     <div className="campo">
       <span className="rotulo-columna">Placas</span>
       {fija('Portada')}
-      <div className="opcion-formato"><span>Productos (una placa cada uno)</span><small>{d.productos.length} de {MAX.nutriProductos}</small></div>
+      <div className="opcion-formato"><span>Productos (una placa cada uno; con más de {MAX.nutriPlacas}, los primeros se juntan de a 3)</span><small>{d.productos.length} de {MAX.nutriProductos}</small></div>
       {fija('Tienda y QR')}
-      <span className="texto-chico">Sumás o sacás productos desde la placa de cada producto.</span>
+      <span className="texto-chico">Sumás, sacás o movés productos desde la placa de cada producto. Siempre quedan hasta 10 imágenes (lo que acepta Instagram).</span>
     </div>
   )
 }
@@ -474,8 +473,9 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
         <Producto rotulo="Foto chica" id={d.portada.productos[1]} info={info} alElegir={(pid) => elegir(['portada', 'productos', 1], pid)} />
       </>
     )
-    if (clave === 'productos') return (
+    if (claveBase(clave) === 'productos') return (
       <>
+        <p className="texto-chico">Hasta {MAX.lanzamientoPorPlaca} fotos por placa; con más, se reparten parejas en varias placas (el subtítulo va en la primera y «Abajo» en la última).</p>
         <Campo rotulo="Título" valor={d.productos.titulo} alCambiar={(v) => set(['productos', 'titulo'], v)} ayuda={corte} />
         <Campo rotulo="Subtítulo" valor={d.productos.subtitulo} alCambiar={(v) => set(['productos', 'subtitulo'], v)} />
         <Lista items={d.productos.items} max={MAX.lanzamientoItems} nuevo={() => ({ id: null, etiqueta: null })} set={set} ruta={['productos', 'items']} textoSumar="Sumar foto"
@@ -548,37 +548,59 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
     const d = form.datos as DatosNutriofertas
     if (clave === 'portada') return portada(['portada'], d.portada)
     if (clave === 'cierre') return cierre(d.cierre)
-    const k = Number(clave.split('-')[1])
+    const placa = Number(clave.split('-')[1])
+    const reparto = tandas(repartoNutri(d.productos.length))
+    const { desde, cuantos } = reparto[placa] ?? reparto[reparto.length - 1]
+    // La placa donde queda el producto de esa posición (con la cantidad que haya)
+    const placaDe = (pos: number, total: number) => { const t = tandas(repartoNutri(total)); return Math.max(0, t.findIndex((x) => pos >= x.desde && pos < x.desde + x.cuantos)) }
+    const mover = (k: number, a: number) => { const c = [...d.productos]; const [x] = c.splice(k, 1); c.splice(a, 0, x); set(['productos'], c); irA(placaDe(a, c.length) + 1) }
+    const sumar = (k: number) => { const c = [...d.productos]; c.splice(k + 1, 0, productoVacio()); set(['productos'], c); irA(placaDe(k + 1, c.length) + 1) }
+    const sacar = (k: number) => { const c = d.productos.filter((_, x) => x !== k); set(['productos'], c); irA(placaDe(Math.min(k, c.length - 1), c.length) + 1) }
+    const botones = (k: number, textoSacar: string) => (
+      <div className="foto-acciones">
+        <button className="btn btn-chico" disabled={k === 0} onClick={() => mover(k, k - 1)}><Icono nombre="arrow_back" tamano={16} />Antes</button>
+        <button className="btn btn-chico" disabled={k === d.productos.length - 1} onClick={() => mover(k, k + 1)}><Icono nombre="arrow_forward" tamano={16} />Después</button>
+        <button className="btn btn-chico" disabled={d.productos.length >= MAX.nutriProductos} onClick={() => sumar(k)}><Icono nombre="add" tamano={16} />Sumar producto</button>
+        <button className="btn btn-chico" disabled={d.productos.length <= 1} onClick={() => sacar(k)}><Icono nombre="delete" tamano={16} />{textoSacar}</button>
+      </div>
+    )
+    if (cuantos > 1) {
+      const items = d.productos.slice(desde, desde + cuantos)
+      const grupo = d.grupos[placa] ?? { titulo: null, linea: null }
+      const t = textosGrupo(items, items.map((x) => prod(x.id)), { titulo: null, linea: null })
+      return (
+        <>
+          <p className="texto-chico">Con más de {MAX.nutriPlacas} productos, los primeros van juntos para no pasar las 10 imágenes. Con «Antes» y «Después» elegís cuáles van juntos.</p>
+          <Campo rotulo="Título" valor={grupo.titulo} placeholder={t.titulo} alCambiar={(v) => set(['grupos', placa, 'titulo'], v || null)} ayuda={`${corte} Vacío: sale solo de lo que tienen en común. El último renglón va en naranja.`} max={60}
+            ia={{ campo: 'titulo', contexto: `placa NutriOfertas con ${cuantos} productos parecidos (${items.map((x) => prod(x.id)?.nombre ?? '').join(', ')}); 2 renglones, el segundo destacado` }} />
+          <Campo rotulo="Debajo del título" valor={grupo.linea} placeholder={t.linea || 'Vacío: no sale'} alCambiar={(v) => set(['grupos', placa, 'linea'], v || null)} max={50} />
+          {items.map((it, i) => {
+            const k = desde + i
+            const p = prod(it.id)
+            return (
+              <div key={k} className="item-placa">
+                <b>Producto {k + 1}</b>
+                <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir(['productos', k, 'id'], pid)} />
+                <Campo rotulo="Nombre" valor={it.nombre} placeholder={t.automaticos[i]} alCambiar={(v) => set(['productos', k, 'nombre'], v || null)} ayuda={`${corte} Vacío: sin lo que ya dice el título.`} max={40} />
+                <PrecioProducto it={it} p={p} ruta={['productos', k]} set={set} />
+                {botones(k, 'Sacar')}
+              </div>
+            )
+          })}
+        </>
+      )
+    }
+    const k = desde
     const it = d.productos[k]
     const p = prod(it.id)
-    const base = p ? (p.bases[it.presentacion ?? ''] ?? null) : null
-    const promo = base ? precioPromo(base.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: null }) : null
-    const mover = (a: number) => { const c = [...d.productos]; const [x] = c.splice(k, 1); c.splice(a, 0, x); set(['productos'], c); irA(indice + (a - k)) }
     return (
       <>
         <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir(['productos', k, 'id'], pid)} />
         <Campo rotulo="Nombre en la placa" valor={it.nombre} placeholder={p ? nombreEnPlaca(p) : ''} alCambiar={(v) => set(['productos', k, 'nombre'], v || null)} ayuda={`${corte} Vacío: sale solo del nombre para piezas.`} max={60} />
         <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set(['productos', k, 'linea'], v || null)} max={50} />
-        {p?.granel && p.presentaciones.length > 0 && (
-          <label className="campo">
-            <span className="rotulo-columna">Precio de</span>
-            <select className="input" value={it.presentacion ?? ''} onChange={(e) => set(['productos', k, 'presentacion'], e.target.value || null)}>
-              <option value="">Por kilo</option>
-              {p.presentaciones.map((x) => <option key={x.tamano} value={x.tamano}>{x.tamano}</option>)}
-            </select>
-          </label>
-        )}
-        <div className="fila-promo-regla">
-          <label>Descuento <input className="input input-num" inputMode="decimal" value={it.descuento ?? 0} onChange={(e) => { const n = Number(e.target.value.replace(',', '.') || 0); if (Number.isFinite(n) && n >= 0 && n <= 90) set(['productos', k, 'descuento'], n) }} aria-label="Descuento en %" /> %</label>
-          <span className="texto-chico">Precio NutriOferta: <b className="texto-verde">{promo != null ? `${pesosPromo(promo)} ${base!.unidad}` : 'sin precio'}</b>{it.descuento && base ? <> · antes {pesosPromo(base.precio)}</> : null}</span>
-        </div>
+        <PrecioProducto it={it} p={p} ruta={['productos', k]} set={set} textoPrecio="Precio NutriOferta" />
         <Campo rotulo="Frase" valor={it.frase} area placeholder={p?.frase || fraseSugerida(p?.categoria)} alCambiar={(v) => set(['productos', k, 'frase'], v || null)} ayuda="Queda guardada en el producto para la próxima." ia={{ campo: 'frase', contexto: `placa NutriOfertas del producto ${p?.nombre ?? ''}` }} />
-        <div className="foto-acciones">
-          <button className="btn btn-chico" disabled={k === 0} onClick={() => mover(k - 1)}><Icono nombre="arrow_back" tamano={16} />Antes</button>
-          <button className="btn btn-chico" disabled={k === d.productos.length - 1} onClick={() => mover(k + 1)}><Icono nombre="arrow_forward" tamano={16} />Después</button>
-          <button className="btn btn-chico" disabled={d.productos.length >= MAX.nutriProductos} onClick={() => { const c = [...d.productos]; c.splice(k + 1, 0, { id: null, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null }); set(['productos'], c); irA(indice + 1) }}><Icono nombre="add" tamano={16} />Sumar producto</button>
-          <button className="btn btn-chico" disabled={d.productos.length <= 1} onClick={() => { set(['productos'], d.productos.filter((_, x) => x !== k)); irA(Math.max(1, indice - (k === d.productos.length - 1 ? 1 : 0))) }}><Icono nombre="delete" tamano={16} />Sacar esta placa</button>
-        </div>
+        {botones(k, 'Sacar esta placa')}
       </>
     )
   }
@@ -586,8 +608,9 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
   const d = form.datos as DatosRecetas
   if (clave === 'portada') return portada(['portada'], d.portada)
   if (clave === 'cierre') return cierre(d.cierre)
-  if (clave === 'ingredientes') return (
+  if (claveBase(clave) === 'ingredientes') return (
     <>
+      <p className="texto-chico">Hasta {MAX.ingredientesPorPlaca} ingredientes por placa; con más, se reparten parejos en varias placas con el mismo título.</p>
       <Campo rotulo="Título" valor={d.ingredientes.titulo} alCambiar={(v) => set(['ingredientes', 'titulo'], v)} />
       <Campo rotulo="Debajo del título" valor={d.ingredientes.bajada} alCambiar={(v) => set(['ingredientes', 'bajada'], v)} placeholder="Para 1 bowl · avena nocturna" max={40} />
       <Lista items={d.ingredientes.items} max={MAX.ingredientes} nuevo={() => ({ id: null, cantidad: '', texto: null })} set={set} ruta={['ingredientes', 'items']} textoSumar="Sumar ingrediente"
@@ -634,7 +657,7 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
 // ---------------------------------------------------------------------------
 const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null })
 
-function PrecioProducto({ it, p, ruta, set }: { it: ProductoNutri; p: InfoCarrusel | undefined; ruta: Ruta; set: (r: Ruta, v: unknown) => void }) {
+function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: ProductoNutri; p: InfoCarrusel | undefined; ruta: Ruta; set: (r: Ruta, v: unknown) => void; textoPrecio?: string }) {
   const base = p ? (p.bases[it.presentacion ?? ''] ?? null) : null
   const promo = base ? precioPromo(base.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: null }) : null
   return (
@@ -650,7 +673,7 @@ function PrecioProducto({ it, p, ruta, set }: { it: ProductoNutri; p: InfoCarrus
       )}
       <div className="fila-promo-regla">
         <label>Descuento <input className="input input-num" inputMode="decimal" value={it.descuento ?? 0} onChange={(e) => { const n = Number(e.target.value.replace(',', '.') || 0); if (Number.isFinite(n) && n >= 0 && n <= 90) set([...ruta, 'descuento'], n) }} aria-label="Descuento en %" /> %</label>
-        <span className="texto-chico">Precio: <b className="texto-verde">{promo != null ? `${pesosPromo(promo)} ${base!.unidad}` : 'sin precio'}</b>{it.descuento && base ? <> · antes {pesosPromo(base.precio)}</> : null}</span>
+        <span className="texto-chico">{textoPrecio}: <b className="texto-verde">{promo != null ? `${pesosPromo(promo)} ${base!.unidad}` : 'sin precio'}</b>{it.descuento && base ? <> · antes {pesosPromo(base.precio)}</> : null}</span>
       </div>
     </>
   )

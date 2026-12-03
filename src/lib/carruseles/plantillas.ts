@@ -6,9 +6,9 @@ import { AJUSTE, ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { partirWeb } from '@/lib/configuracion-tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { cssTitulos, type Tema } from '@/lib/disenos/reglas'
-import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente } from './textos'
+import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente, textosGrupo } from './textos'
 import { hojas } from './plantilla-hojas'
-import type { DatosCarrusel, DatosLanzamiento, DatosNutriofertas, DatosRecetas, Id, PlacaCarrusel, ProductoNutri } from './tipos'
+import { claveBase, MAX, numeroTanda, repartoNutri, repartoParejo, tandas, type DatosCarrusel, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaCarrusel, type ProductoNutri } from './tipos'
 
 export type ProductoPieza = {
   id: number
@@ -92,6 +92,22 @@ const logo = (estilo: string) => `<img src="/marca/circular-verde.svg" alt="Sabo
 // Estilo 1 · Lanzamiento (papel crema, acuarelas y ramita de olivo panorámica)
 // ===========================================================================
 const FORMAS = ['62% 38% 54% 46% / 48% 58% 42% 52%', '45% 55% 40% 60% / 58% 42% 58% 42%', '55% 45% 62% 38% / 42% 52% 48% 58%']
+// Dónde va cada foto de la placa de productos, según cuántas lleva (la de 6 es la del diseño aprobado)
+type LugarFoto = { l: number; t: number; s: number; el: number }
+const LUGARES_LANZAMIENTO: Record<number, LugarFoto[]> = {
+  1: [{ l: 290, t: 430, s: 500, el: 60 }],
+  2: [{ l: 90, t: 450, s: 430, el: 50 }, { l: 560, t: 590, s: 430, el: 60 }],
+  3: [{ l: 90, t: 400, s: 380, el: 40 }, { l: 600, t: 420, s: 370, el: 60 }, { l: 345, t: 760, s: 340, el: 50 }],
+  4: [{ l: 120, t: 390, s: 340, el: 40 }, { l: 600, t: 400, s: 330, el: 60 }, { l: 150, t: 770, s: 320, el: 50 }, { l: 610, t: 760, s: 340, el: 40 }],
+  5: [
+    { l: 70, t: 420, s: 300, el: 40 }, { l: 415, t: 380, s: 260, el: 50 }, { l: 725, t: 440, s: 285, el: 60 },
+    { l: 220, t: 790, s: 300, el: 50 }, { l: 600, t: 780, s: 290, el: 40 },
+  ],
+  6: [
+    { l: 70, t: 420, s: 300, el: 40 }, { l: 415, t: 380, s: 260, el: 50 }, { l: 725, t: 440, s: 285, el: 60 },
+    { l: 110, t: 800, s: 270, el: 40 }, { l: 430, t: 720, s: 300, el: 70 }, { l: 775, t: 815, s: 245, el: 0 },
+  ],
+}
 const SOMBRA = 'box-shadow: 0 16px 28px rgba(90,60,20,0.18);'
 
 function lanzamiento(ctx: ContextoPlaca): string {
@@ -103,7 +119,7 @@ function lanzamiento(ctx: ContextoPlaca): string {
   const h = (t: string, top: number, ancho: number, tam: number, alinear = 'left') =>
     `<h2 class="una" ${aj(56)} style="position: absolute; left: ${alinear === 'center' ? 60 : 80}px; top: ${top}px; margin: 0; width: ${ancho}px; text-align: ${alinear}; ${FRAUNCES} font-weight: 900; font-size: ${T.t(tam)}px; line-height: 1.02; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(t, V.verde)}</h2>`
   let cuerpo = ''
-  switch (ctx.placa.clave) {
+  switch (claveBase(ctx.placa.clave)) {
     case 'portada': {
       const [a, b] = d.portada.productos.map((id) => prod(ctx, id))
       cuerpo = `${logo('left: 80px; top: 64px; width: 150px; height: 128px;')}
@@ -134,12 +150,15 @@ function lanzamiento(ctx: ContextoPlaca): string {
       break
     }
     case 'productos': {
-      const lugares = [
-        { l: 70, t: 420, s: 300, el: 40 }, { l: 415, t: 380, s: 260, el: 50 }, { l: 725, t: 440, s: 285, el: 60 },
-        { l: 110, t: 800, s: 270, el: 40 }, { l: 430, t: 720, s: 300, el: 70 }, { l: 775, t: 815, s: 245, el: 0 },
-      ]
+      // Con más de 6 fotos van en varias placas parejas («Productos 2»…): el subtítulo en la primera y el pie en la última
+      const reparto = tandas(repartoParejo(d.productos.items.length, MAX.lanzamientoPorPlaca))
+      const n = Math.min(numeroTanda(ctx.placa.clave), reparto.length - 1)
+      const { desde, cuantos } = reparto[n]
+      const lugares = LUGARES_LANZAMIENTO[Math.min(6, Math.max(1, cuantos))]
       const colores = [V.naranja, V.verde, V.oscuro, V.verde, V.naranja, V.oscuro]
-      const items = d.productos.items.slice(0, 6).map((it, i) => {
+      const subtitulo = n === 0 ? d.productos.subtitulo : ''
+      const pieTanda = n === reparto.length - 1 ? d.productos.pie : ''
+      const items = d.productos.items.slice(desde, desde + cuantos).map((it, i) => {
         const p = prod(ctx, it.id)
         const g = lugares[i]
         const etiqueta = it.etiqueta || etiquetaDeCategoria(p?.categoria)
@@ -149,9 +168,9 @@ function lanzamiento(ctx: ContextoPlaca): string {
   </div>`
       }).join('')
       cuerpo = `${h(d.productos.titulo, 80, 920, 96)}
-  <p ${aj(24, 2)} style="position: absolute; left: 80px; top: 290px; margin: 0; width: 900px; font-size: 34px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(d.productos.subtitulo)}</p>
+  ${subtitulo ? `<p ${aj(24, 2)} style="position: absolute; left: 80px; top: 290px; margin: 0; width: 900px; font-size: 34px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(subtitulo)}</p>` : ''}
   ${items}
-  <p class="una" ${aj(24)} style="position: absolute; left: 80px; top: 1125px; margin: 0; width: 920px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(d.productos.pie)}</p>`
+  ${pieTanda ? `<p class="una" ${aj(24)} style="position: absolute; left: 80px; top: 1125px; margin: 0; width: 920px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(pieTanda)}</p>` : ''}`
       break
     }
     case 'comoComprar': {
@@ -318,11 +337,14 @@ function nutriofertas(ctx: ContextoPlaca): string {
   } else if (ctx.placa.clave === 'cierre') {
     cuerpo = cierreOndas(ctx, DURAZNO, d.cierre, V.naranja, V.naranja, V.verde, V.verde, r)
   } else {
-    const k = Number(ctx.placa.clave.split('-')[1])
+    const placa = Number(ctx.placa.clave.split('-')[1])
+    const { desde, cuantos } = tandas(repartoNutri(d.productos.length))[placa] ?? { desde: 0, cuantos: 1 }
+    if (cuantos > 1) return nutriGrupo(ctx, d.productos.slice(desde, desde + cuantos), d.grupos[placa] ?? { titulo: null, linea: null }, r)
+    const k = desde
     const it = d.productos[k]
     const p = prod(ctx, it.id)
-    // Los platos se alternan solos: el primer producto a la derecha (como el diseño), salvo que se pida lo contrario
-    const derecha = (k % 2 === 0) !== (d.variante === 'derecha')
+    // Los platos se alternan solos de placa en placa: la primera a la derecha (como el diseño), salvo que se pida lo contrario
+    const derecha = (placa % 2 === 0) !== (d.variante === 'derecha')
     const nombre = it.nombre || (p ? nombreEnPlaca(p) : 'Producto')
     const linea = it.linea ?? (p ? lineaChica(p) : '')
     const frase = it.frase || p?.frase || fraseSugerida(p?.categoria)
@@ -346,6 +368,37 @@ function nutriofertas(ctx: ContextoPlaca): string {
   return `${cabeza('background: #FFFDF7;', T)}<div class="placa">${cuerpo}</div>${pie}`
 }
 
+/** Placa de NutriOfertas con 2 o 3 productos: platos redondos en fila (el del medio más abajo), nombre y precio. */
+function nutriGrupo(ctx: ContextoPlaca, items: ProductoNutri[], grupo: { titulo: string | null; linea: string | null }, r: () => number): string {
+  const T = ctx.tema
+  const n = items.length
+  const ps = items.map((it) => prod(ctx, it.id))
+  const { titulo: tit, linea, nombres } = textosGrupo(items, ps, grupo)
+  const tam = n === 2 ? 400 : 290
+  const tarjeta = (it: ProductoNutri, i: number) => {
+    const p = ps[i]
+    const precio = ctx.precio(it)
+    const baja = n === 2 && i === 1 ? 'margin-top: 120px;' : n === 3 && i === 1 ? 'margin-top: 60px;' : ''
+    return `<div style="width: ${n === 2 ? 440 : 310}px; display: flex; flex-direction: column; align-items: center; text-align: center; ${baja}">
+      <div style="width: ${tam}px; height: ${tam}px; border-radius: 50%; overflow: hidden; background: #fff; border: 14px solid #fff; box-shadow: 0 22px 44px rgba(40,60,30,0.24);">${foto(p, tam - 28, { zoom: 1.2, margen: '18px' })}</div>
+      <div ${aj(24, 2)} style="margin-top: 22px; width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${n === 2 ? 52 : 42}px; line-height: 1.02; color: ${V.oscuro};">${conCortes(nombres[i])}</div>
+      ${precio?.antes ? `<span style="margin-top: 10px; font-size: 24px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
+      <span class="una" ${aj(24)} style="margin-top: 12px; max-width: 100%; padding: 8px 24px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(n === 2 ? 46 : 40)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(24)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
+    </div>`
+  }
+  const cuerpo = `${ondas(DURAZNO, r() < 0.5, 'ab', Math.round(r() * 60), T)}${pastillaWeb(DURAZNO, ctx)}
+  <div style="position: absolute; left: 70px; top: 180px; width: 740px;">
+    <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
+    <h2 class="una" ${aj(56, 1, false, [2, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(96)}px; line-height: 1; color: ${V.oscuro};">${titulo(tit, V.naranja)}</h2>
+    ${linea ? bajada(linea, 'margin-top: 14px; max-width: 100%;') : ''}
+  </div>
+  ${sello(T, T.texto('selloOferta'), V.naranja, 'left: 820px; top: 190px;', Math.round(r() * 10 - 5), 200)}
+  <div style="position: absolute; left: 40px; right: 40px; top: ${n === 2 ? 540 : 620}px; display: flex; justify-content: ${n === 2 ? 'center' : 'space-between'}; gap: 40px; align-items: flex-start;">
+    ${items.map(tarjeta).join('')}
+  </div>`
+  return `${cabeza('background: #FFFDF7;', T)}<div class="placa">${cuerpo}</div>${pie}`
+}
+
 // ---------------------------------------------------------------------------
 // Estilo 3 · Recetas
 // ---------------------------------------------------------------------------
@@ -356,12 +409,15 @@ function recetas(ctx: ContextoPlaca): string {
   let cuerpo: string
   const anillo = (p: ProductoPieza | undefined, tam: number, anchoAnillo = 9) =>
     `<div style="flex-shrink: 0; width: ${tam}px; height: ${tam}px; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: 0 0 0 ${anchoAnillo - 3}px #fff, 0 0 0 ${anchoAnillo}px ${V.oliva}, 0 12px 24px rgba(40,70,40,0.18);">${foto(p, tam, { zoom: 1.25, margen: '14px' })}</div>`
-  switch (ctx.placa.clave) {
+  switch (claveBase(ctx.placa.clave)) {
     case 'portada':
       cuerpo = portadaOndas(ctx, LIMA, d.portada, V.verde, V.verde, V.oliva, 112, r)
       break
     case 'ingredientes': {
-      const items = d.ingredientes.items.slice(0, 5)
+      // Con más de 5 van en varias placas parejas, con el mismo título
+      const reparto = tandas(repartoParejo(d.ingredientes.items.length, MAX.ingredientesPorPlaca))
+      const { desde, cuantos } = reparto[Math.min(numeroTanda(ctx.placa.clave), reparto.length - 1)]
+      const items = d.ingredientes.items.slice(desde, desde + cuantos)
       cuerpo = `${ondas(LIMA, false, 'a', -2000, T)}${pastillaWeb(LIMA, ctx)}
   <div style="position: absolute; left: 70px; top: 180px; width: 700px;">
     <h2 class="una" ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(108)}px; line-height: 1; color: ${V.verde};">${conCortes(d.ingredientes.titulo)}</h2>

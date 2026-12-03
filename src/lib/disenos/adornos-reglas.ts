@@ -63,7 +63,8 @@ export const nombreLugar = (base: BaseDiseno, lugar: string) => LUGARES[base].fi
 /** El lugar de una placa de carrusel: «producto-2» → «producto» (en Destacados, «uno» o «trio» según la placa). */
 export function lugarDePlaca(base: BaseDiseno, clave: string, tipoHojas?: 'uno' | 'trio'): string {
   if (clave.startsWith('producto-')) return base === 'hojas' ? (tipoHojas ?? 'uno') : 'producto'
-  return clave
+  // Las placas repetidas («productos-2», «ingredientes-3») llevan los adornos de la primera
+  return clave.replace(/^(productos|ingredientes)-\d+$/, '$1')
 }
 
 // Solo imágenes nuestras: las de la marca (en /piezas/adornos) y las subidas (ya pasadas a WebP)

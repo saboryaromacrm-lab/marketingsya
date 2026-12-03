@@ -190,7 +190,7 @@ export async function generarReceta(p: { restriccion: string; idea: string; prod
 Proponé una receta saludable, rica y fácil para un carrusel de Instagram. ${pedido}
 - Título de la receta: 2 o 3 palabras por renglón, separando los renglones con « / » (ejemplo: «Desayuno / saludable»), máximo 2 renglones.
 - Bajada: porciones y nombre corto (ejemplo: «Para 1 bowl · avena nocturna»), máximo 40 letras.
-- Ingredientes: de 3 a ${MAX.ingredientes}, solo productos de la lista (por id), con la cantidad corta («½ taza», «1 cucharada», «Un puñado») y el texto del ingrediente empezando con «de» en minúscula («de avena instantánea»), máximo 40 letras.
+- Ingredientes: de 3 a 8 (nunca más de ${MAX.ingredientes}), solo productos de la lista (por id), con la cantidad corta («½ taza», «1 cucharada», «Un puñado») y el texto del ingrediente empezando con «de» en minúscula («de avena instantánea»), máximo 40 letras.
 - Pasos: de 2 a ${MAX.pasos}, cortos y claros, en voseo, máximo 110 letras cada uno.
 - Por qué te hace bien: hasta ${MAX.porQue} ingredientes de los que usaste, con un nombre corto (1 o 2 palabras) y un beneficio general sin promesas (máximo 60 letras).` }],
     esquema: {

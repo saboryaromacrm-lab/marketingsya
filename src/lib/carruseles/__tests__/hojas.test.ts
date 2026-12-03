@@ -11,30 +11,32 @@ const mani = (sabor: string, id: number): ProductoPieza => ({ id, nombre: `Pasta
 const almendras: ProductoPieza = { id: 9, nombre: 'Almendras Guara', marca: null, foto: '/media/9.webp', granel: true, categoria: 'Frutos Secos y Semillas', presentaciones: [{ tamano: '1 kg', kg: 1 }], frase: null }
 
 describe('Hojas y letra grande: contenido', () => {
-  it('una placa por producto hasta 6; con más, las primeras se juntan de a tres', () => {
+  it('una placa por producto hasta 8; con más, las primeras se juntan de a tres (hasta 10 imágenes)', () => {
     expect(placasHojasIniciales([1, 2, 3]).map((p) => p.tipo)).toEqual(['uno', 'uno', 'uno'])
-    const ocho = placasHojasIniciales([1, 2, 3, 4, 5, 6, 7, 8])
-    expect(ocho.map((p) => p.tipo)).toEqual(['trio', 'uno', 'uno', 'uno', 'uno', 'uno'])
-    expect(ocho.flatMap((p) => p.productos.map((x) => x.id))).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-    expect(placasHojasIniciales(Array.from({ length: 30 }, (_, i) => i + 1)).flatMap((p) => p.productos)).toHaveLength(18)
+    const diez = placasHojasIniciales([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(diez.map((p) => p.tipo)).toEqual(['trio', 'uno', 'uno', 'uno', 'uno', 'uno', 'uno', 'uno'])
+    expect(diez.flatMap((p) => p.productos.map((x) => x.id))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    const veinte = placasHojasIniciales(Array.from({ length: 20 }, (_, i) => i + 1))
+    expect(veinte.map((p) => p.productos.length)).toEqual([3, 3, 3, 3, 3, 3, 1, 1])
+    expect(placasHojasIniciales(Array.from({ length: 30 }, (_, i) => i + 1)).flatMap((p) => p.productos)).toHaveLength(24)
     expect(placasHojasIniciales([])).toHaveLength(1)
   })
-  it('limpieza: «uno» con un producto, «trio» hasta 3, hasta 6 placas y tipos desconocidos a «uno»', () => {
+  it('limpieza: «uno» con un producto, «trio» hasta 3, hasta 8 placas y tipos desconocidos a «uno»', () => {
     const d = limpiarDatos('hojas', {
       conPrecio: false,
       placas: [
         { tipo: 'uno', productos: [{ id: 1 }, { id: 2 }] },
         { tipo: 'trio', productos: [{ id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }] },
         { tipo: 'raro', productos: [] },
-        ...Array.from({ length: 6 }, () => ({ tipo: 'uno', productos: [{ id: 7 }] })),
+        ...Array.from({ length: 8 }, () => ({ tipo: 'uno', productos: [{ id: 7 }] })),
       ],
     }) as DatosHojas
     expect(d.conPrecio).toBe(false)
-    expect(d.placas).toHaveLength(6)
+    expect(d.placas).toHaveLength(8)
     expect(d.placas[0].productos.map((x) => x.id)).toEqual([1])
     expect(d.placas[1].productos.map((x) => x.id)).toEqual([3, 4, 5])
     expect(d.placas[2]).toMatchObject({ tipo: 'uno', productos: [{ id: null }] })
-    expect(placasDe('hojas', d).map((p) => p.nombre)).toEqual(['Portada', 'Producto 1', 'Trío 2', 'Producto 3', 'Producto 4', 'Producto 5', 'Producto 6', 'Cierre'])
+    expect(placasDe('hojas', d).map((p) => p.nombre)).toEqual(['Portada', 'Producto 1', 'Trío 2', 'Producto 3', 'Producto 4', 'Producto 5', 'Producto 6', 'Producto 7', 'Producto 8', 'Cierre'])
     expect(idsDe('hojas', d)).toEqual([1, 3, 4, 5, 7])
   })
   it('textos que salen solos: frase grande, título y línea del trío, nombres sin lo repetido', () => {

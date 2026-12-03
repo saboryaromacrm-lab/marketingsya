@@ -148,6 +148,19 @@ export function lineaTrio(productos: ProductoTexto[]): string {
 }
 
 /** Texto del ingrediente en Recetas: «de avena instantánea». */
+/** Textos de una placa con 2 o 3 productos (NutriOfertas): título y línea de lo que tienen en común (o los escritos)
+ *  y cada nombre sin la parte que ya dice el título. Los usan la placa y el editor. */
+export function textosGrupo(items: { nombre: string | null }[], productos: (ProductoTexto | undefined)[], grupo: { titulo: string | null; linea: string | null }) {
+  const cortos = productos.map((p) => (p ? nombreCorto(p) : 'Producto'))
+  const comun = comienzoComun(cortos)
+  return {
+    titulo: grupo.titulo || tituloTrio(cortos),
+    linea: grupo.linea ?? lineaTrio(productos.filter((p): p is ProductoTexto => !!p)),
+    nombres: items.map((it, i) => it.nombre || sinComienzo(cortos[i], comun)),
+    automaticos: items.map((_, i) => sinComienzo(cortos[i], comun)),
+  }
+}
+
 export const textoIngrediente = (p: ProductoTexto) => `de ${nombreCorto(p).toLowerCase()}`
 
 // ---------------------------------------------------------------------------

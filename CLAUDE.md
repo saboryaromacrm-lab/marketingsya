@@ -98,6 +98,7 @@ Son HTML, hechos antes en claude.ai. El cliente los tiene que pasar al repo.
    panorámica que continúa de una placa a la otra, fotos en formas orgánicas, etiquetas tipo washi.
 2. **NutriOfertas, ondas:** fondo blanco cálido, onda durazno, trazo de pincel texturado que abraza
    un plato redondo con la foto, sello circular con hojitas. Naranja de acento. Lleva lugar para el precio.
+   (Desde el 03/12/2026, con más de 8 productos, placas de 2 o 3: ver «Hasta 20 productos por pieza».)
 3. **Recetas, ondas en verde lima:** mismo sistema que el 2 pero en lima/salvia.
 
 ## Infraestructura
@@ -398,7 +399,7 @@ Poner contador visible y corte automático al llegar al tope.
     «Bajaron de precio» (30 días, compara el Minorista), «Solo con stock», Todos / Envasados / A granel. Los sin stock siempre al final.
     Quedan en la dirección de la página (`/creacion?tipo=…&marca=…`): si salís y volvés, siguen. En el celular, botón «Filtros (n)».
   - **Según el tipo:** Lanzamiento y Fecha especial arrancan con «Nuevos» (si no hay, avisa y muestra los de mayor stock); Receta, a granel;
-    el resto, mayor stock. Topes: NutriOfertas 6, Lanzamiento 6, Receta 5, Producto destacado 1, Promo sin tope (también en el servidor).
+    el resto, mayor stock. Topes (desde el 03/12/2026): 20 en NutriOfertas, Lanzamiento, Fecha especial, Receta y Destacados; Producto destacado 1; Promo sin tope (también en el servidor).
   - Abajo: «hay N sin foto que no se pueden usar» con enlace al catálogo. Arriba: «Stock al … (última sincronización)».
   - Pruebas: 15 de reglas y una de punta a punta (26 de 26) con el stock real del ERP.
 
@@ -602,6 +603,24 @@ Poner contador visible y corte automático al llegar al tope.
     (4 estilos); Diseños; asesor IA: tipo «Destacados» en el calendario (Configuración) y «Armar borrador» con el título de la portada y las
     frases escritas por la IA (si la IA no está, sale igual con las automáticas); «Sugerir» de la frase grande.
   - Pruebas: 12 de reglas (`hojas.test.ts`) y una de punta a punta (45 de 45).
+
+- **Hasta 20 productos por pieza, hecho el 03/12/2026** (pedido de Lucas; aprobó el borrador y «Facebook con las mismas placas»):
+  - **Por qué 10 imágenes:** Instagram deja 20 fotos por carrusel en la app, pero **la API de Meta acepta 10** (y la revisión de Publicar
+    lo controla). Con portada y cierre quedan 8 placas de producto, así que ningún carrusel pasa de 10 imágenes (ni de 10 historias).
+  - **NutriOfertas** (`repartoNutri` en `src/lib/carruseles/tipos.ts`): de a uno hasta 8; con más, los primeros se juntan de a 3 (y uno de a 2
+    si hace falta): 20 → 6 tríos y 2 sueltos, 19 → 5 tríos, un dúo y 2 sueltos. La lista de productos sigue siendo una sola; las placas se
+    arman solas y con «Antes» / «Después» se elige quién va junto. Placa de grupo (`nutriGrupo` en `plantillas.ts`): ondas, sello, título y
+    línea de lo que tienen en común (`textosGrupo` en `textos.ts`, editables por placa en `datos.grupos`), platos redondos en fila (el del
+    medio más abajo), nombre sin lo que ya dice el título y precio con «antes». Los sueltos siguen alternando el plato de placa en placa.
+  - **Lanzamiento:** la placa de productos se repite (`productos`, `productos-2`…), de a 6 y parejas (`repartoParejo`: 7 → 4 y 3; 20 → 5, 5, 5
+    y 5), con lugares de fotos para 1 a 6. Subtítulo en la primera y «Abajo» en la última. Máximo 8 imágenes.
+  - **Recetas:** la placa de ingredientes se repite (`ingredientes`, `ingredientes-2`…), de a 5 parejos, con el mismo título. En el video, una
+    escena de lista por tanda. A la IA se le piden de 3 a 8 ingredientes.
+  - **Destacados:** hasta 8 placas de producto (20 → 6 tríos y 2 sueltos: 10 imágenes).
+  - Los adornos de las placas repetidas son los de la primera (`lugarDePlaca`). Facebook lleva las mismas imágenes que Instagram.
+    Los videos no cambian: entran los productos que caben en la duración y los demás quedan afuera con aviso.
+  - Pruebas: 6 de reglas (`reparto.test.ts`) y una de punta a punta con 20 productos en cada tipo, editor de la placa de grupo, exportación
+    (10 placas y 10 historias) y celular.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
