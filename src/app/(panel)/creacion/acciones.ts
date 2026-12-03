@@ -16,7 +16,10 @@ import { ANIMACION_INICIAL, limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { ErrorIA } from '@/lib/ia/claude'
 import * as asesor from '@/lib/ia/asesor'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
-import { listaParaPiezas } from '@/lib/catalogo/lista-piezas'
+import { contextoOfertas, listaParaPiezas } from '@/lib/catalogo/lista-piezas'
+import { leerOfertasErp } from '@/lib/ofertas-erp/leer'
+import { elegirOferta, filaDesdeOferta, nutriDesdeOferta, ofertasPorProducto, TEXTO_VENCIMIENTO, vigenciaPromo, type OfertaDeProducto } from '@/lib/ofertas-erp/reglas'
+import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { leerFiltrosLista, parametrosLista, tipoDe, TOPE_POR_TIPO, type FiltrosLista } from '@/lib/catalogo/lista-piezas-reglas'
 import { aplicarSeleccion } from '@/lib/seleccion'
 import { urlMedia } from '@/lib/media'
@@ -25,8 +28,30 @@ const { carruseles, promos, promoFilas, seleccion, productos } = esquema
 
 export type TipoNueva = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas'
 
-/** Pieza nueva desde el asistente: el tipo, los formatos y los productos elegidos en el catálogo. */
-export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<string, boolean>): Promise<{ error: string } | void> {
+type ConOferta = { oferta: OfertaDeProducto; erp: ProductoNormalizado; granel: boolean }
+
+/**
+ * La oferta vigente del ERP de cada producto elegido (la que se mostró en la lista), leída en vivo al crear la pieza.
+ * Las de vencimiento solo si estaba tildado «Mostrar las de vencimiento». Si el ERP no responde, la pieza sale igual sin ofertas.
+ */
+async function ofertasDeElegidos(ids: number[], listaId: number, conVencimiento: boolean): Promise<Map<number, ConOferta>> {
+  const r = new Map<number, ConOferta>()
+  if (!ids.length) return r
+  const { ofertas } = await leerOfertasErp(true)
+  const porProducto = ofertasPorProducto(ofertas, listaId, conVencimiento)
+  const conAlguna = ids.filter((id) => porProducto.has(id))
+  if (!conAlguna.length) return r
+  const filas = await db.select({ id: productos.id, erp: productos.erp, tipo: productos.tipo }).from(productos).where(inArray(productos.id, conAlguna))
+  for (const p of filas) {
+    const granel = p.tipo === 'granel'
+    const oferta = elegirOferta(porProducto.get(p.id), p.erp, granel, listaId)
+    if (oferta) r.set(p.id, { oferta, erp: p.erp, granel })
+  }
+  return r
+}
+
+/** Pieza nueva desde el asistente: el tipo, los formatos y los productos elegidos (la oferta del ERP de cada uno pasa sola). */
+export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<string, boolean>, conVencimiento = false): Promise<{ error: string } | void> {
   const config = await leerConfig()
   const elegidos = (await db.select({ id: seleccion.productoId }).from(seleccion).orderBy(asc(seleccion.agregadoEn))).map((e) => e.id)
   if (!elegidos.length && tipo !== 'promo') return { error: 'Elegí al menos un producto en el catálogo (o que la IA los elija).' }
@@ -37,13 +62,25 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
   if (tipo === 'promo') {
     const erp = await filasDelErp()
     const enErp = new Set(erp.flatMap((x) => x.productos.map((p) => p.id)))
+    const propios = elegidos.filter((id) => !enErp.has(id))
+    const conOferta = await ofertasDeElegidos(propios, config.piezas.listaId, conVencimiento)
     const filas: FilaEditor[] = [
-      ...elegidos.filter((id) => !enErp.has(id)).map((id): FilaEditor => ({ tipo: 'producto', titulo: null, descuento: config.piezas.descuento, cantidadMinima: null, precioFijo: null, origen: 'manual', productos: [{ id }] })),
+      ...propios.map((id): FilaEditor => {
+        const x = conOferta.get(id)
+        if (!x) return { tipo: 'producto', titulo: null, descuento: config.piezas.descuento, cantidadMinima: null, precioFijo: null, origen: 'manual', productos: [{ id }] }
+        // La oferta del ERP: «-25%», o su precio («3 × $ 4.000», «Precio especial») como las promos del ERP
+        const { presentacion, ...regla } = filaDesdeOferta(x.oferta, x.erp, x.granel, config.piezas.listaId)
+        return { tipo: 'producto', titulo: null, ...regla, productos: [{ id, ...(presentacion ? { presentacion } : {}) }] }
+      }),
       ...erp.map((x): FilaEditor => ({ ...x, titulo: null, descuento: null, origen: 'erp' })),
     ]
     if (!filas.length) return { error: 'Elegí al menos un producto en el catálogo.' }
+    // Vigencia: la de las ofertas del ERP (hasta que termina la primera); si son todas de vencimiento, «Hasta agotar stock» de título
+    const usadas = [...conOferta.values()].map((x) => x.oferta.oferta)
+    const vigencia = usadas.length ? vigenciaPromo(usadas, hoy, sumarDias(hoy, config.piezas.vigenciaDias)) : { desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias) }
+    const titulo = usadas.length && usadas.every((o) => o.porVencer) ? TEXTO_VENCIMIENTO.toUpperCase() : undefined
     const [{ id }] = await db.insert(promos).values({
-      desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
+      ...vigencia, ...(titulo ? { titulo } : {}), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
       formatos: { historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed },
     }).returning({ id: promos.id })
     await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
@@ -66,6 +103,12 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
       }
     }
     if (tipo === 'destacado') (datos as DatosNutriofertas).portada.titulo = 'Producto / destacado'
+    // NutriOfertas y Producto destacado: la oferta del ERP de cada producto pasa sola (%, precio especial, 3×2 en la línea chica)
+    if (estilo === 'nutriofertas') {
+      const d = datos as DatosNutriofertas
+      const conOferta = await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento)
+      d.productos = d.productos.map((it) => { const x = it.id != null ? conOferta.get(it.id) : undefined; return x ? { ...it, ...nutriDesdeOferta(x.oferta, x.erp) } : it })
+    }
     const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo)
     const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: (await disenoParaNueva(estilo)).id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
     destino = `/carruseles/${id}`
@@ -114,7 +157,8 @@ export async function elegidosConFoto() {
 export async function accionListaPiezas(f: FiltrosLista) {
   const config = await leerConfig()
   const limpio = leerFiltrosLista(Object.fromEntries(Object.entries(parametrosLista(f, 'nutriofertas')).filter(([k]) => k !== 'tipo')), 'nutriofertas')
-  return listaParaPiezas(limpio, config.piezas.listaId)
+  const { ofertas } = await leerOfertasErp()
+  return listaParaPiezas(limpio, config.piezas.listaId, await contextoOfertas(ofertas, config.piezas.listaId, limpio.vencimiento))
 }
 
 /** Marcar o desmarcar un producto desde la lista, sin pasarse del tope del tipo de pieza. */

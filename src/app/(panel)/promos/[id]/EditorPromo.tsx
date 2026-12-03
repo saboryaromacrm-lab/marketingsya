@@ -417,7 +417,7 @@ function TarjetaFila(p: {
       <div className="fila-promo-cabeza">
         <Icono nombre="drag_indicator" className="asa" />
         <span className={`chip chip-tipo-${f.tipo}`}>{TIPO[f.tipo]}</span>
-        {erp && <span className="chip chip-erp" title="Viene de la lista Promo del ERP: el precio es el del ERP">ERP</span>}
+        {erp && <span className="chip chip-erp" title="Viene del ERP (lista Promo u oferta vigente): el precio es el del ERP">ERP</span>}
         <input className="input input-titulo-fila" value={f.titulo ?? ''} placeholder={sugerido} maxLength={60} aria-label="Título en el flyer" onChange={(e) => p.cambiar({ titulo: e.target.value || null })} />
         <details className="menu-fila" ref={menu} onToggle={(e) => setMenuAbierto((e.target as HTMLDetailsElement).open)}>
           <summary className="superior-boton" aria-label="Más opciones"><Icono nombre="more_vert" /></summary>

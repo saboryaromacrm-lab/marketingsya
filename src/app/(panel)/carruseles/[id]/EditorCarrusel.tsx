@@ -135,6 +135,8 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
       setInfo((i) => ({ ...i, ...extra }))
     }
     set(ruta, pid)
+    // Otro producto: el precio especial de la oferta del ERP era del anterior
+    if (ruta[ruta.length - 1] === 'id') set([...ruta.slice(0, -1), 'precioFijo'], null)
   }
 
   function cambiarEstilo(nuevo: EstiloCarrusel) {
@@ -655,11 +657,12 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
 // ---------------------------------------------------------------------------
 // Hojas y letra grande
 // ---------------------------------------------------------------------------
-const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null })
+const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null })
 
 function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: ProductoNutri; p: InfoCarrusel | undefined; ruta: Ruta; set: (r: Ruta, v: unknown) => void; textoPrecio?: string }) {
   const base = p ? (p.bases[it.presentacion ?? ''] ?? null) : null
-  const promo = base ? precioPromo(base.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: null }) : null
+  const fijo = it.precioFijo ?? null
+  const promo = base ? precioPromo(base.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: fijo }) : null
   return (
     <>
       {p?.granel && p.presentaciones.length > 0 && (
@@ -672,8 +675,15 @@ function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: Prod
         </label>
       )}
       <div className="fila-promo-regla">
-        <label>Descuento <input className="input input-num" inputMode="decimal" value={it.descuento ?? 0} onChange={(e) => { const n = Number(e.target.value.replace(',', '.') || 0); if (Number.isFinite(n) && n >= 0 && n <= 90) set([...ruta, 'descuento'], n) }} aria-label="Descuento en %" /> %</label>
-        <span className="texto-chico">{textoPrecio}: <b className="texto-verde">{promo != null ? `${pesosPromo(promo)} ${base!.unidad}` : 'sin precio'}</b>{it.descuento && base ? <> · antes {pesosPromo(base.precio)}</> : null}</span>
+        {fijo != null ? (
+          // Precio especial de una oferta del ERP: manda sobre el descuento (se puede volver al descuento)
+          <span className="texto-chico"><span className="chip chip-erp" title="Viene de una oferta del ERP">ERP</span> Precio especial: <b className="texto-verde">{pesosPromo(fijo)}{base ? ` ${base.unidad}` : ''}</b>{base && fijo < base.precio ? <> · antes {pesosPromo(base.precio)}</> : null} · <button type="button" className="enlace" onClick={() => set([...ruta, 'precioFijo'], null)}>Usar descuento</button></span>
+        ) : (
+          <>
+            <label>Descuento <input className="input input-num" inputMode="decimal" value={it.descuento ?? 0} onChange={(e) => { const n = Number(e.target.value.replace(',', '.') || 0); if (Number.isFinite(n) && n >= 0 && n <= 90) set([...ruta, 'descuento'], n) }} aria-label="Descuento en %" /> %</label>
+            <span className="texto-chico">{textoPrecio}: <b className="texto-verde">{promo != null ? `${pesosPromo(promo)} ${base!.unidad}` : 'sin precio'}</b>{it.descuento && base ? <> · antes {pesosPromo(base.precio)}</> : null}</span>
+          </>
+        )}
       </div>
     </>
   )

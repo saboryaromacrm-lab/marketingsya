@@ -32,6 +32,10 @@ export const entorno = {
   get catalogoUrl() {
     return process.env.CATALOGO_URL || 'https://api.saboryaroma.com/api/catalogo-externo'
   },
+  // Ofertas vigentes del ERP (Nueva pieza): la misma API del catálogo, en /ofertas
+  get ofertasUrl() {
+    return process.env.OFERTAS_URL || `${this.catalogoUrl.replace(/\/+$/, '')}/ofertas`
+  },
   get sesionDias() {
     const n = Number(process.env.SESION_DIAS ?? 30)
     return Number.isFinite(n) && n > 0 ? n : 30

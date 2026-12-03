@@ -622,6 +622,28 @@ Poner contador visible y corte automático al llegar al tope.
   - Pruebas: 6 de reglas (`reparto.test.ts`) y una de punta a punta con 20 productos en cada tipo, editor de la placa de grupo, exportación
     (10 placas y 10 historias) y celular.
 
+- **Ofertas del ERP en Nueva pieza, hecho el 03/12/2026** (pedido de Lucas; aprobó todo y el borrador):
+  - **ERP:** ruta nueva `GET /api/catalogo-externo/ofertas` en `crm-api` (`src/catalogo-externo/ofertas.ts`, pública y de solo lectura):
+    las vigentes (activas y dentro de desde/hasta), sin combos ni de ticket, con cartel, mecánica, vigencia, días, sucursales, listas y los
+    productos que alcanza uno por uno (las mismas reglas de la caja; el fraccionado con su `presentacionId`). Las de vencimiento (`porVencer`)
+    suman sus registros sin procesar (fecha, sucursal, cantidad). Sin costos ni ventas. Aparte del catálogo (no le cambia el ETag), 60 s en memoria.
+  - **Lectura** (`src/lib/ofertas-erp/leer.ts`): en vivo al abrir Nueva pieza y al crear la pieza (no se guardan en la base); 30 s en memoria
+    para filtros y casillas. Dirección: `OFERTAS_URL` o la del catálogo + `/ofertas`. Si el ERP no responde o no tiene la ruta, la lista
+    funciona igual y avisa. Reglas puras con pruebas en `src/lib/ofertas-erp/reglas.ts`.
+  - **Lista:** chip «En oferta en el ERP (N)», prendido de entrada en NutriOfertas, Promo y Producto destacado (si no hay ofertas, se apaga
+    solo y avisa; solo al entrar o al cambiar de tipo, nunca después de tocar un filtro). Casilla «Mostrar las de vencimiento (N)»
+    (de entrada no). Solo las ofertas que corren en la lista de Configuración › Piezas. Cada tarjeta: cartel («25 % OFF», «3×2», «Precio especial»,
+    «2.ª unidad 50 % OFF», «3 x $ 5.000»; el de vencimiento en rojo), una línea («sáb. y dom. · hasta 15/12 · Distribuidora» o «Vence en 12 días ·
+    Fontana · hasta agotar stock») y el precio con oferta y el «antes» tachado si la mecánica da un precio. Con varias, la de precio más bajo.
+    Filtros en la dirección (`oferta=1`, `venc=1`).
+  - **Al crear la pieza** (las de vencimiento solo si la casilla estaba tildada):
+    - NutriOfertas y Producto destacado: el % va como descuento; el precio especial como `precioFijo` del producto (campo nuevo, manda sobre
+      el descuento; en el editor, «Usar descuento» lo saca); 3×2, 2.ª unidad y pack van en la línea chica («Llevá 3, pagá 2»); vencimiento
+      suma «Hasta agotar stock» a la línea; el fraccionado de la oferta queda elegido.
+    - Promo: el % como «-25%»; precio especial, 3×2, 2.ª unidad y pack como fila del ERP («3 × $ 3.260», el total de la cantidad). Vigencia desde
+      hoy hasta que termina la primera oferta; si son todas de vencimiento, título «HASTA AGOTAR STOCK».
+  - Pruebas: 11 de reglas (`ofertas-erp/__tests__/reglas.test.ts`), las de la lista y una de punta a punta (41 de 41) con un servidor que imita al ERP.
+
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
 - 2.184 productos, 260 marcas (77 con logo), 27 categorías; 26 productos sin categoría.

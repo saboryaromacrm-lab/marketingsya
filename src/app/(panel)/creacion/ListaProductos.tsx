@@ -5,10 +5,12 @@ import Link from 'next/link'
 import { Icono } from '@/components/Icono'
 import type { ListaPiezas, OpcionesListaPiezas } from '@/lib/catalogo/lista-piezas'
 import {
-  filtrosDeTipo, filtrosPuestos, ORDENES, paginasVisibles, parametrosLista, POR_PAGINA_LISTA, textoStock, DIAS_NUEVOS, type FiltrosLista, type OrdenLista, type TipoPieza,
+  avisoSinOfertas, filtrosDeTipo, filtrosPuestos, FILTROS_VACIOS, ORDENES, paginasVisibles, parametrosLista, POR_PAGINA_LISTA, textoStock, DIAS_NUEVOS, TIPOS_CON_OFERTA,
+  type FiltrosLista, type OrdenLista, type TipoPieza,
 } from '@/lib/catalogo/lista-piezas-reglas'
 import { accionListaPiezas, accionMarcarParaPieza, type ElegidoVista } from './acciones'
 import { imagenMini } from '@/lib/miniaturas'
+import { pesosPromo } from '@/lib/promos/calculo'
 
 type Props = {
   tipo: TipoPieza
@@ -20,6 +22,8 @@ type Props = {
   tope: number | null
   listaNombre: string
   avisoInicial: string | null
+  // Si no se pudieron leer las ofertas del ERP, por qué
+  ofertasError: string | null
   // Después de marcar o desmarcar: los elegidos como quedaron (se muestran arriba sin recargar la página)
   alCambiar: (elegidos: ElegidoVista[]) => void
 }
@@ -50,7 +54,7 @@ function ElegirMarca({ valor, opciones, alCambiar }: { valor: FiltrosLista['marc
   )
 }
 
-export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, elegidosIds, tope, listaNombre, alCambiar, avisoInicial }: Props) {
+export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, elegidosIds, tope, listaNombre, alCambiar, avisoInicial, ofertasError }: Props) {
   const [f, setF] = useState(filtrosIniciales)
   const [res, setRes] = useState(inicial)
   const [cargando, setCargando] = useState(false)
@@ -63,12 +67,15 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
   const tipoPrevio = useRef(tipo)
   // Los nuevos se ponen solos en Lanzamiento: si no hay, se sacan y se avisa (una sola vez)
   const nuevosAutomatico = useRef(filtrosIniciales.nuevos && (tipo === 'lanzamiento' || tipo === 'fecha'))
+  // Lo mismo con «En oferta en el ERP» en NutriOfertas, Promo y Producto destacado
+  const ofertaAutomatico = useRef(filtrosIniciales.oferta && TIPOS_CON_OFERTA.includes(tipo))
 
   // Al cambiar lo que se comunica, la lista vuelve a los filtros de entrada de ese tipo
   useEffect(() => {
     if (tipoPrevio.current === tipo) return
     tipoPrevio.current = tipo
     nuevosAutomatico.current = tipo === 'lanzamiento' || tipo === 'fecha'
+    ofertaAutomatico.current = TIPOS_CON_OFERTA.includes(tipo)
     setAviso(null)
     setF(filtrosDeTipo(tipo))
   }, [tipo])
@@ -90,13 +97,26 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
         setF((x) => ({ ...x, nuevos: false, orden: 'stock', pagina: 1 }))
         return
       }
+      if (f.oferta && r.total === 0 && ofertaAutomatico.current) {
+        ofertaAutomatico.current = false
+        setAviso(avisoSinOfertas(ofertasError, opciones.conOferta, f.vencimiento))
+        setF((x) => ({ ...x, oferta: false, orden: 'stock', pagina: 1 }))
+        return
+      }
       setRes(r)
       setMarcados({})
     }, 250)
     return () => { vigente = false; clearTimeout(t) }
-  }, [f, tipo])
+  }, [f, tipo, ofertasError, opciones.conOferta])
 
-  const cambiar = (c: Partial<FiltrosLista>) => { if ('nuevos' in c) nuevosAutomatico.current = false; setF((x) => ({ ...x, pagina: 1, ...c })) }
+  const cambiar = (c: Partial<FiltrosLista>) => {
+    // Lo automático (sacar «Nuevos» o «En oferta» si no hay nada) vale solo al entrar o al cambiar de tipo:
+    // si Lucas toca un filtro o busca y no hay resultados, se le dice eso y no se le cambian los filtros
+    nuevosAutomatico.current = false
+    ofertaAutomatico.current = false
+    setF((x) => ({ ...x, pagina: 1, ...c }))
+  }
+  const enOferta = f.vencimiento ? opciones.conOferta.todas : opciones.conOferta.comunes
   const elegidos = elegidosIds.length
   const elegido = (id: number) => marcados[id] ?? elegidosIds.includes(id)
   const lleno = tope != null && elegidos >= tope
@@ -128,6 +148,10 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
       {!aviso && f.nuevos && (tipo === 'lanzamiento' || tipo === 'fecha') && (
         <div className="lp-aviso"><Icono nombre="fiber_new" tamano={20} /><span>Te mostramos los <b>productos nuevos</b> (últimos {DIAS_NUEVOS} días). Sacá el filtro «Nuevos» para ver todo.</span></div>
       )}
+      {!aviso && f.oferta && (
+        <div className="lp-aviso"><Icono nombre="local_offer" tamano={20} /><span>Te mostramos los productos con <b>oferta vigente en el ERP</b> (leídas recién). {f.vencimiento ? <>Incluye las <b>de vencimiento</b>.</> : <>Las de vencimiento van aparte: tildá «Mostrar las de vencimiento».</>} Sacá el filtro «En oferta» para ver todo.</span></div>
+      )}
+      {ofertasError && <span className="texto-chico texto-aviso">No pudimos leer las ofertas del ERP: {ofertasError}</span>}
 
       <div className="lp-filtros">
         <label className="filtro-busqueda"><Icono nombre="search" /><input value={f.q} onChange={(e) => cambiar({ q: e.target.value })} placeholder="Buscar por nombre, marca o código" aria-label="Buscar productos" />{cargando && <Icono nombre="sync" className="girando" tamano={16} />}</label>
@@ -141,13 +165,15 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
           <label className="lp-sel"><Icono nombre="sort" tamano={16} /><select aria-label="Orden" value={f.orden} onChange={(e) => cambiar({ orden: e.target.value as OrdenLista })}>{(Object.keys(ORDENES) as OrdenLista[]).map((o) => <option key={o} value={o}>Orden: {ORDENES[o]}</option>)}</select></label>
         </div>
         <div className="lp-filtros">
+          <button type="button" className={`lp-chip ${f.oferta ? 'lp-chip-activo' : ''}`} aria-pressed={f.oferta} disabled={!!ofertasError} title={ofertasError ?? undefined} onClick={() => cambiar({ oferta: !f.oferta })}><Icono nombre="local_offer" tamano={16} />En oferta en el ERP ({enOferta})</button>
+          <label className="lp-casilla"><input type="checkbox" checked={f.vencimiento} disabled={!!ofertasError} onChange={(e) => cambiar({ vencimiento: e.target.checked, ...(e.target.checked && !f.oferta ? { oferta: true } : {}) })} />Mostrar las de vencimiento ({opciones.conOferta.vencimiento})</label>
           <button type="button" className={`lp-chip ${f.nuevos ? 'lp-chip-activo' : ''}`} aria-pressed={f.nuevos} onClick={() => cambiar({ nuevos: !f.nuevos })}><Icono nombre="fiber_new" tamano={16} />Nuevos{opciones.nuevos ? ` (${opciones.nuevos})` : ''}</button>
           <button type="button" className={`lp-chip ${f.bajaron ? 'lp-chip-activo' : ''}`} aria-pressed={f.bajaron} onClick={() => cambiar({ bajaron: !f.bajaron })}><Icono nombre="trending_down" tamano={16} />Bajaron de precio</button>
           <button type="button" className={`lp-chip ${f.conStock ? 'lp-chip-activo' : ''}`} aria-pressed={f.conStock} onClick={() => cambiar({ conStock: !f.conStock })}><Icono nombre="inventory" tamano={16} />Solo con stock</button>
           <div className="segmentado" role="radiogroup" aria-label="Tipo de producto">
             {([['todos', 'Todos'], ['entero', 'Envasados'], ['granel', 'A granel']] as const).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={f.tipo === k} className={f.tipo === k ? 'segmentado-activo' : ''} onClick={() => cambiar({ tipo: k })}>{t}</button>)}
           </div>
-          {puestos > 0 && <button type="button" className="enlace texto-chico" onClick={() => { nuevosAutomatico.current = false; setAviso(null); setF({ ...filtrosDeTipo('promo'), q: f.q }) }}>Sacar los filtros</button>}
+          {puestos > 0 && <button type="button" className="enlace texto-chico" onClick={() => { nuevosAutomatico.current = false; ofertaAutomatico.current = false; setAviso(null); setF({ ...FILTROS_VACIOS, q: f.q }) }}>Sacar los filtros</button>}
         </div>
       </div>
 
@@ -160,15 +186,24 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
           {res.productos.map((p) => {
             const si = elegido(p.id)
             const bloqueado = !si && lleno
+            const o = p.oferta
             return (
               <label key={p.id} className={`lp-p ${si ? 'lp-p-elegido' : ''} ${bloqueado ? 'lp-p-bloqueado' : ''}`} title={bloqueado ? `Ya elegiste ${tope}` : undefined}>
                 <input type="checkbox" checked={si} disabled={bloqueado} onChange={() => alternar(p.id, si)} aria-label={`Elegir ${p.nombre}`} />
-                {p.nuevo && <span className="lp-nuevo">NUEVO</span>}
+                {(p.nuevo || o) && (
+                  <span className="lp-carteles">
+                    {p.nuevo && <span className="lp-nuevo">NUEVO</span>}
+                    {o && <span className={`lp-oferta ${o.vencimiento ? 'lp-oferta-venc' : ''}`}>{o.cartel}</span>}
+                  </span>
+                )}
                 {p.foto && <img {...imagenMini(p.foto, 150)} alt="" loading="lazy" />}
                 <span className="lp-marca-texto">{p.marca || (p.granel ? 'A granel' : '')}</span>
                 <b>{p.nombre}</b>
+                {o && <span className={`lp-oferta-linea ${o.vencimiento ? 'lp-oferta-linea-venc' : ''}`}>{o.linea}</span>}
                 <span className="lp-pie-producto">
-                  <span className="lp-precio">{p.precio != null ? <>{pesos(p.precio)}{p.granel && <small> {p.presentacion ? `x${p.presentacion}` : 'el kg'}</small>}</> : <small>sin precio</small>}</span>
+                  <span className="lp-precio">{o?.precio != null ? (
+                    <>{pesosPromo(o.precio)}{p.granel && o.unidad && <small> {o.unidad}</small>}{o.antes != null && <span className="lp-antes">{pesosPromo(o.antes)}</span>}</>
+                  ) : p.precio != null ? <>{pesos(p.precio)}{p.granel && <small> {p.presentacion ? `x${p.presentacion}` : 'el kg'}</small>}</> : <small>sin precio</small>}</span>
                   <span className={`lp-stock ${p.stock > 0 ? '' : 'lp-stock-cero'}`}>{textoStock(p.stock, p.granel)}</span>
                 </span>
               </label>

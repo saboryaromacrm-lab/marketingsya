@@ -15,7 +15,8 @@ export type DatosLanzamiento = {
   cierre: { titulo: string; pie: string }
 }
 
-export type ProductoNutri = { id: Id; nombre: string | null; linea: string | null; descuento: number | null; frase: string | null; presentacion: string | null }
+// precioFijo: el «Precio especial» de una oferta del ERP (por unidad, con IVA); si está, manda sobre el descuento
+export type ProductoNutri = { id: Id; nombre: string | null; linea: string | null; descuento: number | null; frase: string | null; presentacion: string | null; precioFijo?: number | null }
 export type DatosNutriofertas = {
   variante: Variante
   portada: { titulo: string; bajada: string; destacado: string; texto: string; boton: string; sello: string; producto: Id }
@@ -92,7 +93,7 @@ export const numeroTanda = (clave: string) => { const m = /-(\d+)$/.exec(clave);
 /** La clave sin el número de tanda: «productos-2» → «productos». */
 export const claveBase = (clave: string) => (clave.startsWith('producto-') ? clave : clave.replace(/-\d+$/, ''))
 
-const productoVacio = (id: Id): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null })
+const productoVacio = (id: Id): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null })
 
 /** Placas de entrada de Hojas: una por producto (hasta 8); con más de 8, las primeras se juntan de a tres. */
 export function placasHojasIniciales(ids: number[]): PlacaHojas[] {
@@ -156,7 +157,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
     return {
       variante: 'auto',
       portada: { titulo: 'Nutri / Ofertas', bajada: 'de la semana', destacado: 'Sin mínimo', texto: 'Precios bajos que nutren, igual que en el local.', boton: 'Ver ofertas →', sello: 'Precios / bajos', producto: tomar(ids, 0) },
-      productos: (ids.length ? ids.slice(0, MAX.nutriProductos) : [null]).map((id) => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null })),
+      productos: (ids.length ? ids.slice(0, MAX.nutriProductos) : [null]).map((id) => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null })),
       grupos: [{ titulo: null, linea: null }],
       cierre: { titulo: 'Aprovechá las / NutriOfertas', bajada: 'Cambian todas las semanas' },
     }
@@ -198,6 +199,7 @@ function limpiarValor(molde: unknown, valor: unknown, clave: string, maximos: Re
   }
   if (typeof molde === 'boolean') return typeof valor === 'boolean' ? valor : molde
   if (NUMEROS.has(clave)) return Number.isInteger(valor) && (valor as number) > 0 ? valor : null
+  if (clave === 'precioFijo') return typeof valor === 'number' && Number.isFinite(valor) && valor > 0 ? Math.round(valor * 100) / 100 : null
   if (clave === 'descuento') return typeof valor === 'number' && valor >= 0 && valor <= 90 ? Math.round(valor * 100) / 100 : 0
   if (clave === 'variante') return valor === 'derecha' ? 'derecha' : 'auto'
   if (clave === 'tipo') return valor === 'trio' ? 'trio' : 'uno'
