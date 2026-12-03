@@ -41,8 +41,9 @@ describe('contenido de los carruseles', () => {
     expect(n.productos.map((p) => p.id)).toEqual([10, 20, 30])
     expect(placasDe('nutriofertas', n).map((p) => p.clave)).toEqual(['portada', 'producto-0', 'producto-1', 'producto-2', 'cierre'])
     const l = datosIniciales('lanzamiento', [1, 2, 3, 4, 5, 6, 7]) as DatosLanzamiento
-    expect(l.productos.items).toHaveLength(6)
-    expect(placasDe('lanzamiento', l)).toHaveLength(5)
+    expect(l.productos.items).toHaveLength(7)
+    // 7 fotos: dos placas de productos (4 y 3)
+    expect(placasDe('lanzamiento', l).map((p) => p.clave)).toEqual(['portada', 'productos', 'productos-2', 'comoComprar', 'porQue', 'cierre'])
     const r = datosIniciales('recetas', [1, 2]) as DatosRecetas
     expect(idsDe('recetas', r).sort()).toEqual([1, 2])
     expect(r.preparacion.pasos).toHaveLength(3)
@@ -53,10 +54,11 @@ describe('contenido de los carruseles', () => {
     expect(placasDe('lanzamiento', l).map((p) => p.clave)).toEqual(['portada', 'productos', 'porQue', 'cierre'])
   })
   it('limpieza: campos desconocidos fuera, tipos y topes corregidos', () => {
-    const sucio = { ...datosIniciales('nutriofertas', [1]), hackeo: 'x', productos: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, descuento: 500, nombre: 3, frase: '  Hola   mundo ' })) }
+    const sucio = { ...datosIniciales('nutriofertas', [1]), hackeo: 'x', productos: Array.from({ length: 25 }, (_, i) => ({ id: i + 1, descuento: 500, nombre: 3, frase: '  Hola   mundo ' })) }
     const d = limpiarDatos('nutriofertas', sucio) as DatosNutriofertas
     expect('hackeo' in d).toBe(false)
-    expect(d.productos).toHaveLength(6)
+    expect(d.productos).toHaveLength(20)
+    expect(d.grupos).toHaveLength(8)
     expect(d.productos[0].descuento).toBe(0)
     expect(d.productos[0].frase).toBe('Hola mundo')
     expect(d.productos[0].nombre).toBeNull()
