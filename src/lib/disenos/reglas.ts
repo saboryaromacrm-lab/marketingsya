@@ -159,10 +159,74 @@ export const DEF_BASES: Record<BaseDiseno, DefBase> = {
  * La definición que vale para un diseño: la de su base o, si es un diseño nuevo de la IA (Destacados con
  * distribución propia), con sus textos fijos y sin los adornos ni los fondos de Hojas (los pone la IA).
  */
-export function defDe(base: BaseDiseno, plantilla?: PlantillaIA | null): DefBase {
-  const d = DEF_BASES[base]
+export function defDe(base: BaseDiseno, plantilla?: PlantillaIA | null, forma?: string | null): DefBase {
+  const d = (forma && DEF_FORMAS[`${base}:${forma}`]) || DEF_BASES[base]
   if (!plantilla) return d
   return { ...d, nombre: 'Diseño nuevo con IA', adornos: [], textos: [...plantilla.textos, HISTORIA('Elegidos de la semana')] }
+}
+
+// ---------------------------------------------------------------------------
+// Formas (distribuciones) de una base. Desde el 04/12/2026 Hojas y Lanzamiento son los diseños principales:
+// NutriOfertas y los flyers de Promos tienen la forma «hojas» (letra angosta, ramas, foto grande) y Recetas la
+// forma «papel» (la de Lanzamiento). La forma la fija el diseño (no es una perilla): las copias la heredan y
+// la de entrada de cada base es la que tenían los diseños aprobados (los diseños de antes no la guardan).
+// ---------------------------------------------------------------------------
+export const FORMAS: Partial<Record<BaseDiseno, { nombre: string; formas: Record<string, string> }>> = {
+  nutriofertas: { nombre: 'ondas', formas: { hojas: 'Hojas y letra grande' } },
+  recetas: { nombre: 'ondas', formas: { papel: 'Papel y ramita (como Lanzamiento)' } },
+  promo: { nombre: 'clásico', formas: { hojas: 'Hojas y letra grande' } },
+}
+export const esForma = (base: BaseDiseno, x: unknown): x is string => typeof x === 'string' && !!FORMAS[base]?.formas[x]
+/** La forma del diseño, o null si es la de los diseños aprobados de la base. */
+export const formaDe = (t: Tema | Ajustes) => ('ajustes' in t ? t.ajustes.forma : t.forma) ?? null
+
+const DEF_FORMAS: Record<string, DefBase> = {
+  'nutriofertas:hojas': {
+    nombre: 'NutriOfertas',
+    grupoFondo: 'hojas', fondo: 'durazno', letra: 'barlow', mayusculas: true,
+    roles: { destacado: 'naranja', principal: 'oscuro' },
+    conPrecio: true,
+    adornos: [{ clave: 'hojas', nombre: 'Ramas de hojas' }, { clave: 'sello', nombre: 'Sello del descuento' }],
+    textos: [
+      { clave: 'kicker', nombre: 'Arriba del nombre del producto (cursiva)', defecto: 'NutriOferta', max: 24 },
+      { clave: 'rotuloPrecio', nombre: 'Arriba del precio', defecto: 'Precio NutriOferta', max: 28 },
+      { clave: 'selloOferta', nombre: 'Sello de los productos sin descuento', defecto: 'Oferta', max: 16 },
+      { clave: 'botonPortada', nombre: 'Portada: botón de abajo (si el contenido no trae otro)', defecto: 'Deslizá y aprovechá →', max: 30 },
+      QR_TITULO,
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos.', max: 90 },
+      HISTORIA('NutriOfertas de la semana'),
+    ],
+  },
+  'recetas:papel': {
+    nombre: 'Recetas',
+    grupoFondo: 'papel', fondo: 'crema', letra: 'fraunces',
+    roles: { destacado: 'naranja', principal: 'verde' },
+    conPrecio: false,
+    adornos: [{ clave: 'ramita', nombre: 'Ramita de olivo y acuarelas' }, { clave: 'marcos', nombre: 'Marcos de las fotos' }],
+    textos: [
+      { clave: 'kicker', nombre: 'Portada: arriba del título (cursiva)', defecto: 'Receta de la semana', max: 30 },
+      { clave: 'pieCorto', nombre: 'Portada: abajo, junto a la flecha', defecto: 'Deslizá para ver cómo', max: 30 },
+      QR_TITULO,
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'desde tu celular, cuando quieras.', max: 60 },
+      { clave: 'botonQr', nombre: 'Cierre: botón', defecto: 'Ir a la tienda', max: 24 },
+      { clave: 'entraA', nombre: 'Cierre: arriba de la tienda', defecto: 'Entrá a', max: 20 },
+      { clave: 'pieRecetas', nombre: 'Placa de los pasos: renglón de abajo', defecto: 'Todo lo conseguís en Sabor y Aroma', max: 50 },
+      HISTORIA('Receta de la semana'),
+    ],
+  },
+  'promo:hojas': {
+    nombre: 'Promos',
+    grupoFondo: 'hojas', fondo: 'verdeClaro', letra: 'barlow', mayusculas: true,
+    roles: { destacado: 'naranja', principal: 'oscuro' },
+    conPrecio: true,
+    adornos: [{ clave: 'hojas', nombre: 'Ramas de hojas' }],
+    textos: [
+      { clave: 'rotuloPrecio', nombre: 'Uno por producto: arriba del precio', defecto: 'PRECIO PROMO', max: 20 },
+      { clave: 'videoTexto', nombre: 'Video: texto de la portada', defecto: 'Precios especiales en Sabor y Aroma', max: 50 },
+      { clave: 'videoBoton', nombre: 'Video: botón de la portada', defecto: 'Ver promos →', max: 24 },
+      { clave: 'videoCierre', nombre: 'Video: título del cierre', defecto: '¡Aprovechalas!', max: 30 },
+    ],
+  },
 }
 
 export const ESCALA = { titulo: { min: 0.8, max: 1.3 }, precio: { min: 0.8, max: 1.4 } }
@@ -181,10 +245,12 @@ export type Ajustes = {
   plantilla?: PlantillaIA
   /** Adornos de la biblioteca puestos en cada tipo de placa (ver adornos-reglas.ts). */
   colocados?: Colocados
+  /** La distribución, si no es la de los diseños aprobados de la base (ver FORMAS). */
+  forma?: string
 }
 
-export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | null): Ajustes {
-  const d = defDe(base, plantilla)
+export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | null, forma?: string | null): Ajustes {
+  const d = defDe(base, plantilla, forma)
   return {
     destacado: d.roles.destacado,
     principal: d.roles.principal,
@@ -196,6 +262,7 @@ export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | nul
     adornos: Object.fromEntries(d.adornos.map((a) => [a.clave, true])),
     textos: Object.fromEntries(d.textos.map((t) => [t.clave, t.defecto])),
     ...(plantilla ? { plantilla } : {}),
+    ...(forma && !plantilla ? { forma } : {}),
   }
 }
 
@@ -206,8 +273,9 @@ const escala = (v: unknown, r: { min: number; max: number }) =>
 export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
   const v = valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : {}
   const plantilla = base === 'hojas' ? leerPlantilla(v.plantilla) : null
-  const d = defDe(base, plantilla)
-  const ini = ajustesIniciales(base, plantilla)
+  const forma = !plantilla && esForma(base, v.forma) ? v.forma : null
+  const d = defDe(base, plantilla, forma)
+  const ini = ajustesIniciales(base, plantilla, forma)
   const ad = v.adornos && typeof v.adornos === 'object' ? (v.adornos as Record<string, unknown>) : {}
   const tx = v.textos && typeof v.textos === 'object' ? (v.textos as Record<string, unknown>) : {}
   return {
@@ -224,6 +292,7 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
       return [t.clave, x || t.defecto]
     })),
     ...(plantilla ? { plantilla } : {}),
+    ...(forma ? { forma } : {}),
     ...conColocados(limpiarColocados(base, v.colocados)),
   }
 }
@@ -249,7 +318,7 @@ export type Tema = {
 
 export function temaDe(base: BaseDiseno, ajustes?: unknown): Tema {
   const a = limpiarAjustes(base, ajustes)
-  const d = defDe(base, a.plantilla)
+  const d = defDe(base, a.plantilla, a.forma)
   return {
     base,
     ajustes: a,
@@ -285,8 +354,8 @@ const PINCEL = { verde: '/piezas/pincel-verde.svg', lima: '/piezas/pincel-lima.s
 
 /** Pares «color de los diseños aprobados → color elegido» (y el trazo de pincel que va con el fondo). */
 export function reemplazosDe(tema: Tema): [string, string][] {
-  const d = DEF_BASES[tema.base]
   const a = tema.ajustes
+  const d = defDe(tema.base, null, a.forma)
   const pares: [string, string][] = []
   for (const rol of ['destacado', 'principal'] as const) {
     if (a[rol] !== d.roles[rol]) pares.push([COLORES[d.roles[rol]], COLORES[a[rol]]])
@@ -327,7 +396,7 @@ export function aplicarTema(html: string, tema: Tema, lugar?: string): string {
 
 /** Renglón para el historial de versiones: qué cambió respecto de la anterior. */
 export function describirCambios(base: BaseDiseno, antes: Ajustes, despues: Ajustes): string {
-  const d = defDe(base, despues.plantilla)
+  const d = defDe(base, despues.plantilla, despues.forma)
   const c: string[] = []
   if (JSON.stringify(antes.plantilla ?? null) !== JSON.stringify(despues.plantilla ?? null)) c.push('distribución')
   if (antes.fondo !== despues.fondo) c.push(`fondo ${FONDOS[d.grupoFondo][despues.fondo].nombre.toLowerCase()}`)

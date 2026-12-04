@@ -11,9 +11,9 @@ import type { DatosHojas, Id, PlacaHojas, ProductoNutri } from './tipos'
 import type { ContextoPlaca, PrecioPieza, ProductoPieza } from './plantillas'
 
 // Colores de la marca y los dos del fondo (el fondo y las hojas: los cambia la perilla «Fondo»)
-const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00' }
+export const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00', gris: '#3e564c' }
 export const FONDO_HOJAS = { fondo: '#DBE8C9', hojas: '#CFE1B9' }
-const TIT = 'font-family: Titulos, Impact, sans-serif; font-weight: 800; line-height: 0.9; letter-spacing: 0.005em;'
+export const TIT = 'font-family: Titulos, Impact, sans-serif; font-weight: 800; line-height: 0.9; letter-spacing: 0.005em;'
 
 export function azar(semilla: number) {
   let a = semilla >>> 0 || 1
@@ -25,12 +25,12 @@ export function azar(semilla: number) {
   }
 }
 
-const cabeza = (alto: number, tema: Tema) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Placa</title><style>
+export const cabeza = (alto: number, tema: Tema, fondo = FONDO_HOJAS.fondo) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Placa</title><style>
 ${cssTitulos(tema)}
 @font-face { font-family: Nunito; src: url('/fuentes/nunito-latin.woff2') format('woff2'); font-weight: 200 1000; font-style: normal; }
 @font-face { font-family: Fraunces; src: url('/fuentes/fraunces-latin-italica.woff2') format('woff2'); font-weight: 100 900; font-style: italic; }
 * { box-sizing: border-box; } body { margin: 0; width: 1080px; height: ${alto}px; overflow: hidden; }
-.placa { width: 1080px; height: ${alto}px; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: ${V.oscuro}; background: ${FONDO_HOJAS.fondo}; }
+.placa { width: 1080px; height: ${alto}px; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: ${V.oscuro}; background: ${fondo}; }
 .una { white-space: nowrap; overflow: hidden; }
 .foto { position: absolute; object-fit: contain; mix-blend-mode: multiply; }
 .falta { position: absolute; display: grid; place-items: center; background: rgba(255,255,255,0.6); border-radius: 40px; color: #7a8f80; font: 800 30px Nunito; text-align: center; }
@@ -43,7 +43,7 @@ ${cssTitulos(tema)}
 .contacto { font-weight: 800; font-size: 24px; color: ${V.oscuro}; display: flex; gap: 22px; align-items: center; white-space: nowrap; }
 .contacto i { width: 7px; height: 7px; border-radius: 50%; background: ${V.oliva}; display: inline-block; }
 </style></head><body>`
-const final = `${AJUSTE}</body></html>`
+export const final = `${AJUSTE}</body></html>`
 
 // Ramas de hojas: arriba a la izquierda, arriba a la derecha y abajo a la derecha (más suave)
 const RAMA = `<path d="M0 0 C120 60 240 110 420 140" stroke="${FONDO_HOJAS.hojas}" stroke-width="10" fill="none"/>
@@ -51,23 +51,23 @@ const RAMA = `<path d="M0 0 C120 60 240 110 420 140" stroke="${FONDO_HOJAS.hojas
 <ellipse cx="200" cy="55" rx="74" ry="28" transform="rotate(-30 200 55)"/><ellipse cx="235" cy="135" rx="74" ry="28" transform="rotate(42 235 135)"/>
 <ellipse cx="315" cy="88" rx="70" ry="26" transform="rotate(-25 315 88)"/><ellipse cx="350" cy="165" rx="66" ry="25" transform="rotate(45 350 165)"/>
 <ellipse cx="440" cy="140" rx="60" ry="23" transform="rotate(5 440 140)"/>`
-function ramas(alto: number, tema: Tema, r: () => number): string {
+export function ramas(alto: number, tema: Tema, r: () => number, color = FONDO_HOJAS.hojas, izquierda = true): string {
   if (!tema.adorno('hojas')) return ''
-  const g = (t: string, op = 1) => `<g transform="${t}" opacity="${op}"><g fill="${FONDO_HOJAS.hojas}">${RAMA}</g></g>`
+  const g = (t: string, op = 1) => `<g transform="${t}" opacity="${op}"><g fill="${color}">${RAMA.replaceAll(FONDO_HOJAS.hojas, color)}</g></g>`
   const giro = Math.round(r() * 10 - 5)
   return `<svg aria-hidden="true" width="1080" height="${alto}" viewBox="0 0 1080 ${alto}" style="position: absolute; left: 0; top: 0;">
-  ${g(`translate(-40,-10) scale(1.25) rotate(${giro})`)}${g(`translate(1120,-30) scale(-1.15,1.15) rotate(${-8 - giro})`)}${g(`translate(1120,${alto - 230}) scale(-.9,.9) rotate(18)`, 0.7)}
+  ${izquierda ? g(`translate(-40,-10) scale(1.25) rotate(${giro})`) : ''}${g(`translate(1120,-30) scale(-1.15,1.15) rotate(${-8 - giro})`)}${g(`translate(1120,${alto - 230}) scale(-.9,.9) rotate(18)`, 0.7)}
 </svg>`
 }
 
-function pie(ctx: ContextoPlaca, abajo: number, conContacto = true): string {
+export function pie(ctx: ContextoPlaca, abajo: number, conContacto = true): string {
   const k = ctx.contacto
   return `<div class="pie" style="bottom: ${abajo}px;"><img src="/marca/horizontal-verde.svg" alt="Sabor y Aroma">${conContacto ? `<div class="contacto">${e(k.web)}<i></i>WhatsApp ${e(k.whatsapp)}<i></i>${e(k.instagram)}</div>` : ''}</div>`
 }
 
 export const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
 
-function foto(p: ProductoPieza | undefined, lugar: string, giro = 0, id = ''): string {
+export function foto(p: ProductoPieza | undefined, lugar: string, giro = 0, id = ''): string {
   if (!p?.foto) return `<div class="falta" style="${lugar}">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
   return `<img class="foto"${id ? ` id="${id}"` : ''} src="${e(p.foto)}" alt="" style="${lugar} transform: rotate(${giro}deg);">`
 }
@@ -103,7 +103,7 @@ export function nombresTrio(placa: PlacaHojas, ctx: ContextoPlaca) {
 export const cantidadHojas = (d: DatosHojas) => d.placas.reduce((n, p) => n + p.productos.filter((x) => x.id != null).length, 0)
 
 /** Los renglones de un título grande, el último en naranja si hay más de uno. */
-function lineasTitulo(t: string, tam: number, min: number, ancho: number, alinear: 'left' | 'center' = 'left'): string {
+export function lineasTitulo(t: string, tam: number, min: number, ancho: number, alinear: 'left' | 'center' = 'left'): string {
   const r = renglones(t, 4)
   const filas = r.map((x, i) => `<div class="una" ${aj(min)} style="max-width: ${ancho}px;${r.length > 1 && i === r.length - 1 ? ` color: ${V.naranja};` : ''}">${e(x)}</div>`).join('')
   return `<div style="${TIT} font-size: ${tam}px; display: flex; flex-direction: column; align-items: ${alinear === 'center' ? 'center' : 'flex-start'}; text-align: ${alinear};">${filas}</div>`
@@ -179,10 +179,10 @@ function trio(ctx: ContextoPlaca, d: DatosHojas, placa: PlacaHojas, r: () => num
   ${pie(ctx, 44)}`
 }
 
-function cierre(ctx: ContextoPlaca, d: DatosHojas, r: () => number): string {
+export function cierre(ctx: ContextoPlaca, d: Pick<DatosHojas, 'cierre'>, r: () => number, colorHojas?: string): string {
   const T = ctx.tema
   const [a, b, c] = partirWeb(ctx.contacto.web)
-  return `${ramas(1350, T, r)}
+  return `${ramas(1350, T, r, colorHojas)}
   <div style="position: absolute; left: 60px; right: 60px; top: 150px;">${lineasTitulo(d.cierre.titulo, T.t(150), 70, 960, 'center')}</div>
   ${d.cierre.bajada ? `<div class="una" ${aj(24)} style="position: absolute; left: 60px; right: 60px; top: 455px; text-align: center; font-size: 40px; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: ${V.verde};">${e(d.cierre.bajada)}</div>` : ''}
   <div style="position: absolute; left: 110px; top: 545px; width: 860px; padding: 30px 40px; border-radius: 44px; background: #fff; display: flex; align-items: center; gap: 40px; box-shadow: 0 16px 34px rgba(11,59,46,0.14);">

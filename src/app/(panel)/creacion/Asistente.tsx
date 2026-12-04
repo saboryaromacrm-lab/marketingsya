@@ -19,13 +19,14 @@ type Props = {
   listaProductos: { filtros: FiltrosLista; inicial: ListaPiezas; opciones: OpcionesListaPiezas; listaNombre: string; aviso: string | null; ofertasError: string | null }
 }
 
-const TIPOS: { clave: TipoNueva; nombre: string; icono: string; detalle: string }[] = [
-  { clave: 'nutriofertas', nombre: 'NutriOfertas', icono: 'local_offer', detalle: 'Productos con precio rebajado. Estilo ondas, naranja.' },
-  { clave: 'lanzamiento', nombre: 'Lanzamiento', icono: 'eco', detalle: 'Productos nuevos o destacados. Estilo orgánico, sin precio.' },
-  { clave: 'receta', nombre: 'Receta', icono: 'restaurant', detalle: 'Ingredientes del catálogo y pasos. Estilo lima, sin precio.' },
+// Hojas («Destacados») y Lanzamiento van primero: son los estilos principales (pedido de Lucas, 04/12/2026)
+const TIPOS: { clave: TipoNueva; nombre: string; icono: string; detalle: string; principal?: boolean }[] = [
+  { clave: 'hojas', nombre: 'Destacados', icono: 'format_size', detalle: 'Varios productos con letra grande y hojas. Precio opcional. Sin videos.', principal: true },
+  { clave: 'lanzamiento', nombre: 'Lanzamiento', icono: 'eco', detalle: 'Productos nuevos o destacados. Papel y ramita, sin precio.', principal: true },
+  { clave: 'destacado', nombre: 'Producto destacado', icono: 'star', detalle: 'Un solo producto, grande, con su precio. Estilo Hojas, sin videos.' },
+  { clave: 'nutriofertas', nombre: 'NutriOfertas', icono: 'local_offer', detalle: 'Productos con precio rebajado. Como Hojas, en durazno.' },
+  { clave: 'receta', nombre: 'Receta', icono: 'restaurant', detalle: 'Ingredientes del catálogo y pasos. Como Lanzamiento, sin precio.' },
   { clave: 'promo', nombre: 'Promo (flyer)', icono: 'sell', detalle: 'Lista de precios con %, cantidades y vigencia.' },
-  { clave: 'hojas', nombre: 'Destacados', icono: 'format_size', detalle: 'Varios productos con letra grande y hojas. Precio opcional. Sin videos.' },
-  { clave: 'destacado', nombre: 'Producto destacado', icono: 'star', detalle: 'Un solo producto, grande, con su precio.' },
   { clave: 'fecha', nombre: 'Fecha especial', icono: 'celebration', detalle: 'Para la próxima fecha especial de Argentina.' },
 ]
 
@@ -57,8 +58,8 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
   const [pendiente, empezar] = useTransition()
   const [pensando, empezarIA] = useTransition()
   const esPromo = tipo === 'promo'
-  // «Destacados» (Hojas y letra grande) no lleva videos
-  const lista = esPromo ? FORMATOS_PROMO : tipo === 'hojas' ? FORMATOS_CARRUSEL.filter((f) => f.clave === 'carrusel' || f.clave === 'historia') : FORMATOS_CARRUSEL
+  // «Destacados» y «Producto destacado» (Hojas y letra grande) no llevan videos
+  const lista = esPromo ? FORMATOS_PROMO : tipo === 'hojas' || tipo === 'destacado' ? FORMATOS_CARRUSEL.filter((f) => f.clave === 'carrusel' || f.clave === 'historia') : FORMATOS_CARRUSEL
   const valores = esPromo ? fp : fc
   const setValor = (k: string, v: boolean) => (esPromo ? setFp((x) => ({ ...x, [k]: v })) : setFc((x) => ({ ...x, [k]: v })))
   const marcados = lista.filter((f) => valores[f.clave])
@@ -77,7 +78,7 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
         <div className="asistente-tipos" role="radiogroup" aria-label="Tipo de pieza">
           {TIPOS.map((t) => (
             <button key={t.clave} type="button" role="radio" aria-checked={tipo === t.clave} className={`asistente-tipo ${tipo === t.clave ? 'asistente-tipo-activo' : ''}`} onClick={() => setTipo(t.clave)}>
-              <b><Icono nombre={t.icono} />{t.nombre}</b>
+              <b><Icono nombre={t.icono} />{t.nombre}{t.principal ? <span className="chip chip-ok">PRINCIPAL</span> : null}</b>
               <small>{t.clave === 'fecha' && fecha ? `Próxima: ${fecha}.` : t.detalle}</small>
             </button>
           ))}

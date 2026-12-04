@@ -113,7 +113,8 @@ export function tituloComun(nombres: string[]): string {
 export type Formato = 'historia' | 'feed' | 'uno'
 export const MEDIDAS = { historia: { ancho: 1080, alto: 1920 }, feed: { ancho: 1080, alto: 1350 }, uno: { ancho: 1080, alto: 1350 } } as const
 export const ALTO = {
-  cabeza: { '1': 272, '2': 300 },
+  // 1 y 2: flyers clásicos. h1 y h2: los mismos con la forma «hojas» (desde el 04/12/2026, los de entrada)
+  cabeza: { '1': 272, '2': 300, h1: 340, h2: 296 },
   pie: 104,
   margenInferior: 16,
   separacion: 18,
@@ -124,6 +125,10 @@ export const ALTO = {
   grupoPrimero: 26, // si un grupo abre la placa, baja un poco para que su pestaña no pise la fecha
 }
 export const POR_LINEA = 4
+
+/** Qué cabeza lleva el flyer: la variante (1 o 2) y, si el diseño tiene la forma «hojas», la suya. */
+export type Cabeza = keyof typeof ALTO.cabeza
+export const claveCabeza = (variante: '1' | '2', forma: string | null): Cabeza => (forma === 'hojas' ? `h${variante}` : variante)
 
 /** Un bloque es lo que se dibuja de corrido: una fila entera, o algunas líneas de un grupo largo. */
 export type Bloque = { fila: number; desde: number; hasta: number } // productos [desde, hasta) de la fila
@@ -163,7 +168,7 @@ function armarPaginas(filas: { tipo: TipoFila; productos: ItemFila[] }[], dispon
  * Qué va en cada placa. Primero se ve cuántas placas hacen falta llenándolas al máximo;
  * después se baja el tope todo lo posible sin sumar placas, así quedan parejas (14 → 5 + 5 + 4, no 6 + 6 + 2).
  */
-export function paginar(filas: { tipo: TipoFila; productos: ItemFila[] }[], formato: 'historia' | 'feed', diseno: '1' | '2'): Bloque[][] {
+export function paginar(filas: { tipo: TipoFila; productos: ItemFila[] }[], formato: 'historia' | 'feed', diseno: Cabeza): Bloque[][] {
   const disponible = MEDIDAS[formato].alto - ALTO.cabeza[diseno] - ALTO.pie - ALTO.margenInferior
   const llenas = armarPaginas(filas, disponible, disponible)
   if (llenas.length < 2) return llenas
@@ -184,7 +189,7 @@ export const ESCALA_MAXIMA = 1.5
  * hasta ×1,5); lo que todavía sobra va como aire entre filas (hasta 56 px) y el resto, mitad arriba y mitad abajo.
  * `bloques`: cada fila de la placa; los grupos con su cantidad de líneas de productos.
  */
-export function escalaDePlaca(bloques: { grupo: boolean; lineas: number }[], formato: 'historia' | 'feed', diseno: '1' | '2') {
+export function escalaDePlaca(bloques: { grupo: boolean; lineas: number }[], formato: 'historia' | 'feed', diseno: Cabeza) {
   const disponible = MEDIDAS[formato].alto - ALTO.cabeza[diseno] - ALTO.pie - ALTO.margenInferior
   if (!bloques.length) return { k: 1, arriba: 0, entre: ALTO.separacion }
   const crece = bloques.reduce((a, b) => a + (b.grupo ? b.lineas * ALTO.grupoLinea : ALTO.fila), 0)

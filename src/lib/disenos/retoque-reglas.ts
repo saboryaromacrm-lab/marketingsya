@@ -9,7 +9,7 @@ const pct = (x: number) => `${Math.round(x * 100)} %`
 
 /** Las perillas del diseño, con su valor actual y las opciones, en texto para la IA. */
 export function describirPerillas(base: BaseDiseno, a: Ajustes): string {
-  const d = defDe(base, a.plantilla)
+  const d = defDe(base, a.plantilla, a.forma)
   const pl = a.plantilla
   const colores = Object.keys(COLORES).map((c) => `${c} (${NOMBRE_COLOR[c as keyof typeof COLORES]})`).join(', ')
   const fondos = Object.entries(FONDOS[d.grupoFondo]).map(([k, f]) => `${k} (${f.nombre})`).join(', ')
@@ -36,7 +36,7 @@ export function describirPerillas(base: BaseDiseno, a: Ajustes): string {
 
 /** Esquema de la respuesta: todas las perillas (las que no se tocan vuelven igual), la explicación y lo que no se pudo. */
 export function esquemaRetoque(base: BaseDiseno, a?: Ajustes): Record<string, unknown> {
-  const d = defDe(base, a?.plantilla)
+  const d = defDe(base, a?.plantilla, a?.forma)
   const colores = { type: 'string', enum: Object.keys(COLORES) }
   const s = { type: 'string' }
   const objeto = (props: Record<string, unknown>) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false })

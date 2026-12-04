@@ -90,7 +90,8 @@ y la URL siempre bien visible.
 
 ## Los 3 estilos de carrusel (Instagram, 1080×1350, 5 placas)
 
-(Desde el 02/12/2026 hay un 4.º, «Hojas y letra grande»: ver «Diseños, parte 3».)
+(Desde el 02/12/2026 hay un 4.º, «Hojas y letra grande»: ver «Diseños, parte 3». Desde el 04/12/2026 Hojas y Lanzamiento son
+los **principales** y NutriOfertas, Recetas y Promos se dibujan parecidos: ver «Estilos principales».)
 
 Son HTML, hechos antes en claude.ai. El cliente los tiene que pasar al repo.
 
@@ -144,7 +145,7 @@ Poner contador visible y corte automático al llegar al tope.
 
 - **Interfaz:** fuente Nunito Sans (vía `next/font`) e íconos Material Icons rellenos, como el ERP.
   Solo modo claro, con vista para celular (la barra lateral pasa a ser un cajón).
-- **Menú:** las etapas que todavía no existen se muestran en gris con «ETAPA n» (desde el 20/11/2026 están todas habilitadas). Desde el 21/11, «Creación» agrupa Carruseles y Promos (y desde el 02/12, Diseños).
+- **Menú:** las etapas que todavía no existen se muestran en gris con «ETAPA n» (desde el 20/11/2026 están todas habilitadas). Desde el 21/11, «Creación» agrupa Carruseles y Promos (y desde el 02/12, Diseños). Desde el 04/12, Hojas y Lanzamiento van primero como «Principal».
 - **Precio en piezas:** Minorista (lista 3) por defecto, con opción de elegir otra lista.
 - **Sucursales:** la id 3 (Express 2) cerró; son solo las 4 del catálogo.
 - **Cola de tareas:** `pg-boss`, guardada en el mismo PostgreSQL (sin Redis).
@@ -335,7 +336,7 @@ Poner contador visible y corte automático al llegar al tope.
     borrador / lista / programada / publicada), Carruseles y Promos. En el catálogo, la barra de elegidos suma «Seguir en Creación».
   - **Un contenido, varios formatos:** cada carrusel guarda `formatos` (carrusel, historia en imagen, reel, historia en video, video de feed)
     y cada promo suma reel, historia en video y video de feed a sus formatos. Los de entrada se eligen en Configuración › Creación.
-  - **Asistente:** qué comunicás (NutriOfertas, Lanzamiento, Receta, Promo, Producto destacado = NutriOfertas con 1 producto, Fecha especial =
+  - **Asistente:** qué comunicás (NutriOfertas, Lanzamiento, Receta, Promo, Producto destacado = Hojas con 1 producto desde el 04/12; antes NutriOfertas, Fecha especial =
     Lanzamiento con la próxima fecha), dónde sale (formatos) y qué productos (la selección del catálogo o «Que la IA elija», con las sugerencias del asesor).
   - **Historias en imagen de los carruseles:** la placa en el medio de 1080×1920, con franja arriba (qué es) y abajo (WhatsApp y tienda)
     (`src/lib/carruseles/historia.ts`, `/render/carrusel/N?formato=historia`). Se exportan junto con las placas (`historia-N.jpg`).
@@ -648,6 +649,38 @@ Poner contador visible y corte automático al llegar al tope.
   - La ruta del ERP está en producción desde el 04/12/2026 (crm-api PR #1). De las ~120 ofertas reales casi todas son de vencimiento
     (precio especial por sucursal): solo se ven tildando «Mostrar las de vencimiento».
   - Pruebas: 14 de reglas (`ofertas-erp/__tests__/reglas.test.ts`), las de la lista y una de punta a punta (42 de 42) con un servidor que imita al ERP.
+
+- **Estilos principales, hecho el 04/12/2026** (pedido de Lucas: «Hojas» y «Lanzamiento» son los que más le gustan; aprobó las
+  15 recomendaciones y el borrador):
+  - **Forma del diseño** (`ajustes.forma`, `FORMAS` y `DEF_FORMAS` en `src/lib/disenos/reglas.ts`): una distribución distinta para la misma
+    base, con sus valores de entrada (fondo, letra, adornos, textos). No es una perilla: se guarda al crear el original y `guardarVersion`
+    la conserva (copias, versiones y retoques la heredan). `defDe(base, plantilla, forma)` da los valores; `formaDe(tema)` la lee.
+    - `nutriofertas:hojas` → `plantilla-nutri-hojas.ts`: fondo durazno con ramas, títulos en la letra angosta en mayúscula, «NutriOferta» en
+      Fraunces cursiva naranja, sello «-25 % off» / «hasta X % off», pastilla naranja grande con el «antes» tachado, sin plato ni ondas.
+      Placas de grupo (2 o 3) como el trío de Hojas. Cierre de Hojas.
+    - `recetas:papel` → `plantilla-recetas-papel.ts`: papel crema, acuarela y ramita panorámica de Lanzamiento, Fraunces con el último renglón
+      en verde cursiva, fotos en formas orgánicas, cintas con la cantidad, pasos en manchas numeradas y cierre de Lanzamiento
+      (`cierreLanzamiento` en `plantillas.ts`). Ojo: este archivo y `plantillas.ts` se importan entre sí: nada de constantes de nivel
+      superior que usen lo importado (dio «Cannot access before initialization» al armar).
+    - `promo:hojas` → `cssHojas` y `cabezaHojas` en `src/lib/promos/flyer.ts`: verde claro con ramas, títulos y precios en la letra angosta,
+      nombres en Nunito, tarjetas blancas sin borde. Variante 1: título en dos renglones (el último naranja; `dosRenglones`) con la fecha en
+      pastilla oscura y el logo a la derecha. Variante 2: cartel verde oscuro con borde naranja, logo blanco y título en un renglón, y la
+      fecha en Fraunces cursiva. Pie oscuro. Cabeza más alta: `ALTO.cabeza.h1/h2` y `claveCabeza(variante, forma)` en `calculo.ts`
+      (la paginación la usa). Promos del ERP: «PROMO» y «3 × $ 5.000».
+    - Historias: `envolverHistoria` toma el fondo de la forma. Videos (`escenas.ts`): Recetas papel se ve como Lanzamiento; NutriOfertas y
+      Promos hojas llevan ramas, sin olas ni cinta, foto fundida con el fondo, pastilla naranja y «NutriOferta» en Fraunces. Las animaciones
+      no cambian. Los videos propios toman lo mismo (usan el diseño de entrada).
+  - **Originales** (migración 0021): «NutriOfertas hojas», «Recetas lanzamiento», «Promo hojas 1» (de entrada) y «Promo hojas 2». Los
+    originales viejos quedan **ocultos** (se pueden mostrar). Lo exportado o publicado no cambia (versión fija); los borradores viejos
+    siguen con su diseño. Hojas y Lanzamiento no se tocaron, ni los diseños de IA.
+  - **Orden:** `ESTILOS` (en `tipos.ts`) empieza con Hojas y Lanzamiento, con `principal` (chip «PRINCIPAL» en Nuevo carrusel y en el
+    editor); en Nueva pieza › «¿Qué comunicás?», Destacados y Lanzamiento primero. Miniaturas nuevas en `public/interfaz/` (`?v=20261204`).
+  - **Producto destacado** ahora es un carrusel **Hojas** con una placa «uno», con precio, portada sin número («Producto / destacado / de
+    la semana») y la oferta del ERP en el producto. Sin videos (como Destacados).
+  - Prueba de desbordes con los 20 nombres más largos: NutriOfertas hojas 2 avisos (nombre larguísimo cerca de la foto, como Hojas),
+    Recetas lanzamiento 0, flyers 24 (los grupos de 4 con nombres de más de ~40 letras, igual que los viejos, que tenían 36).
+  - Pruebas: 14 de reglas (`carruseles/__tests__/estilos-principales.test.ts`) y punta a punta: Producto destacado, diseños de entrada
+    de cada tipo y orden (12 de 12), y ofertas del ERP (42 de 42).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

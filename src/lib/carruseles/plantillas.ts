@@ -5,9 +5,11 @@
 import { AJUSTE, ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { partirWeb } from '@/lib/configuracion-tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
-import { cssTitulos, type Tema } from '@/lib/disenos/reglas'
+import { cssTitulos, formaDe, type Tema } from '@/lib/disenos/reglas'
 import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente, textosGrupo } from './textos'
 import { hojas } from './plantilla-hojas'
+import { nutriHojas } from './plantilla-nutri-hojas'
+import { recetasPapel } from './plantilla-recetas-papel'
 import { claveBase, MAX, numeroTanda, repartoNutri, repartoParejo, tandas, type DatosCarrusel, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaCarrusel, type ProductoNutri } from './tipos'
 
 export type ProductoPieza = {
@@ -36,12 +38,12 @@ export type ContextoPlaca = {
   tema: Tema // diseño elegido (Creación › Diseños): letra, tamaños, adornos y textos fijos; los colores se cambian al final
 }
 
-const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00', gris: '#3e564c' }
+export const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00', gris: '#3e564c' }
 // Los títulos van con la familia «Titulos»: Fraunces en los diseños aprobados, o la letra elegida en el diseño
-const FRAUNCES = 'font-family: Titulos, Georgia, serif;'
+export const FRAUNCES = 'font-family: Titulos, Georgia, serif;'
 
 // Números al azar pero repetibles: el mismo carrusel siempre sale igual
-function azar(semilla: number) {
+export function azar(semilla: number) {
   let a = semilla >>> 0 || 1
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -51,7 +53,7 @@ function azar(semilla: number) {
   }
 }
 
-const cabeza = (fondo: string, tema: Tema) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x1350"><title>Placa</title><style>
+export const cabeza = (fondo: string, tema: Tema) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x1350"><title>Placa</title><style>
 ${cssTitulos(tema)}
 @font-face { font-family: Nunito; src: url('/fuentes/nunito-latin.woff2') format('woff2'); font-weight: 200 1000; font-style: normal; }
 @font-face { font-family: Nunito; src: url('/fuentes/nunito-latin-italica.woff2') format('woff2'); font-weight: 200 1000; font-style: italic; }
@@ -60,16 +62,16 @@ ${cssTitulos(tema)}
 .una { white-space: nowrap; overflow: hidden; }
 .falta { display: grid; place-items: center; width: 100%; height: 100%; background: #eee; color: #999; font: 800 28px Nunito; text-align: center; }
 </style></head><body>`
-const pie = `${AJUSTE}</body></html>`
+export const pie = `${AJUSTE}</body></html>`
 
 /** Título con renglones; el último renglón destacado (cursiva y color) si hay más de uno. */
-function titulo(t: string, destacado: string | null, extra = ''): string {
+export function titulo(t: string, destacado: string | null, extra = ''): string {
   const r = renglones(t)
   return r.map((x, i) => (destacado && i === r.length - 1 && r.length > 1 ? `<span style="font-style: italic; font-weight: 800; color: ${destacado}; ${extra}">${e(x)}</span>` : e(x))).join('<br>')
 }
-const conCortes = (t: string) => renglones(t).map(e).join('<br>')
+export const conCortes = (t: string) => renglones(t).map(e).join('<br>')
 
-function foto(p: ProductoPieza | undefined, ancho: number, opciones: { zoom?: number; margen?: string } = {}) {
+export function foto(p: ProductoPieza | undefined, ancho: number, opciones: { zoom?: number; margen?: string } = {}) {
   if (!p?.foto) return `<div class="falta">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
   // Sueltos (granel): la foto ampliada llena la forma. Envasados: entra completo, con margen.
   return p.granel
@@ -77,21 +79,21 @@ function foto(p: ProductoPieza | undefined, ancho: number, opciones: { zoom?: nu
     : `<img src="${e(p.foto)}" alt="" style="width: ${ancho}px; height: ${ancho}px; object-fit: contain; padding: ${opciones.margen ?? '22px'}; box-sizing: border-box; display: block; background: #fff;">`
 }
 /** «tiendaonline.<resaltado>saboryaroma</resaltado>.com» con el color pedido. */
-function webResaltada(web: string, color: string) {
+export function webResaltada(web: string, color: string) {
   const [a, b, c] = partirWeb(web)
   return `${e(a)}<span style="color: ${color};">${e(b)}</span>${e(c)}`
 }
 // El WhatsApp y el Instagram en el cierre (la regla: siempre visibles en el feed, no solo en las historias)
-const contactoCierre = (ctx: ContextoPlaca, lugar: string, color: string) =>
+export const contactoCierre = (ctx: ContextoPlaca, lugar: string, color: string) =>
   `<div class="una" ${aj(22)} style="position: absolute; left: 60px; width: 960px; text-align: center; font-size: 34px; font-weight: 800; color: ${color}; ${lugar}">WhatsApp ${e(ctx.contacto.whatsapp)} <span style="opacity: 0.5; padding: 0 10px;">·</span> ${e(ctx.contacto.instagram)}</div>`
-const imgQR = (ctx: ContextoPlaca) => `<img src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}" style="flex-shrink: 0; width: 270px; height: 270px; display: block;">`
-const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
-const logo = (estilo: string) => `<img src="/marca/circular-verde.svg" alt="Sabor y Aroma" style="position: absolute; ${estilo} object-fit: contain;">`
+export const imgQR = (ctx: ContextoPlaca) => `<img src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}" style="flex-shrink: 0; width: 270px; height: 270px; display: block;">`
+export const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
+export const logo = (estilo: string) => `<img src="/marca/circular-verde.svg" alt="Sabor y Aroma" style="position: absolute; ${estilo} object-fit: contain;">`
 
 // ===========================================================================
 // Estilo 1 · Lanzamiento (papel crema, acuarelas y ramita de olivo panorámica)
 // ===========================================================================
-const FORMAS = ['62% 38% 54% 46% / 48% 58% 42% 52%', '45% 55% 40% 60% / 58% 42% 58% 42%', '55% 45% 62% 38% / 42% 52% 48% 58%']
+export const FORMAS = ['62% 38% 54% 46% / 48% 58% 42% 52%', '45% 55% 40% 60% / 58% 42% 58% 42%', '55% 45% 62% 38% / 42% 52% 48% 58%']
 // Dónde va cada foto de la placa de productos, según cuántas lleva (la de 6 es la del diseño aprobado)
 type LugarFoto = { l: number; t: number; s: number; el: number }
 const LUGARES_LANZAMIENTO: Record<number, LugarFoto[]> = {
@@ -108,7 +110,7 @@ const LUGARES_LANZAMIENTO: Record<number, LugarFoto[]> = {
     { l: 110, t: 800, s: 270, el: 40 }, { l: 430, t: 720, s: 300, el: 70 }, { l: 775, t: 815, s: 245, el: 0 },
   ],
 }
-const SOMBRA = 'box-shadow: 0 16px 28px rgba(90,60,20,0.18);'
+export const SOMBRA = 'box-shadow: 0 16px 28px rgba(90,60,20,0.18);'
 
 function lanzamiento(ctx: ContextoPlaca): string {
   const d = ctx.datos as DatosLanzamiento
@@ -214,9 +216,17 @@ function lanzamiento(ctx: ContextoPlaca): string {
   </div>`
       break
     }
-    default: {
-      cuerpo = `${logo('left: 465px; top: 60px; width: 150px; height: 128px;')}
-  ${h(d.cierre.titulo, 220, 960, 82, 'center')}
+    default:
+      cuerpo = cierreLanzamiento(ctx, d.cierre.titulo, d.cierre.pie)
+  }
+  return `${cabeza("background-color: #F6EFDF; background-image: url('/piezas/papel.svg');", T)}<div class="placa">${deco}${cuerpo}</div>${pie}`
+}
+
+/** Cierre con QR del estilo Lanzamiento (lo usa también Recetas en su forma «papel»). */
+export function cierreLanzamiento(ctx: ContextoPlaca, tituloCierre: string, pieCierre: string): string {
+  const T = ctx.tema
+  return `${logo('left: 465px; top: 60px; width: 150px; height: 128px;')}
+  <h2 class="una" ${aj(56)} style="position: absolute; left: 60px; top: 220px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-weight: 900; font-size: ${T.t(82)}px; line-height: 1.02; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(tituloCierre, V.verde)}</h2>
   <div style="position: absolute; left: 90px; top: 450px; width: 900px; padding: 34px 40px; border-radius: 48px 62px 44px 66px / 58px 46px 64px 50px; background: #fff; box-shadow: 0 18px 36px rgba(90,60,20,0.18); display: flex; align-items: center; gap: 40px;">
     ${imgQR(ctx)}
     <div style="display: flex; flex-direction: column; gap: 18px;">
@@ -229,11 +239,8 @@ function lanzamiento(ctx: ContextoPlaca): string {
     <div style="font-size: 30px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #ffd08a;">${e(T.texto('entraA'))}</div>
     <div style="margin-top: 6px; font-size: 58px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.1; color: #fff;">${webResaltada(ctx.contacto.web, V.naranja)}</div>
   </div>
-  <p class="una" ${aj(24)} style="position: absolute; left: 60px; top: 1066px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(d.cierre.pie)}</p>
+  ${pieCierre ? `<p class="una" ${aj(24)} style="position: absolute; left: 60px; top: 1066px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(pieCierre)}</p>` : ''}
   ${contactoCierre(ctx, 'top: 1120px; font-size: 32px;', V.oscuro)}`
-    }
-  }
-  return `${cabeza("background-color: #F6EFDF; background-image: url('/piezas/papel.svg');", T)}<div class="placa">${deco}${cuerpo}</div>${pie}`
 }
 
 // ===========================================================================
@@ -476,8 +483,9 @@ function recetas(ctx: ContextoPlaca): string {
 }
 
 export function htmlPlaca(ctx: ContextoPlaca): string {
+  const forma = formaDe(ctx.tema)
   if (ctx.estilo === 'lanzamiento') return lanzamiento(ctx)
-  if (ctx.estilo === 'nutriofertas') return nutriofertas(ctx)
+  if (ctx.estilo === 'nutriofertas') return forma === 'hojas' ? nutriHojas(ctx) : nutriofertas(ctx)
   if (ctx.estilo === 'hojas') return hojas(ctx)
-  return recetas(ctx)
+  return forma === 'papel' ? recetasPapel(ctx) : recetas(ctx)
 }

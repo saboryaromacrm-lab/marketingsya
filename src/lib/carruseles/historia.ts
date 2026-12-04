@@ -3,7 +3,7 @@
 
 import { escaparHtml as e } from '@/lib/piezas/html'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
-import type { Tema } from '@/lib/disenos/reglas'
+import { formaDe, type Tema } from '@/lib/disenos/reglas'
 
 // Los colores son los de los diseños aprobados: el diseño elegido los cambia al final (aplicarTema)
 const FONDO: Record<EstiloCarrusel, { fondo: string; color: string; pastilla: string }> = {
@@ -13,8 +13,14 @@ const FONDO: Record<EstiloCarrusel, { fondo: string; color: string; pastilla: st
   lanzamiento: { fondo: "background-color:#F6EFDF;background-image:url('/piezas/papel.svg')", color: '#0b3b2e', pastilla: '#137a52' },
 }
 
+// Con la forma nueva (04/12/2026): NutriOfertas como Hojas (durazno) y Recetas como Lanzamiento (papel)
+const FORMA: Record<string, { fondo: string; color: string; pastilla: string }> = {
+  'nutriofertas:hojas': { fondo: 'background:#FCE6CB', color: '#ff8f00', pastilla: '#0b3b2e' },
+  'recetas:papel': FONDO.lanzamiento,
+}
+
 export function envolverHistoria(placa: string, estilo: EstiloCarrusel, contacto: { web: string; whatsapp: string; instagram: string }, tema: Tema): string {
-  const t = FONDO[estilo]
+  const t = FORMA[`${estilo}:${formaDe(tema)}`] ?? FONDO[estilo]
   const estilos = `<style>
 body { height: 1920px !important; ${t.fondo}; }
 .placa { margin-top: 285px; box-shadow: 0 0 0 0 transparent; }

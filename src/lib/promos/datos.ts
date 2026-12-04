@@ -5,11 +5,12 @@ import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { urlMedia } from '@/lib/media'
 import type { ItemFila, TipoFila } from '@/lib/db/esquema'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
-import { detalleBase, nombresCortos, paginar, pesosPromo, precioBase, precioPromo, separarMedida, textoOferta, textoPrecioErp, tituloComun, type Formato } from './calculo'
+import { claveCabeza, detalleBase, nombresCortos, paginar, pesosPromo, precioBase, precioPromo, separarMedida, textoOferta, textoPrecioErp, tituloComun, type Formato } from './calculo'
 import { textoVigencia } from './fechas'
 import type { BloqueFlyer, DatosFlyer, ItemFlyer } from './flyer'
 import { leerConfig } from '@/lib/configuracion'
 import { temaDePieza } from '@/lib/disenos/datos'
+import { formaDe } from '@/lib/disenos/reglas'
 
 const { promos, promoFilas, productos, listas } = esquema
 
@@ -95,7 +96,7 @@ export function planDePlacas(d: PromoCargada): Placa[] {
   const placas: Placa[] = []
   for (const formato of ['historia', 'feed'] as const) {
     if (!promo.formatos[formato]) continue
-    const paginas = paginar(filas, formato, d.variante)
+    const paginas = paginar(filas, formato, claveCabeza(d.variante, formaDe(d.tema)))
     paginas.forEach((bloques, n) =>
       placas.push({ formato, pagina: n + 1, paginas: paginas.length, datos: { ...base, formato, pagina: n + 1, paginas: paginas.length, bloques: bloques.map((b) => bloque(d, b.fila, b.desde, b.hasta)) } }),
     )

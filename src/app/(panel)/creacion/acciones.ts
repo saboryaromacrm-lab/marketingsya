@@ -6,7 +6,7 @@ import { asc, eq, inArray, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import type { EstiloCarrusel, FormatosCarrusel } from '@/lib/db/esquema'
 import { leerConfig } from '@/lib/configuracion'
-import { datosIniciales, ESTILOS, type DatosLanzamiento, type DatosNutriofertas } from '@/lib/carruseles/tipos'
+import { datosIniciales, ESTILOS, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { proximasFechas } from '@/lib/ia/fechas-especiales'
 import { disenoSiguiente, type FilaEditor } from '@/lib/promos/editor'
@@ -97,7 +97,8 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
     destino = `/promos/${id}`
   } else {
-    const estilo: EstiloCarrusel = tipo === 'receta' ? 'recetas' : tipo === 'lanzamiento' || tipo === 'fecha' ? 'lanzamiento' : tipo === 'hojas' ? 'hojas' : 'nutriofertas'
+    // Producto destacado: una placa «uno» de Hojas con su precio (desde el 04/12/2026)
+    const estilo: EstiloCarrusel = tipo === 'receta' ? 'recetas' : tipo === 'lanzamiento' || tipo === 'fecha' ? 'lanzamiento' : tipo === 'hojas' || tipo === 'destacado' ? 'hojas' : 'nutriofertas'
     const ids = tipo === 'destacado' ? elegidos.slice(0, 1) : elegidos
     const datos = datosIniciales(estilo, ids)
     let titulo = `${ESTILOS[estilo].nombre} ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
@@ -113,12 +114,22 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
         titulo = fecha.nombre
       }
     }
-    if (tipo === 'destacado') (datos as DatosNutriofertas).portada.titulo = 'Producto / destacado'
+    if (tipo === 'destacado') {
+      const d = datos as DatosHojas
+      d.conPrecio = true
+      d.portada = { numero: false, titulo: 'Producto / destacado / de la semana' }
+    }
     // NutriOfertas y Producto destacado: la oferta del ERP de cada producto pasa sola (%, precio especial, 3×2 en la línea chica)
+    const conOfertaErp = <T extends ProductoNutri>(lista: T[], conOferta: Awaited<ReturnType<typeof ofertasDeElegidos>>) =>
+      lista.map((it) => { const x = it.id != null ? conOferta.get(it.id) : undefined; return x ? { ...it, ...nutriDesdeOferta(x.oferta, x.erp) } : it })
     if (estilo === 'nutriofertas') {
       const d = datos as DatosNutriofertas
+      d.productos = conOfertaErp(d.productos, await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento))
+    }
+    if (tipo === 'destacado') {
+      const d = datos as DatosHojas
       const conOferta = await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento)
-      d.productos = d.productos.map((it) => { const x = it.id != null ? conOferta.get(it.id) : undefined; return x ? { ...it, ...nutriDesdeOferta(x.oferta, x.erp) } : it })
+      d.placas = d.placas.map((p) => ({ ...p, productos: conOfertaErp(p.productos, conOferta) }))
     }
     const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo)
     const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: (await disenoParaNueva(estilo)).id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
