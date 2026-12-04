@@ -25,12 +25,19 @@ export type OfertaErp = {
   dias: string
   sucursales: number[]
   listas: number[]
+  // Medios con que hay que pagar lo que está en oferta («solo efectivo»); vacío = cualquiera. `medios`: «efectivo o transferencia»
+  mediosPago: string[]
+  medios: string
   porVencer: boolean
   productos: AlcanceErp[]
   vencimientos: VencimientoErp[]
 }
 
 export const TEXTO_VENCIMIENTO = 'Hasta agotar stock'
+
+/** «efectivo» → «Pagando en efectivo» (para la pieza); null si vale con cualquier medio. */
+export const textoMedios = (o: Pick<OfertaErp, 'mediosPago' | 'medios'>) =>
+  o.mediosPago.length ? `Pagando en ${o.medios || o.mediosPago.join(' o ').replace(/_/g, ' ')}` : null
 
 const num = (x: unknown) => { const n = Number(x); return Number.isFinite(n) ? n : 0 }
 const entero = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? (x as number) : null)
@@ -64,6 +71,8 @@ export function limpiarRespuesta(json: unknown): OfertaErp[] {
       desde: instante(x.desde), hasta: instante(x.hasta),
       dias: typeof x.dias === 'string' && /^[01]{7}$/.test(x.dias) ? x.dias : '',
       sucursales: ids(x.sucursales), listas: ids(x.listas), porVencer: x.porVencer === true,
+      mediosPago: Array.isArray(x.mediosPago) ? x.mediosPago.filter((m): m is string => typeof m === 'string' && /^[a-z_]{1,30}$/.test(m)) : [],
+      medios: typeof x.medios === 'string' ? x.medios.slice(0, 80) : '',
       productos, vencimientos,
     })
   }
@@ -174,15 +183,18 @@ export function vistaOferta(
   const nombreSuc = (id: number) => sucursales.find((s) => s.id === id)?.nombre ?? `Sucursal ${id}`
   const lugares = (lista: number[]) => (lista.length ? lista.map(nombreSuc).join(', ') : `las ${sucursales.length || 4} sucursales`)
   const partes: string[] = []
+  const medios = o.mediosPago.length ? `solo ${o.medios || o.mediosPago.join(' o ')}` : null
   const venc = o.vencimientos.filter((v) => v.productoId === productoId).sort((a, b) => a.fecha.localeCompare(b.fecha))
   if (o.porVencer && venc.length) {
     const d = diasEntre(hoy, venc[0].fecha)
     partes.push(d <= 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Vence en ${d} días`, lugares([...new Set(venc.map((v) => v.sucursalId))]), 'hasta agotar stock')
+    if (medios) partes.push(medios)
   } else {
     const h = hastaFormosa(o)
     const dias = textoDias(o.dias)
     if (dias) partes.push(dias)
     partes.push(h ? `hasta ${ddmm(h)}` : 'sin fecha de fin', lugares(o.sucursales))
+    if (medios) partes.push(medios)
     if (o.porVencer) partes.push('hasta agotar stock')
   }
   return {
@@ -215,7 +227,7 @@ export function lineaMecanica(o: OfertaErp): string | null {
 export function nutriDesdeOferta(e: OfertaDeProducto, erp: ErpPrecios): { descuento: number; precioFijo: number | null; linea: string | null; presentacion: string | null } {
   const o = e.oferta
   const mecanica = lineaMecanica(o)
-  const linea = [mecanica, o.porVencer ? TEXTO_VENCIMIENTO : null].filter(Boolean).join(' · ') || null
+  const linea = [mecanica, textoMedios(o), o.porVencer ? TEXTO_VENCIMIENTO : null].filter(Boolean).join(' · ') || null
   return {
     descuento: o.tipo === 'porcentaje' ? Math.min(90, Math.max(0, r2(o.porcentaje))) : 0,
     precioFijo: o.tipo === 'precio_fijo' && o.precio > 0 ? r2(o.precio) : null,
@@ -239,6 +251,27 @@ export function filaDesdeOferta(e: OfertaDeProducto, erp: ErpPrecios, granel: bo
   if (unidad == null) return { descuento: 0, cantidadMinima: null, precioFijo: null, origen: 'manual', presentacion }
   const cantidad = o.tipo === 'precio_fijo' ? null : o.tipo === 'segunda_unidad' ? 2 : o.lleva
   return { descuento: null, cantidadMinima: cantidad && cantidad > 1 ? cantidad : null, precioFijo: unidad, origen: 'erp', presentacion }
+}
+
+/**
+ * La aclaración del medio de pago en el texto del posteo de una promo: «💵 Pagando en efectivo: tostadas y avena.»
+ * (una línea por cada medio distinto). Se pone antes del cierre con la tienda y el WhatsApp.
+ */
+export function aclaracionMedios(con: { oferta: OfertaErp; nombre: string }[]): string | null {
+  const grupos = new Map<string, string[]>()
+  for (const x of con) {
+    const t = textoMedios(x.oferta)
+    if (t) grupos.set(t, [...(grupos.get(t) ?? []), x.nombre])
+  }
+  if (!grupos.size) return null
+  const enumerar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0])
+  return [...grupos].map(([t, ns]) => `💵 ${t}: ${enumerar(ns.map((n) => n.toLowerCase()))}.`).join('\n')
+}
+
+export function conAclaracion(posteo: string, aclaracion: string | null): string {
+  if (!aclaracion) return posteo
+  const i = posteo.indexOf('\n🛒')
+  return i >= 0 ? `${posteo.slice(0, i)}\n${aclaracion}${posteo.slice(i)}` : `${posteo}\n${aclaracion}`
 }
 
 /** Vigencia de la promo: desde hoy hasta que termina la primera de sus ofertas (sin fecha de fin, la de Configuración). */
