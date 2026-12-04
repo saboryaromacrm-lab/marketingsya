@@ -68,7 +68,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   useEffect(() => { setGuardados(actual); setAjustes(actual); setPropuesta(null); setVerAntes(false) }, [actual])
 
   // Los diseños nuevos de la IA tienen su propia distribución: sin fondo ni adornos de la base, con sus textos fijos
-  const def = defDe(diseno.base, ajustes.plantilla)
+  const def = defDe(diseno.base, ajustes.plantilla, ajustes.forma)
   const cambiado = JSON.stringify(ajustes) !== JSON.stringify(guardados)
   const cambiar = (p: Partial<Ajustes>) => { setVerVersion(null); setVerAntes(false); setAjustes((a) => ({ ...a, ...p })) }
 

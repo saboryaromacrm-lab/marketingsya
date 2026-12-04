@@ -202,8 +202,8 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
             <div className="opciones-estilo" role="radiogroup" aria-label="Estilo">
               {(Object.keys(ESTILOS) as EstiloCarrusel[]).map((e) => (
                 <button key={e} role="radio" aria-checked={form.estilo === e} className={`opcion-diseno ${form.estilo === e ? 'opcion-diseno-activa' : ''}`} onClick={() => cambiarEstilo(e)}>
-                  <img src={`/interfaz/carrusel-${e}.jpg`} alt="" />
-                  <span>{ESTILOS[e].nombre}</span>
+                  <img src={`/interfaz/carrusel-${e}.jpg?v=20261204`} alt="" />
+                  <span>{ESTILOS[e].nombre}{ESTILOS[e].principal ? <> <span className="chip chip-ok">PRINCIPAL</span></> : null}</span>
                 </button>
               ))}
             </div>

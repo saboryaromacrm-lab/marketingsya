@@ -154,8 +154,9 @@ export async function guardarVersion(id: number, valor: unknown, nota?: string):
   const d = await leer(id)
   if (!d) return { error: 'Ese diseño ya no existe.' }
   if (d.origen === 'original') return { error: ORIGINAL }
-  const nuevos = limpiarAjustes(d.base, valor)
   const actuales = limpiarAjustes(d.base, await ajustesDe(id, d.version))
+  // La forma (distribución) la fija el diseño: lo que venga de la pantalla no la cambia
+  const nuevos = limpiarAjustes(d.base, { ...(valor && typeof valor === 'object' ? valor : {}), forma: actuales.forma })
   if (JSON.stringify(nuevos) === JSON.stringify(actuales)) return { ok: true, version: d.version }
   const numero = await db.transaction(async (tx) => {
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${disenosVersiones.numero}), 0)::int` }).from(disenosVersiones).where(eq(disenosVersiones.disenoId, id))

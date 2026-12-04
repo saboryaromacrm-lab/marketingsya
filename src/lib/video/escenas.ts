@@ -6,7 +6,8 @@
 import { AJUSTE, escaparHtml as e } from '@/lib/piezas/html'
 import { partirWeb } from '@/lib/configuracion-tipos'
 import { factorRitmo, planTiempos, type EscenaTiempo } from './tipos'
-import { aplicarTema, cssTitulos, DEF_BASES, temaDe, type Tema } from '@/lib/disenos/reglas'
+import { aplicarTema, cssTitulos, defDe, formaDe, temaDe, type Tema } from '@/lib/disenos/reglas'
+import { ramas } from '@/lib/carruseles/plantilla-hojas'
 
 export type TemaVideo = 'nutriofertas' | 'recetas' | 'lanzamiento' | 'promo'
 export type PrecioVideo = { texto: string; unidad: string; antes: string | null } | null
@@ -40,6 +41,11 @@ const TEMAS: Record<TemaVideo, { fondo: string; olas: [string, string] | null; a
   promo: { fondo: 'background:#FFFFFF', olas: null, acento: V.naranja, pastilla: V.verde, sello: V.naranja, pincel: null, tituloPortada: '#FFFFFF', alinear: 'left' },
 }
 
+// Forma «hojas» (desde el 04/12/2026, la de entrada en NutriOfertas y Promos): fondo con ramas, sin olas ni cinta,
+// foto sin plato (fundida con el fondo), precio en pastilla naranja y títulos en la letra angosta.
+const NUTRI_HOJAS: (typeof TEMAS)[TemaVideo] = { fondo: 'background:#FCE6CB', olas: null, acento: V.naranja, pastilla: V.oscuro, sello: V.naranja, pincel: null, tituloPortada: V.oscuro, alinear: 'right' }
+const PROMO_HOJAS: (typeof TEMAS)[TemaVideo] = { fondo: 'background:#DBE8C9', olas: null, acento: V.naranja, pastilla: V.oscuro, sello: V.naranja, pincel: null, tituloPortada: V.oscuro, alinear: 'left' }
+
 const HOJITAS = (giro = 1) => `<svg width="60" height="26" viewBox="0 0 60 26" aria-hidden="true"><g fill="#fff"><ellipse cx="18" cy="13" rx="14" ry="6" transform="rotate(${-25 * giro} 18 13)"/><ellipse cx="42" cy="13" rx="14" ry="6" transform="rotate(${25 * giro} 42 13)"/></g></svg>`
 
 function azar(semilla: number) {
@@ -51,8 +57,13 @@ const tiempoDe = (e: EscenaVideo): EscenaTiempo => ({ tipo: e.tipo, items: e.tip
 
 export function htmlVideo(o: OpcionesVideo): { html: string; total: number; omitidas: number } {
   const D = o.diseno ?? temaDe(o.tema)
-  // El flyer liso de promos toma el fondo elegido (los otros fondos se cambian con aplicarTema)
-  const T = o.tema === 'promo' ? { ...TEMAS.promo, fondo: `background:${D.fondo[0]}` } : TEMAS[o.tema]
+  // Forma del diseño: Recetas «papel» se ve como Lanzamiento; NutriOfertas y Promos «hojas», con ramas
+  const forma = formaDe(D)
+  const visual: TemaVideo = o.tema === 'recetas' && forma === 'papel' ? 'lanzamiento' : o.tema
+  const hojas = forma === 'hojas' && (o.tema === 'nutriofertas' || o.tema === 'promo')
+  // El flyer liso de promos y la forma hojas toman el fondo elegido (los otros fondos se cambian con aplicarTema)
+  const T = hojas ? { ...(o.tema === 'promo' ? PROMO_HOJAS : NUTRI_HOJAS), fondo: `background:${D.fondo[0]}` }
+    : o.tema === 'promo' ? { ...TEMAS.promo, fondo: `background:${D.fondo[0]}` } : TEMAS[visual]
   const plan = planTiempos(o.escenas.map(tiempoDe), o.maximo, o.ritmo)
   const escenas = plan.indices.map((i) => o.escenas[i])
   const f = factorRitmo(o.ritmo)
@@ -77,18 +88,24 @@ export function htmlVideo(o: OpcionesVideo): { html: string; total: number; omit
     const v = variante(i)
     const lado: 'der' | 'izq' = v === 2 ? 'izq' : 'der'
     const entrada = i === 0 ? 'animation-duration:.001s' : `animation-name:${v === 2 ? 'desdeDer' : v === 3 ? 'acercar' : 'entrar'};animation-delay:${ini.toFixed(2)}s`
-    const deco = decoracion(o.tema, T, D, lado, i, H, S, d, dur, kt, esc.tipo === 'portada')
-    return `<section class="escena" style="${entrada}">${deco}${url(d)}${logo(d)}${cuerpo(esc, { T, D, tema: o.tema, lado, d, y, px, H, S, dur, kt, qr: o.qr, contacto: o.contacto })}</section>`
+    const deco = hojas ? decoracionHojas(o.tema, D, H, d, i) : decoracion(visual, T, D, lado, i, H, S, d, dur, kt, esc.tipo === 'portada')
+    return `<section class="escena" style="${entrada}">${deco}${url(d)}${logo(d)}${cuerpo(esc, { T, D, tema: visual, hojas, lado, d, y, px, H, S, dur, kt, qr: o.qr, contacto: o.contacto })}</section>`
   })
   const total = Math.round(inicio * 100) / 100
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="pieza-tamano" content="${o.ancho}x${o.alto}"><meta name="video-duracion" content="${total}"><title>Video</title>
-<style>${estilos(o, T, f, D)}</style></head><body>${partes.join('')}
+<style>${estilos(o, T, f, D)}${hojas ? cssHojas(o) : ''}</style></head><body${hojas ? ' class="hojas"' : ''}>${partes.join('')}
 ${o.vista ? RELOJ(total) : ''}${AJUSTE}</body></html>`
   return { html: aplicarTema(html, D), total, omitidas: plan.omitidas }
 }
 
-type Ctx = { T: (typeof TEMAS)[TemaVideo]; D: Tema; tema: TemaVideo; lado: 'der' | 'izq'; d: (x: number) => string; y: (v: number) => number; px: (v: number) => string; H: number; S: number; dur: number; kt: number; qr: string; contacto: OpcionesVideo['contacto'] }
+type Ctx = { T: (typeof TEMAS)[TemaVideo]; D: Tema; tema: TemaVideo; hojas: boolean; lado: 'der' | 'izq'; d: (x: number) => string; y: (v: number) => number; px: (v: number) => string; H: number; S: number; dur: number; kt: number; qr: string; contacto: OpcionesVideo['contacto'] }
+
+function decoracionHojas(tema: TemaVideo, D: Tema, H: number, d: (x: number) => string, i: number): string {
+  // En Promos el título va a la izquierda: la rama de ese lado no va, y el logo verde arriba a la derecha
+  const fondo = ramas(H, D, () => ((i * 7) % 10) / 10, D.fondo[1], tema !== 'promo')
+  return `${fondo ? `<div class="a-fade" style="${d(0)};position:absolute;inset:0">${fondo}</div>` : ''}${tema === 'promo' ? `<img class="logo a-fade" style="${d(0.1)}" src="/marca/circular-verde.svg" alt="">` : ''}`
+}
 
 function decoracion(tema: TemaVideo, T: Ctx['T'], D: Tema, lado: 'der' | 'izq', i: number, H: number, S: number, d: (x: number) => string, dur: number, kt: number, portada: boolean): string {
   if (T.olas) {
@@ -129,7 +146,7 @@ function sello(c: Ctx, texto: string, x: number, top: number, tam: number, t0: n
 /** Un texto fijo del diseño, solo si Lucas lo cambió (si no, el video conserva el suyo). */
 function textoPropio(D: Tema, clave: string): string {
   const t = D.texto(clave)
-  return t && t !== DEF_BASES[D.base].textos.find((x) => x.clave === clave)?.defecto ? t : ''
+  return t && t !== defDe(D.base, null, D.ajustes.forma).textos.find((x) => x.clave === clave)?.defecto ? t : ''
 }
 
 const lineasTitulo = (c: Ctx, lineas: string[], t0: number, tam: number, min: number, color: string, ultimoColor?: string) =>
@@ -140,7 +157,7 @@ function cuerpo(esc: EscenaVideo, c: Ctx): string {
   if (esc.tipo === 'portada') {
     if (c.tema === 'promo') {
       const fotos = (esc.fotos ?? []).filter(Boolean).slice(0, 3) as string[]
-      return `<div class="p-promo">${lineasTitulo(c, esc.titulo, 0.35, 150, 70, '#fff')}</div>
+      return `<div class="p-promo">${c.hojas ? lineasTitulo(c, esc.titulo, 0.35, 170, 70, V.oscuro, V.naranja) : lineasTitulo(c, esc.titulo, 0.35, 150, 70, '#fff')}</div>
 <div class="vigencia a-pop" style="${d(0.8)};top:${y(640)}px">${e(esc.vigencia ?? '')}</div>
 <div class="p-fotos" style="top:${y(900)}px">${fotos.map((ft, i) => `<div class="p-foto a-plato" style="${d(1 + i * 0.18)}"><img src="${e(ft)}" alt=""></div>`).join('')}</div>
 ${esc.texto ? `<div class="p-texto a-fade" style="${d(1.4)};top:${y(1420)}px;font-size:${px(44)}">${e(esc.texto)}</div>` : ''}
@@ -310,6 +327,25 @@ h2{margin:6px 0 0;font-family:Titulos,Georgia,serif;font-style:italic;font-weigh
 @keyframes entrar{from{transform:translateY(100%)}to{transform:none}}
 @keyframes desdeDer{from{transform:translateX(100%)}to{transform:none}}
 @keyframes acercar{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}`
+}
+
+function cssHojas(o: OpcionesVideo): string {
+  const y = (v: number) => Math.round(v * (o.alto / 1920))
+  return `
+@font-face { font-family: Fraunces; src: url('/fuentes/fraunces-latin-italica.woff2') format('woff2'); font-weight: 100 900; font-style: italic; }
+.hojas .columna .linea,.hojas h2,.hojas .c-centro .linea,.hojas .p-promo .linea{font-style:normal;font-weight:800;line-height:.92}
+.hojas .kicker,.hojas .etiqueta{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:800;text-transform:none}
+/* La foto se funde con el fondo: el blanco desaparece (el plato tiene su propia capa por la animación, así que se funde él) */
+.hojas .plato{background:#fff;border:0;box-shadow:none;border-radius:0 !important;overflow:visible;mix-blend-mode:multiply}
+.hojas .foto{padding:4%}
+.hojas .precio,.hojas .fila-precio{background:${V.naranja};font-family:Titulos,Impact,sans-serif;font-weight:800}
+.hojas .oferta{background:${V.oscuro};border-radius:14px;font-family:Titulos,Impact,sans-serif;font-style:normal;font-weight:800;box-shadow:none;transform:rotate(-3deg)}
+.hojas .vigencia{background:${V.oscuro};border-radius:14px;box-shadow:none;font-family:Titulos,Impact,sans-serif;font-weight:800;text-transform:uppercase}
+.hojas .p-promo{top:${y(300)}px}
+.hojas .p-foto{border-radius:40px;border:0}
+.hojas .p-boton{background:${V.naranja}}
+.hojas .sello{box-shadow:none}
+`
 }
 
 /** Vista previa: un reloj mueve todas las animaciones y vuelve a empezar al terminar. */

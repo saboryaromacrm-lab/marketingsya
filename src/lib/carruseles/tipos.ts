@@ -49,11 +49,12 @@ export type DatosHojas = {
 
 export type DatosCarrusel = DatosLanzamiento | DatosNutriofertas | DatosRecetas | DatosHojas
 
-export const ESTILOS: Record<EstiloCarrusel, { nombre: string; descripcion: string }> = {
-  lanzamiento: { nombre: 'Lanzamiento', descripcion: 'Papel y ramita de olivo. Para novedades y la tienda. Hasta 20 productos, sin precio.' },
-  nutriofertas: { nombre: 'NutriOfertas', descripcion: 'Ondas durazno y plato. Un producto por placa con su precio.' },
-  recetas: { nombre: 'Recetas', descripcion: 'Ondas lima. Ingredientes del catálogo, pasos y por qué hace bien.' },
-  hojas: { nombre: 'Hojas y letra grande', descripcion: 'Hojas de fondo y títulos enormes. Uno o tres productos por placa, con precio o sin.' },
+// En este orden en los selectores: Hojas y Lanzamiento son los principales (pedido de Lucas, 04/12/2026)
+export const ESTILOS: Record<EstiloCarrusel, { nombre: string; descripcion: string; principal?: boolean }> = {
+  hojas: { nombre: 'Hojas y letra grande', descripcion: 'Hojas de fondo y títulos enormes. Uno o tres productos por placa, con precio o sin.', principal: true },
+  lanzamiento: { nombre: 'Lanzamiento', descripcion: 'Papel y ramita de olivo. Para novedades y la tienda. Hasta 20 productos, sin precio.', principal: true },
+  nutriofertas: { nombre: 'NutriOfertas', descripcion: 'Como Hojas, en durazno: un producto por placa con su precio grande y el descuento.' },
+  recetas: { nombre: 'Recetas', descripcion: 'Como Lanzamiento: papel y ramita, ingredientes del catálogo, pasos y por qué hace bien.' },
 }
 
 // Instagram, publicando por la API, acepta hasta 10 imágenes por carrusel: con la portada y el cierre quedan 8 placas

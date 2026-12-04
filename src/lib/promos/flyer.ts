@@ -3,9 +3,10 @@
 // Las alturas salen de ALTO (calculo.ts), así la paginación es exacta. Con pocos productos
 // las filas crecen (escalaDePlaca) y los textos largos se achican solos hasta entrar, sin «…».
 
-import { ALTO, altoEscalado, escalaDePlaca, MEDIDAS, POR_LINEA, type Formato } from './calculo'
+import { ALTO, altoEscalado, claveCabeza, escalaDePlaca, MEDIDAS, POR_LINEA, type Formato } from './calculo'
 import { AJUSTE, escaparHtml as e, PALETA } from '@/lib/piezas/html'
-import { aplicarTema, cssTitulos, type Tema } from '@/lib/disenos/reglas'
+import { aplicarTema, cssTitulos, FONDOS, formaDe, type Tema } from '@/lib/disenos/reglas'
+import { ramas } from '@/lib/carruseles/plantilla-hojas'
 
 export type ItemFlyer = {
   nombre: string
@@ -50,13 +51,37 @@ function cuadroPrecio(item: ItemFlyer, rotulo: string, conAntes = false) {
   return `${antes}<div class="precio"><div>${e(rotulo)}</div><b ${aj(22)}>${item.desde ? '<span class="desde">desde</span>' : ''}${e(item.precio)}</b>${item.unidad ? `<small>${e(item.unidad)}</small>` : ''}</div>`
 }
 
+// Forma «hojas» (desde el 04/12/2026, la de entrada): precio en pastilla naranja con la letra de los títulos
+function precioHojas(item: ItemFlyer, rotulo: string | null, conAntes = false) {
+  const antes = conAntes && item.antes ? `<div class="antes">antes <s>${e(item.antes)}</s></div>` : ''
+  const r = rotulo ? `<div class="rotulo">${e(rotulo)}</div>` : ''
+  if (!item.precio) return `${antes}${r}<div class="pastilla"><b class="sin-precio">Consultar</b></div>`
+  return `${antes}${r}<div class="pastilla"><b ${aj(22)}>${item.desde ? '<span class="desde">desde</span>' : ''}${e(item.precio)}</b></div>${item.unidad ? `<small class="unidad">${e(item.unidad)}</small>` : ''}`
+}
+
+const esHojas = (d: { tema: Tema }) => formaDe(d.tema) === 'hojas'
+
+/** Título en dos renglones parejos («/» corta donde quiere Lucas); el último va en naranja. */
+export function dosRenglones(t: string): string[] {
+  if (t.includes('/')) return t.split('/').map((x) => x.trim()).filter(Boolean).slice(0, 2)
+  const p = t.trim().split(/\s+/)
+  if (p.length < 2) return [t.trim()]
+  let mejor = 1
+  for (let i = 1; i < p.length; i++) {
+    const a = p.slice(0, i).join(' ').length, b = p.slice(i).join(' ').length
+    const m = p.slice(0, mejor).join(' ').length, n = p.slice(mejor).join(' ').length
+    if (Math.max(a, b) < Math.max(m, n)) mejor = i
+  }
+  return [p.slice(0, mejor).join(' '), p.slice(mejor).join(' ')]
+}
+
 const nombreYMedida = (nombre: string, tam: string | null, clase: string, min: number, lineas: number) =>
   `<div class="${clase}" ${aj(min, lineas)}>${e(nombre)}</div>${tam ? `<div class="medida">${e(tam)}</div>` : ''}`
 
 // «3 × $ 2.300» no entra con la letra de «-10%»: las etiquetas largas empiezan más chicas
 const claseOferta = (t: string) => (t.length > 9 ? 'oferta oferta-larga' : 'oferta')
 
-function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string): string {
+function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string, hojas: boolean): string {
   if (b.tipo === 'grupo') {
     const cols = b.items
       .map((it) => `<div class="col">${caja(it)}<div class="texto-col"><div class="nombre-col" ${aj(18, 4)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${it.unidad ? `<small>${e(it.unidad)}</small>` : ''}</div></div>`)
@@ -67,10 +92,22 @@ function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string): string {
   const variantes = b.tipo === 'variantes' && b.variantes.length
     ? `<div class="variantes">${b.variantes.slice(0, 4).map((v) => `<span ${aj(18)}>${e(v)}</span>`).join('')}${b.variantes.length > 4 ? `<span>y ${b.variantes.length - 4} más</span>` : ''}</div>`
     : ''
-  return `<div class="fila">${caja(b.item)}<div class="centro">${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${cuadroPrecio(b.item, rotulo)}</div></div>`
+  return `<div class="fila">${caja(b.item)}<div class="centro">${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${hojas ? precioHojas(b.item, null) : cuadroPrecio(b.item, rotulo)}</div></div>`
+}
+
+function cabezaHojas(d: DatosFlyer) {
+  const r = dosRenglones(d.titulo)
+  // Las ramas salen del lado de la cabeza que queda libre (en la 1 el título va a la izquierda)
+  const fondo = ramas(MEDIDAS[d.formato].alto, d.tema, () => 0.5, FONDOS.hojas.verdeClaro.colores[1], d.diseno === '2')
+  if (d.diseno === '2') {
+    return `${fondo}<div class="cabeza-h2"><div class="cartel"><img src="/marca/circular-blanco.svg" alt="Sabor y Aroma"><h1 ${aj(44)}>${e(r[0])}${r[1] ? ` <span class="acento">${e(r[1])}</span>` : ''}</h1></div><div class="vigencia-h2" ${aj(26)}>${e(d.vigencia.toLowerCase())}</div></div>`
+  }
+  // Título y fecha juntos, centrados en el alto de la cabeza (con un título de un renglón no queda hueco)
+  return `${fondo}<div class="cabeza-h1"><img class="logo-h1" src="/marca/circular-verde.svg" alt="Sabor y Aroma"><div class="titulo-h1"><h1 ${aj(56, 2)}>${r.map((x, i) => (i === r.length - 1 && r.length > 1 ? `<span class="acento">${e(x)}</span>` : e(x))).join('<br>')}</h1><div><span class="vigencia-h1" ${aj(26)}>${e(d.vigencia)}</span></div></div></div>`
 }
 
 function cabeza(d: DatosFlyer) {
+  if (esHojas(d)) return cabezaHojas(d)
   const fecha = `<div class="fecha">${CALENDARIO}${e(d.vigencia)}</div>`
   if (d.diseno === '2') {
     return `<div class="cabeza2"><div class="cinta2"><img src="/marca/circular-blanco.svg" alt="Sabor y Aroma"><h1 ${aj(44)}>${e(d.titulo)}</h1></div>${fecha}</div>`
@@ -86,6 +123,9 @@ function cabeza(d: DatosFlyer) {
 }
 
 function pie(d: DatosFlyer) {
+  if (d.diseno === '2' && esHojas(d)) {
+    return `<div class="pie2 pie-h2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${e(d.contacto.web)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
+  }
   if (d.diseno === '2') {
     return `<div class="pie2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${e(d.contacto.web)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
   }
@@ -99,8 +139,9 @@ function uno(d: DatosFlyer) {
   const nombre = b.tipo === 'grupo' ? `${b.titulo} ${item.nombre}` : b.nombre
   const tam = b.tipo === 'grupo' ? item.tam : b.tam
   // Ocupa todo el alto entre la cabeza y el pie, centrado (sin hueco abajo)
-  const alto = MEDIDAS.uno.alto - ALTO.cabeza[d.diseno] - ALTO.pie
-  return `<div class="uno" style="height:${alto}px">${caja(item, 'caja-grande')}<div class="texto-grande">${nombreYMedida(nombre, tam, 'nombre-grande', 34, 2)}</div><div class="fila-precio"><div class="${claseOferta(b.oferta)}" ${aj(40)}>${e(b.oferta)}</div><div class="cuadro-uno">${cuadroPrecio(item, d.tema.texto('rotuloPrecio'), true)}</div></div></div>`
+  const alto = MEDIDAS.uno.alto - ALTO.cabeza[claveCabeza(d.diseno, formaDe(d.tema))] - ALTO.pie
+  const precio = esHojas(d) ? precioHojas(item, d.tema.texto('rotuloPrecio'), true) : cuadroPrecio(item, d.tema.texto('rotuloPrecio'), true)
+  return `<div class="uno" style="height:${alto}px">${caja(item, 'caja-grande')}<div class="texto-grande">${nombreYMedida(nombre, tam, 'nombre-grande', 34, 2)}</div><div class="fila-precio"><div class="${claseOferta(b.oferta)}" ${aj(40)}>${e(b.oferta)}</div><div class="cuadro-uno">${precio}</div></div></div>`
 }
 
 
@@ -111,14 +152,14 @@ export function htmlFlyer(d: DatosFlyer): string {
   if (d.formato === 'uno') cuerpo = uno(d)
   else {
     const medidas = d.bloques.map((b) => ({ grupo: b.tipo === 'grupo', lineas: b.tipo === 'grupo' ? Math.ceil(b.items.length / POR_LINEA) : 1 }))
-    const { k, arriba, entre } = escalaDePlaca(medidas, d.formato, d.diseno)
+    const { k, arriba, entre } = escalaDePlaca(medidas, d.formato, claveCabeza(d.diseno, formaDe(d.tema)))
     // Los textos crecen menos que las fotos, para que nada quede apretado
     const kt = Math.min(k, 1.3)
     const kn = Math.min(k, 1.15) // nombre y columna del precio: crecen poco, así el nombre tiene lugar
     const vars = `--k:${k};--kt:${kt};--kn:${kn};--alto-fila:${altoEscalado({ grupo: false, lineas: 1 }, k)}px;--alto-linea:${Math.round(ALTO.grupoLinea * k)}px`
-    cuerpo = `<div class="lista" style="${vars};padding-top:${arriba}px;gap:${entre}px">${d.bloques.map((b) => bloqueHtml(b, k, d.tema.texto('rotuloPrecio'))).join('')}</div>`
+    cuerpo = `<div class="lista" style="${vars};padding-top:${arriba}px;gap:${entre}px">${d.bloques.map((b) => bloqueHtml(b, k, d.tema.texto('rotuloPrecio'), esHojas(d))).join('')}</div>`
   }
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Promo</title><style>${css(alto, d.tema)}</style></head><body class="d${d.diseno}">
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Promo</title><style>${css(alto, d.tema)}${esHojas(d) ? cssHojas(d.tema) : ''}</style></head><body class="d${d.diseno}${esHojas(d) ? ' hojas' : ''}">
 ${d.borrador ? '<span class="borrador">VISTA PREVIA</span>' : ''}${d.paginas > 1 ? `<span class="numero">${d.pagina}/${d.paginas}</span>` : ''}
 ${cabeza(d)}${cuerpo}${pie(d)}${AJUSTE}</body></html>`
   // Los adornos de la biblioteca van por formato (historia, feed y uno por producto tienen otra medida)
@@ -209,5 +250,72 @@ body { background: ${T.fondo[0]}; font-family: 'Nunito', sans-serif; color: #172
 .pie2 { position: absolute; left: 0; right: 0; bottom: 0; height: ${ALTO.pie}px; background: ${P.verde}; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; }
 .pie2 img { height: 66px; width: auto; }
 .pie2 .datos { display: grid; gap: 2px; text-align: right; font: 900 24px/1.2 Nunito; }
+`
+}
+
+// Forma «hojas»: verde claro con ramas, títulos y precios en la letra angosta, nombres en Nunito, tarjetas blancas sin borde.
+// Va después del CSS de siempre y lo pisa (las medidas de ALTO no cambian: la paginación sigue siendo exacta).
+function cssHojas(T: Tema) {
+  const V = { oscuro: '#0b3b2e', verde: '#137a52', naranja: '#ff8f00', gris: '#3e564c' }
+  return `
+@font-face { font-family: 'Fraunces'; src: url('/fuentes/fraunces-latin-italica.woff2') format('woff2'); font-weight: 100 900; font-style: italic; }
+body.hojas { color: ${V.oscuro}; }
+.hojas svg[aria-hidden] { z-index: 0; }
+.hojas .cabeza-h1, .hojas .cabeza-h2 { position: relative; z-index: 2; }
+.cabeza-h1 { height: ${ALTO.cabeza.h1}px; }
+.logo-h1 { position: absolute; right: 56px; top: 46px; width: 170px; height: 150px; object-fit: contain; }
+.titulo-h1 { position: absolute; left: 60px; top: 24px; bottom: 18px; width: 740px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.cabeza-h1 h1 { width: 740px; font: 800 ${T.t(118)}px/0.9 Titulos, Impact, sans-serif; color: ${V.oscuro}; white-space: nowrap; overflow: hidden; }
+.acento { color: ${V.naranja}; }
+.vigencia-h1 { display: inline-block; max-width: 740px; padding: 10px 26px 4px; border-radius: 12px; background: ${V.oscuro}; color: #fff; font: 800 44px/0.95 Titulos, Impact, sans-serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.cabeza-h2 { height: ${ALTO.cabeza.h2}px; }
+.cartel { position: absolute; left: 50px; right: 50px; top: 36px; height: 170px; padding: 0 30px; border-radius: 26px; border: 7px solid ${V.naranja}; background: ${V.oscuro}; display: flex; align-items: center; justify-content: center; gap: 26px; }
+.cartel img { height: 120px; width: auto; flex: none; }
+.cartel h1 { min-width: 0; font: 800 ${T.t(86)}px/0.95 Titulos, Impact, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; }
+.vigencia-h2 { position: absolute; left: 60px; right: 60px; top: 214px; text-align: center; font: italic 800 48px/1.15 Fraunces, serif; color: ${V.verde}; white-space: nowrap; overflow: hidden; }
+.hojas .lista { padding: 0 34px; position: relative; z-index: 1; }
+.hojas .fila { border: 0; border-radius: 34px; box-shadow: 0 10px 24px rgba(11,59,46,.10); padding: 14px 26px 14px 14px; grid-template-columns: calc(230px * var(--kt, 1)) minmax(0,1fr) calc(290px * var(--kn, 1)); gap: 22px; }
+.hojas .divisor { display: none; }
+.hojas .caja { background: transparent; }
+.hojas .fila .caja { height: calc(var(--alto-fila) - 28px); }
+.hojas .nombre { font: 900 calc(38px * var(--kn, 1))/1.06 Nunito, sans-serif; text-transform: none; color: ${V.oscuro}; }
+.hojas .medida { font: 800 calc(26px * var(--kt, 1)) Nunito; color: ${V.verde}; }
+.hojas .texto-grande .medida { font-size: 34px; }
+.hojas .variantes { color: ${V.gris}; }
+.hojas .lado { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.hojas .cuadro-uno { grid-template-columns: minmax(0, 1fr); }
+.hojas .oferta { background: ${V.oscuro}; border: 0; border-radius: 12px; padding: 8px 22px 2px; transform: rotate(-3deg); font: 800 calc(54px * var(--kt, 1))/0.95 Titulos, Impact, sans-serif; text-transform: uppercase; }
+.hojas .oferta-larga { font-size: calc(40px * var(--kt, 1)); }
+.hojas .rotulo { font: 800 calc(24px * var(--kt, 1)) Titulos, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: ${V.verde}; }
+.pastilla { max-width: 100%; padding: 10px 26px 4px; border-radius: 999px; background: ${V.naranja}; color: #fff; text-align: center; }
+.pastilla b { display: block; font: 800 calc(${T.p(66)}px * var(--kt, 1))/1 Titulos, Impact, sans-serif; white-space: nowrap; overflow: hidden; }
+.pastilla b.sin-precio { font-size: 40px; }
+.pastilla .desde { font-size: .42em; vertical-align: .5em; margin-right: 6px; }
+.hojas .unidad { font: 800 max(20px, calc(22px * var(--kt, 1))) Nunito; color: ${V.gris}; }
+.hojas .antes { font: 800 30px Nunito; color: ${V.gris}; }
+.hojas .grupo { border: 0; border-radius: 34px; box-shadow: 0 10px 24px rgba(11,59,46,.10); }
+.hojas .pestana { background: ${V.verde}; border: 0; border-radius: 12px; font: 800 36px/1.05 Titulos, Impact, sans-serif; padding: 8px 26px 2px; }
+.hojas .grupo .oferta { font-size: 46px; }
+.hojas .grupo .oferta-larga { font-size: 34px; }
+.hojas .col { border-left: 3px solid #e1e8da; }
+.hojas .col:nth-child(4n+1) { border-left: 0; }
+.hojas .nombre-col { font: 900 calc(24px * var(--kt, 1))/1.08 Nunito, sans-serif; text-transform: none; color: ${V.oscuro}; }
+.hojas .tam { color: ${V.verde}; }
+.hojas .pildora { border-radius: 999px; padding: 8px 8px 2px; }
+.hojas .pildora b { font: 800 calc(${T.p(40)}px * var(--kt, 1))/1 Titulos, Impact, sans-serif; }
+.hojas .pildora small { font-size: max(20px, calc(18px * var(--kt, 1))); line-height: 1.1; padding-bottom: 2px; }
+.hojas .uno { position: relative; z-index: 1; }
+/* La cabeza de la forma hojas es más alta: la foto se achica para que el precio y su unidad no toquen el pie */
+.hojas .uno { gap: 12px; }
+.hojas .caja-grande { width: 580px; height: 450px; border: 0; background: #fff; box-shadow: 0 14px 30px rgba(11,59,46,.12); }
+.hojas .caja-grande img { height: 88%; }
+.hojas .nombre-grande { font: 900 ${T.t(54)}px/1.08 Nunito, sans-serif; text-transform: none; }
+.hojas .fila-precio .oferta { font-size: 84px; padding: 14px 34px 6px; }
+.hojas .fila-precio .oferta-larga { font-size: 60px; }
+.hojas .cuadro-uno .pastilla b { font-size: ${T.p(100)}px; }
+.hojas .cuadro-uno .unidad { font-size: 28px; }
+.hojas .pie { background: ${V.oscuro}; gap: 26px; font-size: 26px; }
+.pie-h2 { background: ${V.oscuro}; border-top: 7px solid ${V.naranja}; }
+.pie-h2 img { height: 62px; }
 `
 }
