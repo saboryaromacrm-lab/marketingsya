@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicaALista, cartelOferta, elegirOferta, filaDesdeOferta, idsConOferta, limpiarRespuesta, nutriDesdeOferta, ofertasPorProducto,
+  aclaracionMedios, aplicaALista, cartelOferta, conAclaracion, elegirOferta, filaDesdeOferta, idsConOferta, limpiarRespuesta, nutriDesdeOferta, ofertasPorProducto,
   precioUnitario, textoDias, vigenciaPromo, vistaOferta, type OfertaErp,
 } from '../reglas'
 import { precioPromo } from '@/lib/promos/calculo'
@@ -19,7 +19,7 @@ const sucursales = [{ id: 1, nombre: 'Distribuidora' }, { id: 2, nombre: 'Expres
 
 const of = (o: Partial<OfertaErp>): OfertaErp => ({
   id: 1, nombre: 'Oferta', tipo: 'porcentaje', porcentaje: 25, precio: 0, lleva: 0, paga: 0, desde: null, hasta: '2026-12-16T02:59:00.000Z',
-  dias: '', sucursales: [], listas: [], porVencer: false, productos: [{ productoId: 10, presentacionId: null }], vencimientos: [], ...o,
+  dias: '', sucursales: [], listas: [], mediosPago: [], medios: '', porVencer: false, productos: [{ productoId: 10, presentacionId: null }], vencimientos: [], ...o,
 })
 
 describe('ofertas del ERP: lo que responde', () => {
@@ -98,6 +98,32 @@ describe('ofertas del ERP: qué se muestra', () => {
     const suelto = { oferta: of({ id: 4, tipo: 'precio_fijo', precio: 7380 }), presentacionId: null }
     expect(elegirOferta([kg, suelto], granel, true, 3)!.oferta.id).toBe(4)
     expect(elegirOferta(undefined, envasado, false, 3)).toBeNull()
+  })
+})
+
+describe('ofertas del ERP: solo con un medio de pago', () => {
+  const efectivo = { mediosPago: ['efectivo'], medios: 'efectivo' }
+  it('la tarjeta y la línea de NutriOfertas lo aclaran', () => {
+    expect(vistaOferta({ oferta: of({ ...efectivo, tipo: 'pack', lleva: 6, precio: 12000 }), presentacionId: null }, 10, envasado, false, 3, sucursales, '2026-12-03').linea)
+      .toBe('hasta 15/12 · las 4 sucursales · solo efectivo')
+    expect(nutriDesdeOferta({ oferta: of({ ...efectivo, tipo: 'pack', lleva: 6, precio: 12000 }), presentacionId: null }, envasado).linea).toBe('6 por $ 12.000 · Pagando en efectivo')
+    expect(nutriDesdeOferta({ oferta: of({ mediosPago: ['efectivo', 'transferencia'], medios: 'efectivo o transferencia', porVencer: true }), presentacionId: null }, envasado).linea)
+      .toBe('Pagando en efectivo o transferencia · Hasta agotar stock')
+  })
+  it('Promo: una línea en el posteo antes del cierre, por medio', () => {
+    const a = aclaracionMedios([
+      { oferta: of({ ...efectivo }), nombre: 'Tostadas Riera' },
+      { oferta: of({}), nombre: 'Avena' },
+      { oferta: of({ ...efectivo }), nombre: 'Tostado de arroz' },
+    ])
+    expect(a).toBe('💵 Pagando en efectivo: tostadas riera y tostado de arroz.')
+    expect(conAclaracion('🧡 PROMO\nx.\n🛒 tienda\n#tags', a)).toBe('🧡 PROMO\nx.\n💵 Pagando en efectivo: tostadas riera y tostado de arroz.\n🛒 tienda\n#tags')
+    expect(aclaracionMedios([{ oferta: of({}), nombre: 'Avena' }])).toBeNull()
+  })
+  it('lo que manda el ERP se valida', () => {
+    const [o] = limpiarRespuesta({ ofertas: [{ ...of({}), mediosPago: ['efectivo', 3, '<x>'], medios: 'efectivo' }] })
+    expect(o.mediosPago).toEqual(['efectivo'])
+    expect(limpiarRespuesta({ ofertas: [{ ...of({}), mediosPago: undefined, medios: undefined }] })[0]).toMatchObject({ mediosPago: [], medios: '' })
   })
 })
 

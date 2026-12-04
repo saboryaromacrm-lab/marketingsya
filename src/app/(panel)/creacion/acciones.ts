@@ -18,7 +18,9 @@ import * as asesor from '@/lib/ia/asesor'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { contextoOfertas, listaParaPiezas } from '@/lib/catalogo/lista-piezas'
 import { leerOfertasErp } from '@/lib/ofertas-erp/leer'
-import { elegirOferta, filaDesdeOferta, nutriDesdeOferta, ofertasPorProducto, TEXTO_VENCIMIENTO, vigenciaPromo, type OfertaDeProducto } from '@/lib/ofertas-erp/reglas'
+import { aclaracionMedios, conAclaracion, elegirOferta, filaDesdeOferta, nutriDesdeOferta, ofertasPorProducto, TEXTO_VENCIMIENTO, vigenciaPromo, type OfertaDeProducto } from '@/lib/ofertas-erp/reglas'
+import { textoPosteo } from '@/lib/carruseles/textos'
+import { textoVigencia } from '@/lib/promos/fechas'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { leerFiltrosLista, parametrosLista, tipoDe, TOPE_POR_TIPO, type FiltrosLista } from '@/lib/catalogo/lista-piezas-reglas'
 import { aplicarSeleccion } from '@/lib/seleccion'
@@ -28,7 +30,7 @@ const { carruseles, promos, promoFilas, seleccion, productos } = esquema
 
 export type TipoNueva = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas'
 
-type ConOferta = { oferta: OfertaDeProducto; erp: ProductoNormalizado; granel: boolean }
+type ConOferta = { oferta: OfertaDeProducto; erp: ProductoNormalizado; granel: boolean; nombre: string }
 
 /**
  * La oferta vigente del ERP de cada producto elegido (la que se mostró en la lista), leída en vivo al crear la pieza.
@@ -41,11 +43,11 @@ async function ofertasDeElegidos(ids: number[], listaId: number, conVencimiento:
   const porProducto = ofertasPorProducto(ofertas, listaId, conVencimiento)
   const conAlguna = ids.filter((id) => porProducto.has(id))
   if (!conAlguna.length) return r
-  const filas = await db.select({ id: productos.id, erp: productos.erp, tipo: productos.tipo }).from(productos).where(inArray(productos.id, conAlguna))
+  const filas = await db.select({ id: productos.id, erp: productos.erp, tipo: productos.tipo, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})` }).from(productos).where(inArray(productos.id, conAlguna))
   for (const p of filas) {
     const granel = p.tipo === 'granel'
     const oferta = elegirOferta(porProducto.get(p.id), p.erp, granel, listaId)
-    if (oferta) r.set(p.id, { oferta, erp: p.erp, granel })
+    if (oferta) r.set(p.id, { oferta, erp: p.erp, granel, nombre: p.nombre })
   }
   return r
 }
@@ -79,8 +81,17 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     const usadas = [...conOferta.values()].map((x) => x.oferta.oferta)
     const vigencia = usadas.length ? vigenciaPromo(usadas, hoy, sumarDias(hoy, config.piezas.vigenciaDias)) : { desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias) }
     const titulo = usadas.length && usadas.every((o) => o.porVencer) ? TEXTO_VENCIMIENTO.toUpperCase() : undefined
+    // Ofertas «solo en efectivo»: el texto del posteo lo aclara (el automático con una línea más; Lucas lo puede cambiar)
+    const aclaracion = aclaracionMedios([...conOferta.values()].map((x) => ({ oferta: x.oferta.oferta, nombre: x.nombre })))
+    let posteo: string | null = null
+    if (aclaracion) {
+      const nombres = (await db.select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})` }).from(productos).where(inArray(productos.id, filas.flatMap((x) => x.productos.map((p) => p.id)))))
+      const porId = new Map(nombres.map((n) => [n.id, n.nombre]))
+      const ids = [...new Set(filas.flatMap((x) => x.productos.map((p) => p.id)))]
+      posteo = conAclaracion(textoPosteo('promo', { titulo: titulo ?? 'PROMOCIONES', bajada: textoVigencia(vigencia.desde, vigencia.hasta).toLowerCase(), productos: ids.slice(0, 8).map((id) => porId.get(id)).filter((x): x is string => !!x), contacto: config.contacto, hashtags: config.ia.hashtags }), aclaracion)
+    }
     const [{ id }] = await db.insert(promos).values({
-      ...vigencia, ...(titulo ? { titulo } : {}), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
+      ...vigencia, ...(titulo ? { titulo } : {}), ...(posteo ? { textoPosteo: posteo } : {}), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
       formatos: { historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed },
     }).returning({ id: promos.id })
     await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))

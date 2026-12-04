@@ -642,7 +642,12 @@ Poner contador visible y corte automático al llegar al tope.
       suma «Hasta agotar stock» a la línea; el fraccionado de la oferta queda elegido.
     - Promo: el % como «-25%»; precio especial, 3×2, 2.ª unidad y pack como fila del ERP («3 × $ 3.260», el total de la cantidad). Vigencia desde
       hoy hasta que termina la primera oferta; si son todas de vencimiento, título «HASTA AGOTAR STOCK».
-  - Pruebas: 11 de reglas (`ofertas-erp/__tests__/reglas.test.ts`), las de la lista y una de punta a punta (41 de 41) con un servidor que imita al ERP.
+  - **Solo con un medio de pago** (04/12/2026; en el ERP cualquier mecánica puede ser «solo en efectivo», campo `mediosPago`/`medios`):
+    la tarjeta dice «solo efectivo» en su línea; en NutriOfertas y Producto destacado la línea chica suma «Pagando en efectivo» (editable);
+    en Promo el flyer no lo dice y va en el texto del posteo («💵 Pagando en efectivo: …», antes de la línea de la tienda).
+  - La ruta del ERP está en producción desde el 04/12/2026 (crm-api PR #1). De las ~120 ofertas reales casi todas son de vencimiento
+    (precio especial por sucursal): solo se ven tildando «Mostrar las de vencimiento».
+  - Pruebas: 14 de reglas (`ofertas-erp/__tests__/reglas.test.ts`), las de la lista y una de punta a punta (42 de 42) con un servidor que imita al ERP.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
