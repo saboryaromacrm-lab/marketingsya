@@ -8,6 +8,7 @@ import { detalleBase, pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
 import { hojasIA } from './plantilla-ia-hojas'
 import { precioMecanica } from './mecanica'
+import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
 import { qrContacto } from '@/lib/piezas/qr'
@@ -105,7 +106,8 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     productos: c.productos,
     semilla: c.carrusel.id * 7919,
     precio: (it) => precioNutri(it.id != null ? c.productos.get(it.id) : undefined, it, c.carrusel.listaId),
-    contacto: c.contacto,
+    // Sin cierre (sin QR), el pie de las placas lleva el link de la oferta en lugar de la tienda
+    contacto: c.datos.extremos?.cierre === false && (c.contacto as ContactoPieza).enlace ? { ...c.contacto, web: (c.contacto as ContactoPieza).enlace! } : c.contacto,
     qr: qrContacto(c.contacto),
     tema: c.tema,
   }
