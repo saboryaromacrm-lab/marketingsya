@@ -17,6 +17,7 @@ import { esFecha, hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { leerConfig } from '@/lib/configuracion'
 import { ANIMACION_INICIAL, limpiarAnimacion } from '@/lib/video/tipos'
 import { formatosNuevaPromo } from '@/lib/video/formatos'
+import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
 const { promos, promoFilas, seleccion, listas, productos } = esquema
 const MAX_FILAS = 60
@@ -145,6 +146,7 @@ export async function borrarPromo(id: number): Promise<{ error: string }> {
 }
 
 export async function exportarPromo(id: number): Promise<Resultado<{ exportacionId: number; placas: number }>> {
+  await asegurarEnlace('promo', id) // si el ERP no había dado el link medible, se pide de nuevo
   const d = await cargarPromo(id)
   if (!d) return { error: 'Esa promo ya no existe.' }
   // Nunca sale una placa con «Sin foto»

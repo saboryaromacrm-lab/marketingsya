@@ -149,6 +149,25 @@ Así se hizo el 20/11/2026 (Meta cambia seguido los nombres de los menús).
   Todo queda en el volumen de Dokploy (`/data/media/videos`): no hace falta configurar nada.
 - Un video propio de 20 segundos con apertura, franjas y cierre tarda alrededor de 1 minuto en armarse.
 
+## 9. Link directo a la oferta (una vez)
+
+Las piezas armadas con ofertas del ERP llevan un link a la tienda con solo esas ofertas. Para que ese link sea **medible**
+(corto, `tiendaonline.saboryaroma.com/l/ab3k9x`, con visitas, carritos y pedidos en ERP › Web › Links medibles), el ERP y la
+plataforma comparten una clave. Sin la clave todo anda igual, con el link directo largo (`…/tienda?ofertas=25`).
+
+1. Inventá una clave en tu computadora (no la mandes por chat ni por mail):
+
+   ```bash
+   openssl rand -hex 24
+   ```
+
+2. En Dokploy, en el servicio del **ERP** (crm-api) › Environment, sumá `MARKETING_CLAVE_LINKS=<la clave>` y publicá.
+3. En Dokploy, en este servicio (**marketing**) › Environment, sumá `ERP_CLAVE_LINKS=<la misma clave>` y publicá.
+4. Abrí cualquier pieza armada con ofertas: el cuadro «Link de la pieza» tiene que decir «Link medible del ERP». Si dice que
+   falta la clave o que el ERP no la aceptó, revisá que sea la misma en los dos lados; «Reintentar» lo pide de nuevo.
+
+Si algún día cambia la dirección del ERP, `LINKS_URL` permite apuntar a otra (de entrada es la del catálogo + `/links`).
+
 ## Si te olvidás el PIN
 
 1. En Dokploy › Environment agregá `REINICIAR_CLAVE=si` y apretá **Deploy**.

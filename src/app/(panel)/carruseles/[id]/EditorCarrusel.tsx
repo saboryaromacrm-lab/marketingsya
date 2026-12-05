@@ -21,11 +21,13 @@ import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, repartoNutri,
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
 import { imagenMini } from '@/lib/miniaturas'
+import { CuadroEnlace } from '@/app/(panel)/creacion/enlace/CuadroEnlace'
+import type { VistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 
 type Form = { titulo: string; estilo: EstiloCarrusel; listaId: number; datos: DatosCarrusel; textoPosteo: string | null; formatos: FormatosCarrusel; animacion: AnimacionPieza }
 type PlacaVista = { numero: number; nombre: string; ruta: string }
 type Info = Record<number, InfoCarrusel>
-type Props = { id: number; inicial: Form; infoInicial: Info; placasIniciales: PlacaVista[]; listas: { id: number; nombre: string }[]; exportacionInicial: Exportacion; elegidos: number; contacto: ContactoTexto; hashtags: string[]; ia: DisponibilidadIA; musica: Tema[]; diseno: DisenoDePieza | null }
+type Props = { id: number; inicial: Form; infoInicial: Info; placasIniciales: PlacaVista[]; listas: { id: number; nombre: string }[]; exportacionInicial: Exportacion; elegidos: number; contacto: ContactoTexto; enlace: VistaEnlace; hashtags: string[]; ia: DisponibilidadIA; musica: Tema[]; diseno: DisenoDePieza | null }
 type Ruta = (string | number)[]
 
 /** Copia con un cambio en la ruta indicada (sin tocar el original). */
@@ -82,8 +84,10 @@ function revisar(f: Form, info: Info): { bloquean: string[]; avisos: string[] } 
   return { bloquean, avisos }
 }
 
-export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, contacto, hashtags, ia, musica, diseno }: Props) {
+export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, contacto: contactoInicial, enlace, hashtags, ia, musica, diseno }: Props) {
   const [form, setForm] = useState(inicial)
+  // El contacto de la pieza, con su link (cambia desde el cuadro «Link de la pieza»)
+  const [contacto, setContacto] = useState(contactoInicial)
   const [info, setInfo] = useState(infoInicial)
   const [placas, setPlacas] = useState(placasIniciales)
   const [elegida, setElegida] = useState(0)
@@ -316,6 +320,11 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
               <PanelPlaca key={`${form.estilo}-${placa.clave}`} form={form} info={info} clave={placa.clave} set={set} elegir={elegirProducto} irA={setElegida} indice={indice} />
             </div>
           )}
+          <CuadroEnlace tipo="carrusel" id={id} inicial={enlace} productoIds={ids} antes={guardarYa} alCambiar={(v) => {
+            setContacto(v.contacto)
+            if (v.textoPosteo !== undefined) setForm((f) => (f.textoPosteo === v.textoPosteo ? f : { ...f, textoPosteo: v.textoPosteo ?? null }))
+            setVersion((x) => x + 1)
+          }} />
           <div className="tarjeta panel-posteo">
             <span className="rotulo-columna">Texto del posteo</span>
             <textarea className="input area" rows={7} value={form.textoPosteo ?? auto} onChange={(e) => setForm((f) => ({ ...f, textoPosteo: e.target.value }))} aria-label="Texto del posteo" />

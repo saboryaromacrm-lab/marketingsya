@@ -18,6 +18,8 @@ import { accionMejorarTexto } from '../../asesor/acciones'
 import { imagenMini } from '@/lib/miniaturas'
 import { ElegirDiseno } from '../../creacion/disenos/ElegirDiseno'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
+import { CuadroEnlace } from '@/app/(panel)/creacion/enlace/CuadroEnlace'
+import type { VistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 
 type PlacaVista = { formato: 'historia' | 'feed' | 'uno'; pagina: number; paginas: number; ruta: string }
 type Props = {
@@ -32,6 +34,7 @@ type Props = {
   erpSinFoto: { id: number; nombre: string }[]
   descuentoInicial: number
   contacto: ContactoTexto
+  enlace: VistaEnlace
   hashtags: string[]
   ia: DisponibilidadIA
   musica: Tema[]
@@ -83,8 +86,10 @@ function revisar(d: DatosEditor, info: Record<number, InfoProducto>, erpSinFoto:
   return { bloquean, avisos }
 }
 
-export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, erpFaltantes, erpSinFoto, descuentoInicial, contacto, hashtags, ia, musica, diseno }: Props) {
+export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, erpFaltantes, erpSinFoto, descuentoInicial, contacto: contactoInicial, enlace, hashtags, ia, musica, diseno }: Props) {
   const [datos, setDatos] = useState(inicial)
+  // El contacto de la pieza, con su link (cambia desde el cuadro «Link de la pieza»)
+  const [contacto, setContacto] = useState(contactoInicial)
   const [info, setInfo] = useState(infoInicial)
   const [placas, setPlacas] = useState(placasIniciales)
   const [elegida, setElegida] = useState(0)
@@ -344,6 +349,13 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
               }}
             />
           ))}
+          {datos.filas.length > 0 && (
+            <CuadroEnlace tipo="promo" id={id} inicial={enlace} productoIds={[...presentes]} antes={guardarYa} alCambiar={(v) => {
+              setContacto(v.contacto)
+              if (v.textoPosteo !== undefined) setDatos((d) => (d.textoPosteo === v.textoPosteo ? d : { ...d, textoPosteo: v.textoPosteo ?? null }))
+              setVersion((x) => x + 1)
+            }} />
+          )}
           {datos.filas.length > 0 && (
             <div className="tarjeta panel-posteo">
               <span className="rotulo-columna">Texto del posteo</span>

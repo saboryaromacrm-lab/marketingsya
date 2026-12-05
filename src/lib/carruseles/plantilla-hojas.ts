@@ -5,6 +5,7 @@
 
 import { AJUSTE, ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { partirWeb } from '@/lib/configuracion-tipos'
+import { bloqueEnlace } from '@/lib/piezas/enlace'
 import { cssTitulos, type Tema } from '@/lib/disenos/reglas'
 import { comienzoComun, fraseGrande, lineaChica, lineaTrio, nombreCorto, renglones, sinComienzo, tituloTrio } from './textos'
 import type { DatosHojas, Id, PlacaHojas, ProductoNutri } from './tipos'
@@ -189,7 +190,7 @@ export function cierre(ctx: ContextoPlaca, d: Pick<DatosHojas, 'cierre'>, r: () 
     <img src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}" style="flex: none; width: 290px; height: 290px; display: block;">
     <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0;">
       <div style="${TIT} font-size: ${T.t(76)}px;">${renglones(T.texto('qrTitulo')).map(e).join('<br>')}</div>
-      <div ${aj(20, 3)} style="font-size: 30px; font-weight: 700; line-height: 1.3; color: #3e564c;">${e(T.texto('qrTexto'))}</div>
+      ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: V.naranja, gris: '#3e564c', tam: 66 }) : `<div ${aj(20, 3)} style="font-size: 30px; font-weight: 700; line-height: 1.3; color: #3e564c;">${e(T.texto('qrTexto'))}</div>`}
     </div>
   </div>
   <div style="position: absolute; left: 60px; right: 60px; top: 935px; padding: 26px 20px; border-radius: 26px; border: 7px solid ${V.naranja}; background: ${V.oscuro}; text-align: center;">

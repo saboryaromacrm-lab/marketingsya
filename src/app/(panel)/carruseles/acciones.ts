@@ -15,6 +15,7 @@ import { hoyFormosa } from '@/lib/promos/fechas'
 import { leerConfig } from '@/lib/configuracion'
 import { detalleBase } from '@/lib/promos/calculo'
 import { disenoParaNueva } from '@/lib/disenos/datos'
+import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
 const { carruseles, seleccion, productos, listas } = esquema
 const esEstilo = (x: unknown): x is EstiloCarrusel => typeof x === 'string' && x in ESTILOS
@@ -104,7 +105,7 @@ export async function duplicarCarrusel(id: number) {
   if (!c) return
   const [{ id: nuevo }] = await db
     .insert(carruseles)
-    .values({ estilo: c.estilo, disenoId: c.disenoId, titulo: `${c.titulo} (copia)`.slice(0, 80), listaId: c.listaId, datos: c.datos, textoPosteo: c.textoPosteo, formatos: c.formatos, animacion: c.animacion })
+    .values({ estilo: c.estilo, disenoId: c.disenoId, titulo: `${c.titulo} (copia)`.slice(0, 80), listaId: c.listaId, datos: c.datos, textoPosteo: c.textoPosteo, formatos: c.formatos, animacion: c.animacion, enlace: c.enlace })
     .returning({ id: carruseles.id })
   redirect(`/carruseles/${nuevo}`)
 }
@@ -119,6 +120,7 @@ export async function borrarCarrusel(id: number): Promise<{ error: string }> {
 }
 
 export async function exportarCarrusel(id: number): Promise<Resultado<{ exportacionId: number }>> {
+  await asegurarEnlace('carrusel', id) // si el ERP no había dado el link medible, se pide de nuevo
   const c = await cargarCarrusel(id)
   if (!c) return { error: 'Ese carrusel ya no existe.' }
   const ids = idsDe(c.carrusel.estilo, c.datos)

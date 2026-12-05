@@ -8,6 +8,7 @@ import { aprox, costoEstimado } from '@/lib/ia/precios'
 import { disponibilidad } from '@/lib/ia/disponibilidad'
 import { cantidadElegidosCarrusel, infoProductosCarrusel } from '../acciones'
 import { EditorCarrusel } from './EditorCarrusel'
+import { vistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 import { listarMusica } from '@/lib/video/musica'
 import { disenoDePieza } from '@/lib/disenos/datos'
 import { ANIMACION_INICIAL, limpiarAnimacion, limpiarFormatosCarrusel } from '@/lib/video/tipos'
@@ -22,8 +23,9 @@ export default async function PaginaCarrusel({ params }: { params: Promise<{ id:
   const c = await cargarCarrusel(id)
   if (!c) notFound()
   const config = await leerConfig()
-  const [info, listas, exportacion, elegidos, estado, musica, diseno] = await Promise.all([
+  const [info, listas, exportacion, elegidos, estado, musica, diseno, enlace] = await Promise.all([
     infoProductosCarrusel(idsDe(c.carrusel.estilo, c.datos), c.carrusel.listaId), listasDisponibles(), ultimaExportacion(c.carrusel.exportacionId), cantidadElegidosCarrusel(), estadoIA(config), listarMusica(), disenoDePieza('carrusel', id),
+    vistaEnlace('carrusel', id, idsDe(c.carrusel.estilo, c.datos)),
   ])
   return (
     <EditorCarrusel
@@ -34,7 +36,8 @@ export default async function PaginaCarrusel({ params }: { params: Promise<{ id:
       listas={listas}
       exportacionInicial={exportacion}
       elegidos={elegidos}
-      contacto={config.contacto}
+      contacto={enlace.contacto}
+      enlace={enlace}
       hashtags={config.ia.hashtags}
       ia={disponibilidad(estado, aprox(costoEstimado(config.ia.modelo, 'texto')))}
       musica={musica}

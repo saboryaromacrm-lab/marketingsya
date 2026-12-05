@@ -5,7 +5,8 @@ import { MAX, repartoParejo, tandas, type DatosLanzamiento, type DatosNutriofert
 import { bloque, cargarPromo, type PromoCargada } from '@/lib/promos/datos'
 import { textoVigencia } from '@/lib/promos/fechas'
 import { partirEnDos } from '@/lib/carruseles/textos'
-import { qrDataUri } from '@/lib/piezas/qr'
+import { qrContacto } from '@/lib/piezas/qr'
+import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import { huellaDe } from '@/lib/piezas/huella'
 import { leerConfig } from '@/lib/configuracion'
 import { ANIMACION_INICIAL, FORMATOS_VIDEO, limpiarAnimacion, type FormatoVideo } from './tipos'
@@ -98,7 +99,7 @@ export async function videoDe(tipo: 'carrusel' | 'promo', id: number, formato: F
 export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCargado } | { tipo: 'promo'; d: PromoCargada }, formato: FormatoVideo, vista = false): Promise<VideoArmado> {
   const config = await leerConfig()
   const fv = FORMATOS_VIDEO[formato]
-  let tema: TemaVideo, diseno: Tema, escenas: EscenaVideo[], semilla: number, anim
+  let tema: TemaVideo, diseno: Tema, escenas: EscenaVideo[], semilla: number, anim, contacto: ContactoPieza
   if (pieza.tipo === 'carrusel') {
     const { c } = pieza
     // «Hojas y letra grande» no lleva videos (decisión de Lucas, 02/12/2026)
@@ -107,6 +108,7 @@ export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCarga
     diseno = c.tema
     escenas = escenasCarrusel(c)
     semilla = c.carrusel.id * 7919
+    contacto = c.contacto
     anim = limpiarAnimacion(c.carrusel.animacion ?? ANIMACION_INICIAL, { ...ANIMACION_INICIAL, ...config.creacion.animacion })
   } else {
     const { d } = pieza
@@ -114,11 +116,12 @@ export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCarga
     diseno = d.tema
     escenas = escenasPromo(d)
     semilla = d.promo.id * 7919
+    contacto = d.contacto
     anim = limpiarAnimacion(d.promo.animacion ?? ANIMACION_INICIAL, { ...ANIMACION_INICIAL, ...config.creacion.animacion })
   }
   // La historia en video es más corta: su duración es la menor entre la elegida y la de su formato
   const maximo = formato === 'historiaVideo' ? Math.min(anim.duracion, fv.duracion) : anim.duracion
-  const opciones = { tema, diseno, escenas, ancho: fv.ancho, alto: fv.alto, maximo, ritmo: anim.ritmo, variante: anim.variante, semilla, contacto: config.contacto, qr: qrDataUri(`https://${config.contacto.web}`) }
+  const opciones = { tema, diseno, escenas, ancho: fv.ancho, alto: fv.alto, maximo, ritmo: anim.ritmo, variante: anim.variante, semilla, contacto, qr: qrContacto(contacto) }
   const r = htmlVideo({ ...opciones, vista })
   const sinReloj = vista ? htmlVideo({ ...opciones, vista: false }).html : r.html
   return { html: r.html, total: r.total, omitidas: r.omitidas, huella: huellaDe([sinReloj, String(anim.musicaId ?? ''), String(anim.portada)]), musicaId: anim.musicaId, portada: Math.min(anim.portada, Math.max(0, r.total - 0.1)), ancho: fv.ancho, alto: fv.alto }

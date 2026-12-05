@@ -1,3 +1,4 @@
+import { destinoDePieza } from '@/lib/enlaces/piezas'
 import 'server-only'
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
@@ -62,6 +63,7 @@ export type Promocionable = {
   publicadaEn: Date | null
   instagram: { media: string; enlace: string | null } | null
   facebook: { post: string; enlace: string | null } | null
+  pieza: { tipo: string; id: number | null } // de qué pieza salió (el botón «Comprar» lleva a su link)
 }
 
 export async function promocionable(publicacionId: number): Promise<Promocionable | null> {
@@ -82,6 +84,7 @@ export async function promocionable(publicacionId: number): Promise<Promocionabl
     publicadaEn: (ig ?? fb)!.publicadoEn,
     instagram: ig ? { media: ig.metaId!, enlace: ig.enlace } : null,
     facebook: fb ? { post: fb.metaId!, enlace: fb.enlace } : null,
+    pieza: { tipo: pub.tipo, id: pub.referenciaId ?? null },
   }
 }
 
@@ -142,7 +145,7 @@ export async function crearPauta(n: NuevaPauta): Promise<R<{ id: number }>> {
     const { inicio, fin } = horarioMeta(n.desde, n.hasta, new Date(), hoy)
     const llamado =
       n.objetivo === 'mensajes' ? { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
-        : n.objetivo === 'trafico' ? { type: 'SHOP_NOW', value: { link: enlaceTienda(config.contacto.web, nombre, config.pautas.utm) } }
+        : n.objetivo === 'trafico' ? { type: 'SHOP_NOW', value: { link: enlaceTienda(await destinoDePieza(p.pieza, config.contacto.web), nombre, config.pautas.utm) } }
           : null
     const r = await crearCampana(g, {
       cuenta: publicidad.id,

@@ -1,6 +1,7 @@
 // Textos que se arman solos a partir del catálogo. Funciones puras: se usan en el servidor
 // (placas) y en el editor (sugerencias), y se prueban sin base ni navegador.
 
+import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import { separarMedida } from '@/lib/promos/calculo'
 
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -166,13 +167,15 @@ export const textoIngrediente = (p: ProductoTexto) => `de ${nombreCorto(p).toLow
 // ---------------------------------------------------------------------------
 // Texto del posteo (lo que va debajo del carrusel en Instagram)
 // ---------------------------------------------------------------------------
-export type ContactoTexto = { web: string; whatsapp: string; instagram: string }
-const cierre = (k: ContactoTexto) => `🛒 ${k.web} · Sin mínimo de compra\n📲 WhatsApp ${k.whatsapp} · ${k.instagram}`
+export type ContactoTexto = ContactoPieza
+// Con link de la oferta va primero (en Facebook se toca; en Instagram queda escrito)
+const lineaEnlace = (k: ContactoTexto, varios: boolean) => (k.enlace ? `👉 ${varios ? 'Compralas' : 'Comprala'} acá: https://${k.enlace}\n` : '')
+const cierre = (k: ContactoTexto, varios = true) => `${lineaEnlace(k, varios)}🛒 ${k.web} · Sin mínimo de compra\n📲 WhatsApp ${k.whatsapp} · ${k.instagram}`
 
 const enumerar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0] ?? '')
 
 export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' | 'hojas' | 'promo', d: { titulo: string; bajada?: string; productos: string[]; contacto: ContactoTexto; hashtags?: string[] }): string {
-  const CIERRE = cierre(d.contacto)
+  const CIERRE = cierre(d.contacto, d.productos.length !== 1)
   const tags = (extra: string) => [...(d.hashtags ?? ['#SaborYAroma', '#Formosa', '#VidaSana']), extra].join(' ')
   if (estilo === 'promo') {
     return `🧡 ${d.titulo} en Sabor y Aroma${d.bajada ? ` · ${d.bajada}` : ''}${d.productos.length ? `\n${enumerar(d.productos.map((x) => x.toLowerCase()))}.` : ''}\n${CIERRE}\n${tags('#Promociones')}`

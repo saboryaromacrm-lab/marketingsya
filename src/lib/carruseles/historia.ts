@@ -2,6 +2,8 @@
 // con una franja arriba (qué es) y otra abajo (cómo comprar). Puro: transforma el HTML de la placa.
 
 import { escaparHtml as e } from '@/lib/piezas/html'
+import { enlaceResaltado } from '@/lib/piezas/enlace'
+import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { formaDe, type Tema } from '@/lib/disenos/reglas'
 
@@ -19,7 +21,7 @@ const FORMA: Record<string, { fondo: string; color: string; pastilla: string }> 
   'recetas:papel': FONDO.lanzamiento,
 }
 
-export function envolverHistoria(placa: string, estilo: EstiloCarrusel, contacto: { web: string; whatsapp: string; instagram: string }, tema: Tema): string {
+export function envolverHistoria(placa: string, estilo: EstiloCarrusel, contacto: ContactoPieza, tema: Tema): string {
   const t = FORMA[`${estilo}:${formaDe(tema)}`] ?? FONDO[estilo]
   const estilos = `<style>
 body { height: 1920px !important; ${t.fondo}; }
@@ -30,9 +32,10 @@ body { height: 1920px !important; ${t.fondo}; }
 .h-abajo { position: absolute; left: 0; right: 0; bottom: 0; height: 285px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-family: Nunito, sans-serif; }
 .h-abajo .wa { padding: 20px 46px; border-radius: 999px; background: ${t.pastilla}; color: #fff; font-size: 44px; font-weight: 900; }
 .h-abajo .web { font-size: 34px; font-weight: 800; color: #0b3b2e; }
+.h-abajo .web b { color: #ff8f00; font-weight: 900; }
 </style>`
   const arriba = `<div class="h-arriba"><b>${e(tema.texto('historia'))}</b><span>${e(contacto.instagram)}</span></div>`
-  const abajo = `<div class="h-abajo"><div class="wa">Pedí por WhatsApp ${e(contacto.whatsapp)}</div><div class="web">${e(contacto.web)} · sin mínimo de compra</div></div>`
+  const abajo = `<div class="h-abajo"><div class="wa">Pedí por WhatsApp ${e(contacto.whatsapp)}</div>${contacto.enlace ? `<div class="web">La oferta en ${enlaceResaltado(contacto.enlace)}</div>` : `<div class="web">${e(contacto.web)} · sin mínimo de compra</div>`}</div>`
   return placa
     .replace('<meta name="pieza-tamano" content="1080x1350">', '<meta name="pieza-tamano" content="1080x1920">')
     .replace('</head>', `${estilos}</head>`)

@@ -2,6 +2,7 @@ import { pgTable, bigserial, bigint, text, timestamp, boolean, index, integer, j
 import { sql } from 'drizzle-orm'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import type { BaseDiseno } from '@/lib/disenos/reglas'
+import type { EnlacePieza } from '@/lib/enlaces/reglas'
 
 // Precio principal de un producto en cada lista (clave: id de lista). Ver precioDeLista().
 export type PreciosPorLista = Record<string, { precio: number; unidades: number; presentacion: string | null }>
@@ -318,6 +319,8 @@ export const promos = pgTable('promos', {
   exportacionId: integer('exportacion_id'),
   // Texto del posteo editado a mano (null = se arma solo)
   textoPosteo: text('texto_posteo'),
+  // Link directo a la oferta en la tienda (05/12/2026): destino, ofertas y el link medible del ERP
+  enlace: jsonb('enlace').$type<EnlacePieza>(),
   animacion: jsonb('animacion').$type<AnimacionPieza>(),
   // Diseño (Creación › Diseños) y la versión en que quedó fija al exportar o publicar (null = sigue la actual)
   disenoId: integer('diseno_id').references(() => disenos.id),
@@ -364,6 +367,8 @@ export const carruseles = pgTable('carruseles', {
   datos: jsonb('datos').$type<Record<string, unknown>>().notNull(),
   // Texto del posteo editado a mano (null = se arma solo)
   textoPosteo: text('texto_posteo'),
+  // Link directo a la oferta en la tienda (05/12/2026): destino, ofertas y el link medible del ERP
+  enlace: jsonb('enlace').$type<EnlacePieza>(),
   // Un contenido, varios formatos: carrusel, historia (imagen), reel, historia en video y video de feed
   formatos: jsonb('formatos').$type<FormatosCarrusel>(),
   animacion: jsonb('animacion').$type<AnimacionPieza>(),

@@ -3,8 +3,10 @@
 // Las alturas salen de ALTO (calculo.ts), así la paginación es exacta. Con pocos productos
 // las filas crecen (escalaDePlaca) y los textos largos se achican solos hasta entrar, sin «…».
 
+import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import { ALTO, altoEscalado, claveCabeza, escalaDePlaca, MEDIDAS, POR_LINEA, type Formato } from './calculo'
 import { AJUSTE, escaparHtml as e, PALETA } from '@/lib/piezas/html'
+import { enlaceResaltado } from '@/lib/piezas/enlace'
 import { aplicarTema, cssTitulos, FONDOS, formaDe, type Tema } from '@/lib/disenos/reglas'
 import { ramas } from '@/lib/carruseles/plantilla-hojas'
 
@@ -31,7 +33,7 @@ export type DatosFlyer = {
   pagina: number
   paginas: number
   borrador?: boolean
-  contacto: { web: string; whatsapp: string; instagram: string } // de Configuración › General
+  contacto: ContactoPieza // de Configuración › General (con el link de la oferta, si la promo lo tiene)
   tema: Tema // diseño elegido (Creación › Diseños): colores, fondo, letra del título, tamaños, adornos y textos
 }
 
@@ -122,14 +124,19 @@ function cabeza(d: DatosFlyer) {
     ${fecha}</div>`
 }
 
+// Con link de la oferta, el pie lo muestra en lugar de la tienda (incluye la tienda y el camino resaltado)
+const webPie = (d: DatosFlyer) => (d.contacto.enlace ? enlaceResaltado(d.contacto.enlace) : e(d.contacto.web))
+
 function pie(d: DatosFlyer) {
   if (d.diseno === '2' && esHojas(d)) {
-    return `<div class="pie2 pie-h2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${e(d.contacto.web)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
+    return `<div class="pie2 pie-h2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${webPie(d)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
   }
   if (d.diseno === '2') {
-    return `<div class="pie2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${e(d.contacto.web)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
+    return `<div class="pie2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${webPie(d)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
   }
-  return `<div class="pie"><span><i>●</i> ${e(d.contacto.web)}</span><span><i>●</i> WhatsApp ${e(d.contacto.whatsapp)}</span><span><i>●</i> ${e(d.contacto.instagram)}</span></div>`
+  // Con link no entra todo en un renglón: el link arriba y WhatsApp e Instagram abajo
+  if (d.contacto.enlace) return `<div class="pie pie-enlace"><div><i>●</i> ${webPie(d)}</div><div class="r2">WhatsApp ${e(d.contacto.whatsapp)} <i>●</i> ${e(d.contacto.instagram)}</div></div>`
+  return `<div class="pie"><span><i>●</i> ${webPie(d)}</span><span><i>●</i> WhatsApp ${e(d.contacto.whatsapp)}</span><span><i>●</i> ${e(d.contacto.instagram)}</span></div>`
 }
 
 function uno(d: DatosFlyer) {
@@ -249,6 +256,8 @@ body { background: ${T.fondo[0]}; font-family: 'Nunito', sans-serif; color: #172
 .pie span { display: flex; align-items: center; gap: 10px; } .pie i { color: ${P.naranja}; font-style: normal; }
 .pie2 { position: absolute; left: 0; right: 0; bottom: 0; height: ${ALTO.pie}px; background: ${P.verde}; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; }
 .pie2 img { height: 66px; width: auto; }
+.pie b, .pie2 b { color: #ffd08a; font-weight: 900; }
+body .pie.pie-enlace { flex-direction: column; gap: 4px; font-size: 27px; } .pie-enlace .r2 { font-size: 22px; }
 .pie2 .datos { display: grid; gap: 2px; text-align: right; font: 900 24px/1.2 Nunito; }
 `
 }

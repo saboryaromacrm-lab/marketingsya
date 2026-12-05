@@ -4,7 +4,8 @@
 // Paleta de los carruseles aprobados (nunca la del ERP).
 
 import { AJUSTE, escaparHtml as e } from '@/lib/piezas/html'
-import { partirWeb } from '@/lib/configuracion-tipos'
+import { enlaceResaltado } from '@/lib/piezas/enlace'
+import { partirWeb, type ContactoPieza } from '@/lib/configuracion-tipos'
 import { factorRitmo, planTiempos, type EscenaTiempo } from './tipos'
 import { aplicarTema, cssTitulos, defDe, formaDe, temaDe, type Tema } from '@/lib/disenos/reglas'
 import { ramas } from '@/lib/carruseles/plantilla-hojas'
@@ -27,7 +28,7 @@ export type OpcionesVideo = {
   ritmo: 'suave' | 'dinamico'
   variante: 'auto' | '1' | '2' | '3'
   semilla: number
-  contacto: { web: string; whatsapp: string; instagram: string }
+  contacto: ContactoPieza
   qr: string
   vista: boolean // true: se reproduce sola en la pantalla (vista previa); false: la mueve el motor
   diseno?: Tema // diseño elegido (Creación › Diseños); sin él, el aprobado del estilo
@@ -231,7 +232,7 @@ ${esc.oferta ? `<div class="oferta a-sello" style="${d(0.7)};right:70px;top:${y(
   return `<div class="c-centro" style="top:${y(c.tema === 'promo' ? 330 : 300)}px">${lineasTitulo(c, esc.titulo, 0.2, 120, 56, V.oscuro, c.T.acento)}
 ${esc.bajada ? `<div class="a-fade" style="${d(0.6)};font-size:${px(42)};font-weight:700;margin-top:26px;color:${V.gris}">${e(esc.bajada)}</div>` : ''}</div>
 <div class="c-qr a-pop" style="${d(0.7)};top:${y(860)}px;width:${y(400)}px;height:${y(400)}px;left:${540 - y(200)}px"><img src="${c.qr}" alt="QR de la tienda"></div>
-<div class="c-datos" style="top:${y(1340)}px;font-size:${px(44)}"><div class="c-tienda a-pop" style="${d(1)};font-size:${px(46)};background:${c.T.pastilla}">${e(c.contacto.web)}</div><div class="a-fade" style="${d(1.2)}">WhatsApp ${e(c.contacto.whatsapp)} · ${e(c.contacto.instagram)}</div></div>
+<div class="c-datos" style="top:${y(1340)}px;font-size:${px(44)}"><div class="c-tienda a-pop" style="${d(1)};font-size:${px(c.contacto.enlace ? 36 : 46)};background:${c.T.pastilla}">${c.contacto.enlace ? enlaceResaltado(c.contacto.enlace) : e(c.contacto.web)}</div><div class="a-fade" style="${d(1.2)}">WhatsApp ${e(c.contacto.whatsapp)} · ${e(c.contacto.instagram)}</div></div>
 <img class="c-logo a-fade" style="${d(1.4)};top:${y(1640)}px" src="/marca/circular-verde.svg" alt="">`
 }
 
@@ -298,6 +299,7 @@ h2{margin:6px 0 0;font-family:Titulos,Georgia,serif;font-style:italic;font-weigh
 .c-qr{position:absolute;padding:26px;background:#fff;border-radius:34px;box-shadow:0 26px 60px rgba(40,60,30,.22)}.c-qr img{width:100%;height:100%;display:block}
 .c-datos{position:absolute;left:0;right:0;text-align:center;font-weight:800;line-height:1.7}
 .c-tienda{display:inline-block;padding:18px 44px;border-radius:999px;color:#fff;font-weight:900;margin-bottom:20px}
+.c-tienda b{color:#ffd08a}
 .c-logo{position:absolute;left:${540 - y(100)}px;width:${y(200)}px}
 .a-fade,.a-subir,.a-bajar,.a-desdeIzq,.a-pop,.a-plato,.a-zoom,.a-pincel,.a-sello,.a-raya,.a-olas,.a-deriva{animation-fill-mode:both;animation-play-state:paused}
 .a-fade{animation-name:fade;animation-duration:${dur(0.5)}}

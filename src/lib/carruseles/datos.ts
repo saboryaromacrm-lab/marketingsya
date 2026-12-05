@@ -9,7 +9,8 @@ import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
 import { hojasIA } from './plantilla-ia-hojas'
 import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
-import { qrDataUri } from '@/lib/piezas/qr'
+import { qrContacto } from '@/lib/piezas/qr'
+import { conEnlace, limpiarEnlace } from '@/lib/enlaces/reglas'
 import { idsDe, limpiarDatos, placasDe, type DatosCarrusel, type DatosHojas, type ProductoNutri } from './tipos'
 import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { envolverHistoria } from './historia'
@@ -55,7 +56,7 @@ export async function cargarCarrusel(id: number) {
   if (!c) return null
   const datos = limpiarDatos(c.estilo, c.datos)
   const [prods, config, diseno] = await Promise.all([productosPieza(idsDe(c.estilo, datos)), leerConfig(), temaDePieza(c.estilo, c.disenoId, c.disenoVersion)])
-  return { carrusel: c, datos, productos: prods, contacto: config.contacto, tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version }
+  return { carrusel: c, datos, productos: prods, contacto: conEnlace(config.contacto, limpiarEnlace(c.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version }
 }
 export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrusel>>>
 
@@ -102,7 +103,7 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     semilla: c.carrusel.id * 7919,
     precio: (it) => precioNutri(it.id != null ? c.productos.get(it.id) : undefined, it, c.carrusel.listaId),
     contacto: c.contacto,
-    qr: qrDataUri(`https://${c.contacto.web}`),
+    qr: qrContacto(c.contacto),
     tema: c.tema,
   }
   // Diseño nuevo con IA (Destacados con distribución propia): la historia es la envoltura de siempre

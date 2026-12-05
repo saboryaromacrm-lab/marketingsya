@@ -10,6 +10,7 @@ import { aprox, costoEstimado } from '@/lib/ia/precios'
 import { listarMusica } from '@/lib/video/musica'
 import { disenoDePieza } from '@/lib/disenos/datos'
 import { ANIMACION_INICIAL, limpiarAnimacion } from '@/lib/video/tipos'
+import { vistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 
 export const metadata = { title: 'Promo' }
 // Siempre al día al volver: lo que muestra cambia solo o desde otra pantalla (no se reusa lo visto, ver staleTimes en next.config)
@@ -22,8 +23,9 @@ export default async function PaginaPromo({ params }: { params: Promise<{ id: st
   if (!d) notFound()
   const ids = [...d.productos.keys()]
   const config = await leerConfig()
-  const [info, placas, listas, exportacion, elegidos, erp, sinFoto, estado, musica, diseno] = await Promise.all([
+  const [info, placas, listas, exportacion, elegidos, erp, sinFoto, estado, musica, diseno, enlace] = await Promise.all([
     infoProductos(ids), placasDe(id), listasDisponibles(), ultimaExportacion(d.promo.exportacionId), cantidadElegidos(), filasDelErp(), erpSinFoto(), estadoIA(config), listarMusica(), disenoDePieza('promo', id),
+    vistaEnlace('promo', id, ids),
   ])
   const { promo } = d
   const datos: DatosEditor = {
@@ -43,7 +45,8 @@ export default async function PaginaPromo({ params }: { params: Promise<{ id: st
       erpFaltantes={erp.filter((f) => !presentes.has(f.productos[0].id)).length}
       erpSinFoto={sinFoto.filter((p) => !presentes.has(p.id))}
       descuentoInicial={config.piezas.descuento}
-      contacto={config.contacto}
+      contacto={enlace.contacto}
+      enlace={enlace}
       hashtags={config.ia.hashtags}
       ia={disponibilidad(estado, aprox(costoEstimado(config.ia.modelo, 'texto')))}
       musica={musica}

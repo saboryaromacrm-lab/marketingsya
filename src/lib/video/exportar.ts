@@ -9,6 +9,7 @@ import { urlMedia } from '@/lib/media'
 import { leerConfig } from '@/lib/configuracion'
 import { ANIMACION_INICIAL, FORMATOS_VIDEO, limpiarAnimacion, videosDe, type FormatoVideo } from './tipos'
 import { videoDe } from './piezas'
+import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
 const { exportaciones } = esquema
 
@@ -66,6 +67,7 @@ export async function estadoVideos(tipo: TipoPieza, id: number): Promise<EstadoV
 /** Arma los videos marcados que no estén al día (o el que se pida). Devuelve el id de cada exportación. */
 export async function armarVideos(tipo: TipoPieza, id: number, solo?: FormatoVideo): Promise<{ ok: true; exportaciones: { formato: FormatoVideo; id: number }[] } | { error: string }> {
   if (tipo === 'video') return (await import('./propios/armar')).armarVideosPropio(id, solo)
+  await asegurarEnlace(tipo, id)
   const p = await pieza(tipo, id)
   if (!p) return { error: 'Esa pieza ya no existe.' }
   if (p.sinFoto.length) return { error: `No se puede armar el video: ${p.sinFoto.map((x) => `«${x}»`).join(', ')} sin foto.` }

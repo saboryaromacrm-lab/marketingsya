@@ -681,6 +681,29 @@ Poner contador visible y corte automático al llegar al tope.
     Recetas lanzamiento 0, flyers 24 (los grupos de 4 con nombres de más de ~40 letras, igual que los viejos, que tenían 36).
   - Pruebas: 14 de reglas (`carruseles/__tests__/estilos-principales.test.ts`) y punta a punta: Producto destacado, diseños de entrada
     de cada tipo y orden (12 de 12), y ofertas del ERP (42 de 42).
+- **Link directo a la oferta, hecho el 05/12/2026** (pedido de Lucas: «la oferta crea un link directo para ir a la oferta y comprar
+  online»; aprobó las 14 recomendaciones y el borrador). Tocó los tres repos:
+  - **Tienda** (`saboryaroma-web`): `/tienda?ofertas=25,31` muestra solo los productos de esas ofertas (`src/lib/ofertasLink.ts`);
+    si ya terminaron, «Esta oferta ya terminó. Mirá las que siguen vigentes 👇» y las vigentes. Siempre minorista. El ingreso con
+    WhatsApp es un cuadro que refresca la misma página: el visitante vuelve a la oferta.
+  - **ERP** (`crm-api`): `POST /api/catalogo-externo/links` crea un **link medible** de la tienda minorista (`/l/<código>`), solo con la
+    clave de servicio (`X-Clave-Servicio` = `MARKETING_CLAVE_LINKS`; sin la variable, 401 siempre). Si ya hay uno activo con el mismo
+    nombre y destino, devuelve ese (reintentar no repite). Contrato en `docs/contrato-marketing-links.md` del ERP.
+  - **Plataforma:** columna `enlace` (jsonb) en `carruseles` y `promos` (migración 0022): destino (la oferta / toda la tienda / un
+    producto), ofertas, ruta, código medible y para qué ruta se creó, y el error si no se pudo. Reglas puras en `src/lib/enlaces/reglas.ts`
+    (con pruebas); base y ERP en `src/lib/enlaces/piezas.ts` y `erp.ts` (`ERP_CLAVE_LINKS`, `LINKS_URL`; 8 s de espera).
+  - **Cuándo:** las piezas de Nueva pieza armadas con ofertas del ERP (NutriOfertas, Producto destacado, Destacados y Promo) nacen con el
+    link a sus ofertas (hasta 8). Las demás, sin link propio (como siempre). Antes de exportar, armar videos o publicar, si falta el
+    medible se pide de nuevo (`asegurarEnlace`). Sin clave o con el ERP caído va el **link directo largo** y el editor avisa.
+  - **Dónde sale:** el contacto de la pieza lleva `enlace` (`conEnlace`): el **QR** del cierre lleva al link; al lado del QR, el link
+    (`bloqueEnlace`, la tienda grande sigue); en Lanzamiento y Recetas el botón dice «Ir a la oferta» / «Ver el producto»; historias
+    «La oferta en …» abajo; flyer en el pie (diseño 1 en dos renglones); cierre de los videos; texto del posteo «👉 Comprala/Compralas
+    acá: https://…» antes de la tienda. Si Lucas escribió el texto, al cambiar el link se cambia solo el link adentro (`reemplazarEnlace`).
+    Los diseños de IA conservan la tienda.
+  - **Editor** (carrusel y promo): cuadro «Link de la pieza» (`creacion/enlace/CuadroEnlace.tsx`) con a dónde lleva, Copiar link, Abrir,
+    las ofertas (y si alguna ya no está vigente), «Link medible del ERP» o el aviso con «Reintentar».
+  - **Pautas de Tráfico:** el botón «Comprar» lleva a la página de la oferta (la ruta directa, con sus utm), no al medible.
+  - Pruebas: 9 de reglas (`enlaces/__tests__/enlaces.test.ts`), una de punta a punta (33 de 33) con un ERP de prueba, y en el ERP y la tienda las suyas.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
