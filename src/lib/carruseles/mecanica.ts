@@ -3,6 +3,7 @@
 // Va en grande en la pastilla del precio y en el sello; abajo, chico, lo que cuesta cada uno. Puras, con pruebas.
 
 import { pesosPromo } from '@/lib/promos/calculo'
+import { escaparHtml } from '@/lib/piezas/html'
 
 export type MecanicaOferta = {
   tipo: 'pack' | 'nxm' | 'segunda'
@@ -95,4 +96,39 @@ export function precioMecanica(m: MecanicaOferta, base: { precio: number; unidad
     detalle: base ? `${pesosPromo(base.precio)} ${u}${segunda}` : 'en la segunda unidad',
     sello: `2.ª al / ${pct(m.porcentaje)} %`,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Medio de pago (05/12/2026, pedido de Lucas: «la forma de pago tiene que ir cerca de la oferta, no separado»).
+// Antes iba en la línea chica, abajo del nombre; ahora es un dato propio y se dibuja pegado al precio.
+// ---------------------------------------------------------------------------
+
+export const LARGO_PAGO = 40
+const PAGO = /^pagando (en|con) /i
+
+/** Lo que viene de la base o de la pantalla: texto corto o null. */
+export function limpiarPago(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  const t = v.replace(/\s+/g, ' ').trim().slice(0, LARGO_PAGO)
+  return t || null
+}
+
+/** Piezas viejas: «Pagando en efectivo» dentro de la línea chica pasa a ser el medio de pago; devuelve la línea sin esa parte. */
+export function pagoDeLinea(linea: string | null): { pago: string | null; linea: string | null } {
+  if (!linea) return { pago: null, linea }
+  const partes = linea.split(' · ')
+  const i = partes.findIndex((t) => PAGO.test(t.trim()))
+  if (i < 0) return { pago: null, linea }
+  const resto = partes.filter((_, j) => j !== i).join(' · ').trim()
+  return { pago: limpiarPago(partes[i]), linea: resto || null }
+}
+
+/**
+ * El renglón de abajo de la pastilla del precio: lo que sale cada uno (pack, 3×2, 2.ª unidad) y el medio de pago en mayúscula,
+ * «$ 2.000 c/u · PAGANDO EN EFECTIVO». HTML ya escapado; '' si no hay nada.
+ */
+export function renglonDetalle(precio: { detalle?: string | null; pago?: string | null } | null | undefined): string {
+  if (!precio) return ''
+  const pago = precio.pago ? `<span style="text-transform: uppercase; letter-spacing: .03em;">${escaparHtml(precio.pago)}</span>` : ''
+  return [precio.detalle ? escaparHtml(precio.detalle) : '', pago].filter(Boolean).join(' · ')
 }

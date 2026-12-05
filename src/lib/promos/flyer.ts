@@ -18,6 +18,7 @@ export type ItemFlyer = {
   unidad: string // «c/u», «el kg», «x250 g» o «» (promo del ERP por cantidad)
   antes: string | null
   desde?: boolean // variantes con precios distintos: se muestra el más bajo con «desde»
+  pago?: string | null // «Pagando en efectivo» (05/12/2026): va pegado al precio, en el renglón de la unidad («c/u · en efectivo»)
 }
 export type BloqueFlyer =
   | { tipo: 'producto'; nombre: string; tam: string | null; oferta: string; item: ItemFlyer }
@@ -37,6 +38,21 @@ export type DatosFlyer = {
   tema: Tema // diseño elegido (Creación › Diseños): colores, fondo, letra del título, tamaños, adornos y textos
 }
 
+/** «Pagando en efectivo» → «en efectivo»: en el renglón de la unidad, debajo del precio, se lee «$ 4.887 c/u · en efectivo». */
+export const pagoCorto = (pago: string) => pago.replace(/^pagando\s+/i, '')
+
+/** El renglón de abajo del precio: la unidad y el medio de pago; se achica solo si no entra. '' si no hay nada. */
+function renglonUnidad(item: ItemFlyer, clase = '') {
+  const t = [item.unidad, item.pago ? pagoCorto(item.pago) : ''].filter(Boolean).join(' · ')
+  return t ? `<small${clase ? ` class="${clase}"` : ''}${item.pago ? ` ${aj(12)} style="white-space: nowrap; overflow: hidden;"` : ''}>${e(t)}</small>` : ''
+}
+
+/** El medio de pago que comparten todas las filas de la promo (null si alguna no tiene o hay distintos): va al lado de la fecha. */
+export function pagoComun(filas: { pago: string | null }[]): string | null {
+  const p = filas[0]?.pago ?? null
+  return p && filas.every((f) => f.pago === p) ? p : null
+}
+
 const CALENDARIO = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11zM7 11h3v3H7z"/></svg>'
 
 // data-ajustar="N": si el texto no entra, se achica de a 1 px hasta N px (ver AJUSTE).
@@ -50,7 +66,7 @@ function caja(item: ItemFlyer, clase = '') {
 function cuadroPrecio(item: ItemFlyer, rotulo: string, conAntes = false) {
   if (!item.precio) return `<div class="precio"><div>${e(rotulo)}</div><b class="sin-precio">Consultar</b></div>`
   const antes = conAntes && item.antes ? `<div class="antes">antes <s>${e(item.antes)}</s></div>` : ''
-  return `${antes}<div class="precio"><div>${e(rotulo)}</div><b ${aj(22)}>${item.desde ? '<span class="desde">desde</span>' : ''}${e(item.precio)}</b>${item.unidad ? `<small>${e(item.unidad)}</small>` : ''}</div>`
+  return `${antes}<div class="precio"><div>${e(rotulo)}</div><b ${aj(22)}>${item.desde ? '<span class="desde">desde</span>' : ''}${e(item.precio)}</b>${renglonUnidad(item)}</div>`
 }
 
 // Forma «hojas» (desde el 04/12/2026, la de entrada): precio en pastilla naranja con la letra de los títulos
@@ -58,7 +74,7 @@ function precioHojas(item: ItemFlyer, rotulo: string | null, conAntes = false) {
   const antes = conAntes && item.antes ? `<div class="antes">antes <s>${e(item.antes)}</s></div>` : ''
   const r = rotulo ? `<div class="rotulo">${e(rotulo)}</div>` : ''
   if (!item.precio) return `${antes}${r}<div class="pastilla"><b class="sin-precio">Consultar</b></div>`
-  return `${antes}${r}<div class="pastilla"><b ${aj(22)}>${item.desde ? '<span class="desde">desde</span>' : ''}${e(item.precio)}</b></div>${item.unidad ? `<small class="unidad">${e(item.unidad)}</small>` : ''}`
+  return `${antes}${r}<div class="pastilla"><b ${aj(22)}>${item.desde ? '<span class="desde">desde</span>' : ''}${e(item.precio)}</b></div>${renglonUnidad(item, 'unidad')}`
 }
 
 const esHojas = (d: { tema: Tema }) => formaDe(d.tema) === 'hojas'
@@ -86,7 +102,7 @@ const claseOferta = (t: string) => (t.length > 9 ? 'oferta oferta-larga' : 'ofer
 function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string, hojas: boolean): string {
   if (b.tipo === 'grupo') {
     const cols = b.items
-      .map((it) => `<div class="col">${caja(it)}<div class="texto-col"><div class="nombre-col" ${aj(18, 4)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${it.unidad ? `<small>${e(it.unidad)}</small>` : ''}</div></div>`)
+      .map((it) => `<div class="col">${caja(it)}<div class="texto-col"><div class="nombre-col" ${aj(18, 4)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${renglonUnidad(it)}</div></div>`)
       .join('')
     const lineas = Math.ceil(b.items.length / POR_LINEA)
     return `<div class="grupo" style="height:${altoEscalado({ grupo: true, lineas }, k)}px"><div class="pestana" ${aj(20)}>${e(b.titulo)}${b.continuacion ? ' (sigue)' : ''}</div><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div><div class="columnas">${cols}</div></div>`

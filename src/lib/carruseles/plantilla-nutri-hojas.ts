@@ -9,6 +9,7 @@ import { fraseSugerida, lineaChica, nombreEnPlaca, renglones, textosGrupo } from
 import { repartoNutri, tandas, type DatosNutriofertas, type ProductoNutri } from './tipos'
 import type { ContextoPlaca, PrecioPieza } from './plantillas'
 import { azar, cabeza, cierre, final, foto, lineasTitulo, pie, prod, ramas, TIT, V } from './plantilla-hojas'
+import { renglonDetalle } from './mecanica'
 
 // El fondo de esta forma (durazno, de la perilla «Fondo» de Hojas): fondo y ramas
 const [FONDO, HOJAS] = FONDOS.hojas.durazno.colores
@@ -21,7 +22,8 @@ function precioGrande(precio: PrecioPieza, tam: number, T: Tema, antesArriba = t
   const pastilla = `<span class="una" ${aj(Math.round(tam * 0.45))} style="${TIT} display: inline-block; max-width: 100%; padding: ${Math.round(tam * 0.1)}px ${Math.round(tam * 0.3)}px ${Math.round(tam * 0.06)}px; border-radius: 999px; background: ${V.naranja}; color: #fff; font-size: ${T.p(tam)}px; line-height: 1;">${e(precio.texto)}${unidad}</span>`
   const antes = precio.antes ? `<span class="una" style="font-weight: 800; font-size: ${Math.round(T.p(tam) * 0.36)}px; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''
   // Pack, 3×2 o 2.ª unidad: la mecánica va en la pastilla y abajo, chico, cuánto sale cada uno
-  const detalle = precio.detalle ? `<span class="una" ${aj(18)} style="max-width: 100%; font-weight: 900; font-size: ${Math.round(T.p(tam) * 0.3)}px; color: ${V.oscuro};">${e(precio.detalle)}</span>` : ''
+  const renglon = renglonDetalle(precio)
+  const detalle = renglon ? `<span class="una" ${aj(18)} style="max-width: 100%; font-weight: 900; font-size: ${Math.round(T.p(tam) * 0.3)}px; color: ${V.oscuro};">${renglon}</span>` : ''
   return `<div style="display: flex; flex-direction: ${antesArriba ? 'column' : 'row'}; align-items: ${antesArriba ? alinear : 'center'}; gap: ${antesArriba ? 6 : 20}px; max-width: 100%;">${antesArriba ? antes + pastilla : pastilla + antes}</div>${detalle ? `<div style="display: flex; justify-content: ${alinear}; max-width: 100%; margin-top: 8px;">${detalle}</div>` : ''}`
 }
 

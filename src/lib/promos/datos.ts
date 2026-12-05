@@ -8,6 +8,7 @@ import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { claveCabeza, detalleBase, nombresCortos, paginar, pesosPromo, precioBase, precioPromo, separarMedida, textoOferta, textoPrecioErp, tituloComun, type Formato } from './calculo'
 import { textoVigencia } from './fechas'
 import type { BloqueFlyer, DatosFlyer, ItemFlyer } from './flyer'
+import { pagoComun } from './flyer'
 import { leerConfig } from '@/lib/configuracion'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { formaDe } from '@/lib/disenos/reglas'
@@ -47,7 +48,7 @@ function itemFlyer(p: ProductoPromo | undefined, item: ItemFila, fila: FilaPromo
   const det = p ? detalleBase(p.erp, p.tipo === 'granel', listaId, item.presentacion) : null
   const base = det?.precio ?? null
   const promo = precioPromo(base, fila)
-  const comun = { nombre: item.nombre || corto.nombre, tam: item.tam ?? corto.tam, foto: p?.foto ?? null }
+  const comun = { nombre: item.nombre || corto.nombre, tam: item.tam ?? corto.tam, foto: p?.foto ?? null, pago: fila.pago ?? null }
   // Promo del ERP por cantidad: un solo precio, entero y claro («3 × $ 2.300»)
   if (fila.precioFijo != null && fila.cantidadMinima && fila.cantidadMinima > 1) {
     const n = fila.cantidadMinima
@@ -62,7 +63,13 @@ function itemFlyer(p: ProductoPromo | undefined, item: ItemFila, fila: FilaPromo
 }
 
 /** Cada fila de la promo pasada a lo que dibuja el flyer (los productos [desde, hasta)). */
+const sinPago = (b: BloqueFlyer): BloqueFlyer => (b.tipo === 'grupo' ? { ...b, items: b.items.map((x) => ({ ...x, pago: null })) } : { ...b, item: { ...b.item, pago: null } })
+
 export function bloque(d: PromoCargada, i: number, desde: number, hasta: number): BloqueFlyer {
+  return bloqueDe(d, i, desde, hasta)
+}
+
+function bloqueDe(d: PromoCargada, i: number, desde: number, hasta: number): BloqueFlyer {
   const fila = d.filas[i]
   const lista = d.promo.listaId
   const prods = fila.productos.map((it) => d.productos.get(it.id))
@@ -93,7 +100,11 @@ export type Placa = { formato: Formato; pagina: number; paginas: number; datos: 
 /** Todas las placas que salen de la promo, en orden: historias, feed y uno por producto. */
 export function planDePlacas(d: PromoCargada): Placa[] {
   const { promo, filas } = d
-  const base = { titulo: promo.titulo, vigencia: textoVigencia(promo.desde, promo.hasta), diseno: d.variante, contacto: d.contacto, tema: d.tema }
+  // Medio de pago: si todas las filas tienen el mismo, va una sola vez al lado de la fecha (y no en cada precio)
+  const pago = pagoComun(d.filas)
+  const vigencia = textoVigencia(promo.desde, promo.hasta)
+  const base = { titulo: promo.titulo, vigencia: pago ? `${vigencia} · ${pago.toUpperCase()}` : vigencia, diseno: d.variante, contacto: d.contacto, tema: d.tema }
+  const bloque = (dd: PromoCargada, i: number, desde: number, hasta: number) => (pago ? sinPago(bloqueDe(dd, i, desde, hasta)) : bloqueDe(dd, i, desde, hasta))
   const placas: Placa[] = []
   for (const formato of ['historia', 'feed'] as const) {
     if (!promo.formatos[formato]) continue
@@ -110,7 +121,7 @@ export function planDePlacas(d: PromoCargada): Placa[] {
       const p = d.productos.get(d.filas[i].productos[k].id)
       const item = b.tipo === 'grupo' ? b.items[k] : itemFlyer(p, d.filas[i].productos[k], d.filas[i], promo.listaId, separarMedida(p?.nombre ?? ''))
       const t = separarMedida(d.filas[i].tipo === 'producto' ? (d.filas[i].titulo || p?.nombre || '') : (p?.nombre ?? ''))
-      placas.push({ formato: 'uno', pagina: n + 1, paginas: unos.length, datos: { ...base, formato: 'uno', pagina: n + 1, paginas: unos.length, bloques: [{ tipo: 'producto', nombre: t.nombre, tam: t.tam, oferta: b.oferta, item: { ...item, desde: false } }] } })
+      placas.push({ formato: 'uno', pagina: n + 1, paginas: unos.length, datos: { ...base, formato: 'uno', pagina: n + 1, paginas: unos.length, bloques: [{ tipo: 'producto', nombre: t.nombre, tam: t.tam, oferta: b.oferta, item: { ...item, desde: false, ...(pago ? { pago: null } : {}) } }] } })
     })
   }
   return placas

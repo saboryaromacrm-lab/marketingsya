@@ -9,6 +9,7 @@ import { cantidadHojas, fraseDe, nombresTrio, nombreUno, prod } from './plantill
 import { lineaChica, renglones } from './textos'
 import type { DatosHojas } from './tipos'
 import type { ContextoPlaca, PrecioPieza, ProductoPieza } from './plantillas'
+import { renglonDetalle } from './mecanica'
 
 const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00' }
 
@@ -52,7 +53,7 @@ function foto(p: ProductoPieza | undefined, i: number): string {
 
 function precio(pr: PrecioPieza): string {
   if (!pr) return '<span class="precio-ia"><b>Consultá</b></span>'
-  return `<span class="precio-ia"><b>${e(pr.texto)}${pr.unidad ? `<small>${e(pr.unidad)}</small>` : ''}</b>${pr.antes ? `<span class="antes">antes <s>${e(pr.antes)}</s></span>` : ''}${pr.detalle ? `<span class="antes">${e(pr.detalle)}</span>` : ''}</span>`
+  return `<span class="precio-ia"><b>${e(pr.texto)}${pr.unidad ? `<small>${e(pr.unidad)}</small>` : ''}</b>${pr.antes ? `<span class="antes">antes <s>${e(pr.antes)}</s></span>` : ''}${renglonDetalle(pr) ? `<span class="antes">${renglonDetalle(pr)}</span>` : ''}</span>`
 }
 
 const pie = (ctx: ContextoPlaca, blanco: boolean) => {

@@ -2,7 +2,7 @@
 // los textos con «/» marcan dónde corta el renglón. Los campos en null se arman solos desde el catálogo.
 
 import type { EstiloCarrusel } from '@/lib/db/esquema'
-import { limpiarMecanica, mecanicaDeLinea, type MecanicaOferta } from './mecanica'
+import { limpiarMecanica, limpiarPago, mecanicaDeLinea, pagoDeLinea, type MecanicaOferta } from './mecanica'
 
 export type Id = number | null
 // Portada y cierre se pueden sacar (05/12/2026, pedido de Lucas: «solo quiero publicar la del producto»):
@@ -22,7 +22,8 @@ export type DatosLanzamiento = {
 
 // precioFijo: el «Precio especial» de una oferta del ERP (por unidad, con IVA); si está, manda sobre el descuento.
 // oferta: pack, 3×2 o 2.ª unidad del ERP (desde el 05/12/2026): va en grande en el precio y en el sello; manda sobre los dos.
-export type ProductoNutri = { id: Id; nombre: string | null; linea: string | null; descuento: number | null; frase: string | null; presentacion: string | null; precioFijo?: number | null; oferta?: MecanicaOferta | null }
+// pago: el medio de pago de la oferta («Pagando en efectivo»), abajo de la pastilla del precio (05/12/2026).
+export type ProductoNutri = { id: Id; nombre: string | null; linea: string | null; descuento: number | null; frase: string | null; presentacion: string | null; precioFijo?: number | null; oferta?: MecanicaOferta | null; pago?: string | null }
 export type DatosNutriofertas = {
   extremos: Extremos
   variante: Variante
@@ -103,7 +104,7 @@ export const numeroTanda = (clave: string) => { const m = /-(\d+)$/.exec(clave);
 /** La clave sin el número de tanda: «productos-2» → «productos». */
 export const claveBase = (clave: string) => (clave.startsWith('producto-') ? clave : clave.replace(/-\d+$/, ''))
 
-const productoVacio = (id: Id): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null })
+const productoVacio = (id: Id): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null, pago: null })
 
 /** Placas de entrada de Hojas: una por producto (hasta 8); con más de 8, las primeras se juntan de a tres. */
 export function placasHojasIniciales(ids: number[]): PlacaHojas[] {
@@ -170,7 +171,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
       extremos: { portada: true, cierre: true },
       variante: 'auto',
       portada: { titulo: 'Nutri / Ofertas', bajada: 'de la semana', destacado: 'Sin mínimo', texto: 'Precios bajos que nutren, igual que en el local.', boton: 'Ver ofertas →', sello: 'Precios / bajos', producto: tomar(ids, 0) },
-      productos: (ids.length ? ids.slice(0, MAX.nutriProductos) : [null]).map((id) => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null })),
+      productos: (ids.length ? ids.slice(0, MAX.nutriProductos) : [null]).map((id) => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null, pago: null })),
       grupos: [{ titulo: null, linea: null }],
       cierre: { titulo: 'Aprovechá las / NutriOfertas', bajada: 'Cambian todas las semanas' },
     }
@@ -214,6 +215,7 @@ function limpiarValor(molde: unknown, valor: unknown, clave: string, maximos: Re
   if (typeof molde === 'boolean') return typeof valor === 'boolean' ? valor : molde
   if (NUMEROS.has(clave)) return Number.isInteger(valor) && (valor as number) > 0 ? valor : null
   if (clave === 'oferta') return limpiarMecanica(valor)
+  if (clave === 'pago') return limpiarPago(valor)
   if (clave === 'precioFijo') return typeof valor === 'number' && Number.isFinite(valor) && valor > 0 ? Math.round(valor * 100) / 100 : null
   if (clave === 'descuento') return typeof valor === 'number' && valor >= 0 && valor <= 90 ? Math.round(valor * 100) / 100 : 0
   if (clave === 'variante') return valor === 'derecha' ? 'derecha' : 'auto'
@@ -240,11 +242,19 @@ const MOLDES: Record<EstiloCarrusel, DatosCarrusel> = {
   hojas: datosIniciales('hojas', [1]),
 }
 
-/** Piezas viejas (o línea escrita a mano): «6 por $ 12.000» en la línea chica pasa a ser la oferta del producto. */
+/**
+ * Piezas viejas (o línea escrita a mano): «6 por $ 12.000» en la línea chica pasa a ser la oferta del producto, y
+ * «Pagando en efectivo» su medio de pago (va pegado al precio). Si la línea queda vacía, vuelve la automática.
+ */
 function conMecanica(it: ProductoNutri): ProductoNutri {
-  if (it.oferta) return it
-  const r = mecanicaDeLinea(it.linea)
-  return r.oferta ? { ...it, oferta: r.oferta, linea: r.linea } : it
+  let r = it
+  if (!r.oferta) {
+    const m = mecanicaDeLinea(r.linea)
+    if (m.oferta) r = { ...r, oferta: m.oferta, linea: m.linea }
+  }
+  const p = pagoDeLinea(r.linea)
+  if (p.pago) r = { ...r, pago: r.pago ?? p.pago, linea: p.linea }
+  return r
 }
 
 export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarrusel {

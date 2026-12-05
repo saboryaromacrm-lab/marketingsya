@@ -106,9 +106,9 @@ describe('ofertas del ERP: solo con un medio de pago', () => {
   it('la tarjeta y la línea de NutriOfertas lo aclaran', () => {
     expect(vistaOferta({ oferta: of({ ...efectivo, tipo: 'pack', lleva: 6, precio: 12000 }), presentacionId: null }, 10, envasado, false, 3, sucursales, '2026-12-03').linea)
       .toBe('hasta 15/12 · las 4 sucursales · solo efectivo')
-    expect(nutriDesdeOferta({ oferta: of({ ...efectivo, tipo: 'pack', lleva: 6, precio: 12000 }), presentacionId: null }, envasado).linea).toBe('Pagando en efectivo')
-    expect(nutriDesdeOferta({ oferta: of({ mediosPago: ['efectivo', 'transferencia'], medios: 'efectivo o transferencia', porVencer: true }), presentacionId: null }, envasado).linea)
-      .toBe('Pagando en efectivo o transferencia · Hasta agotar stock')
+    expect(nutriDesdeOferta({ oferta: of({ ...efectivo, tipo: 'pack', lleva: 6, precio: 12000 }), presentacionId: null }, envasado)).toMatchObject({ pago: 'Pagando en efectivo', linea: null })
+    expect(nutriDesdeOferta({ oferta: of({ mediosPago: ['efectivo', 'transferencia'], medios: 'efectivo o transferencia', porVencer: true }), presentacionId: null }, envasado))
+      .toMatchObject({ pago: 'Pagando en efectivo o transferencia', linea: 'Hasta agotar stock' })
   })
   it('Promo: una línea en el posteo antes del cierre, por medio', () => {
     const a = aclaracionMedios([
@@ -129,11 +129,11 @@ describe('ofertas del ERP: solo con un medio de pago', () => {
 
 describe('ofertas del ERP: al crear la pieza', () => {
   it('NutriOfertas: % como descuento, precio especial fijo, pack / 3×2 / 2.ª unidad como mecánica, vencimiento con «Hasta agotar stock»', () => {
-    expect(nutriDesdeOferta({ oferta: of({}), presentacionId: null }, envasado)).toEqual({ descuento: 25, precioFijo: null, oferta: null, linea: null, presentacion: null })
+    expect(nutriDesdeOferta({ oferta: of({}), presentacionId: null }, envasado)).toEqual({ descuento: 25, precioFijo: null, oferta: null, pago: null, linea: null, presentacion: null })
     expect(nutriDesdeOferta({ oferta: of({ tipo: 'precio_fijo', precio: 1990 }), presentacionId: null }, envasado)).toMatchObject({ descuento: 0, precioFijo: 1990 })
     expect(nutriDesdeOferta({ oferta: of({ tipo: 'nxm', lleva: 3, paga: 2 }), presentacionId: null }, envasado)).toMatchObject({ oferta: { tipo: 'nxm', lleva: 3, paga: 2 }, linea: null })
     expect(nutriDesdeOferta({ oferta: of({ tipo: 'segunda_unidad', porcentaje: 50 }), presentacionId: null }, envasado)).toMatchObject({ oferta: { tipo: 'segunda', porcentaje: 50 }, linea: null })
-    expect(nutriDesdeOferta({ oferta: of({ porVencer: true }), presentacionId: 41 }, granel)).toEqual({ descuento: 25, precioFijo: null, oferta: null, linea: 'Hasta agotar stock', presentacion: '250 g' })
+    expect(nutriDesdeOferta({ oferta: of({ porVencer: true }), presentacionId: 41 }, granel)).toEqual({ descuento: 25, precioFijo: null, oferta: null, pago: null, linea: 'Hasta agotar stock', presentacion: '250 g' })
     expect(nutriDesdeOferta({ oferta: of({ porVencer: true, tipo: 'pack', lleva: 2, precio: 3000 }), presentacionId: null }, envasado)).toMatchObject({ oferta: { tipo: 'pack', lleva: 2, precio: 3000 }, linea: 'Hasta agotar stock' })
   })
   it('Promo: % como «-25%»; 3×2, 2.ª unidad, pack y precio especial como precio del ERP', () => {

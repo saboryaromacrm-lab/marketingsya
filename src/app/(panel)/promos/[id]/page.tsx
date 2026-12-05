@@ -30,7 +30,7 @@ export default async function PaginaPromo({ params }: { params: Promise<{ id: st
   const { promo } = d
   const datos: DatosEditor = {
     titulo: promo.titulo, desde: promo.desde, hasta: promo.hasta, listaId: promo.listaId, formatos: promo.formatos, textoPosteo: promo.textoPosteo, animacion: limpiarAnimacion(promo.animacion, { ...ANIMACION_INICIAL, ...config.creacion.animacion }),
-    filas: d.filas.map((f) => ({ tipo: f.tipo, titulo: f.titulo, descuento: f.descuento, cantidadMinima: f.cantidadMinima, precioFijo: f.precioFijo, origen: f.origen, productos: f.productos })),
+    filas: d.filas.map((f) => ({ tipo: f.tipo, titulo: f.titulo, descuento: f.descuento, cantidadMinima: f.cantidadMinima, precioFijo: f.precioFijo, origen: f.origen, productos: f.productos, pago: f.pago })),
   }
   const presentes = new Set(ids)
   return (

@@ -34,7 +34,7 @@ export async function infoProductos(ids: number[]): Promise<Record<number, InfoP
   )
 }
 
-export type FilaEditor = { tipo: TipoFila; titulo: string | null; descuento: number | null; cantidadMinima: number | null; precioFijo: number | null; origen: 'manual' | 'erp'; productos: ItemFila[] }
+export type FilaEditor = { tipo: TipoFila; titulo: string | null; descuento: number | null; cantidadMinima: number | null; precioFijo: number | null; origen: 'manual' | 'erp'; productos: ItemFila[]; pago?: string | null }
 export type DatosEditor = { titulo: string; desde: string; hasta: string; listaId: number; formatos: FormatosPromo; textoPosteo: string | null; animacion: AnimacionPieza; filas: FilaEditor[] }
 
 /** Placas que salen (para la vista previa) con su dirección. */
