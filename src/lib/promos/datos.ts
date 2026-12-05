@@ -11,6 +11,7 @@ import type { BloqueFlyer, DatosFlyer, ItemFlyer } from './flyer'
 import { leerConfig } from '@/lib/configuracion'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { formaDe } from '@/lib/disenos/reglas'
+import { conEnlace, limpiarEnlace } from '@/lib/enlaces/reglas'
 
 const { promos, promoFilas, productos, listas } = esquema
 
@@ -31,7 +32,7 @@ export async function cargarPromo(id: number) {
   const [{ contacto }, diseno] = await Promise.all([leerConfig(), temaDePieza('promo', promo.disenoId, promo.disenoVersion)])
   // La variante (logo en círculo o cinta verde) sale del diseño elegido
   const variante: '1' | '2' = diseno.diseno ? (diseno.diseno.variante === '2' ? '2' : '1') : promo.diseno
-  return { promo, filas, contacto, tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, variante, productos: new Map<number, ProductoPromo>(prods.map((p) => [p.id, { ...p, foto: p.foto ? urlMedia(p.foto) : null }])) }
+  return { promo, filas, contacto: conEnlace(contacto, limpiarEnlace(promo.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, variante, productos: new Map<number, ProductoPromo>(prods.map((p) => [p.id, { ...p, foto: p.foto ? urlMedia(p.foto) : null }])) }
 }
 export type PromoCargada = NonNullable<Awaited<ReturnType<typeof cargarPromo>>>
 

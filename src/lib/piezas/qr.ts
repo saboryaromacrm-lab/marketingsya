@@ -168,3 +168,6 @@ export function qrSvg(texto: string, color = '#0b3b2e'): string {
 }
 
 export const qrDataUri = (texto: string) => `data:image/svg+xml;base64,${Buffer.from(qrSvg(texto)).toString('base64')}`
+
+/** El QR de una pieza: al link de la oferta si lo tiene, si no a la tienda (05/12/2026). */
+export const qrContacto = (c: { web: string; enlace?: string | null }) => qrDataUri(`https://${c.enlace || c.web}`)
