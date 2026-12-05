@@ -26,7 +26,7 @@ export const NOMBRE_DIA: Record<Dia, string> = { lunes: 'Lunes', martes: 'Martes
  * Lo que sale en las piezas para contactar: el de Configuración más, si la pieza tiene, el link directo a la oferta
  * («tiendaonline.saboryaroma.com/l/ab3k9x», sin https). Con link, el QR lleva ahí (05/12/2026).
  */
-export type ContactoPieza = { web: string; whatsapp: string; instagram: string; enlace?: string | null }
+export type ContactoPieza = { web: string; whatsapp: string; instagram: string; enlace?: string | null; enlaceDestino?: 'oferta' | 'producto' | 'tienda' }
 
 export type Config = {
   contacto: { web: string; whatsapp: string; instagram: string }

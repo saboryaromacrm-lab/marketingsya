@@ -89,7 +89,7 @@ export function textoEnlace(web: string, e: EnlacePieza | null): string | null {
 /** El contacto de la pieza con su link (las plantillas, el QR y el texto del posteo lo toman de acá). */
 export function conEnlace<C extends ContactoPieza>(contacto: C, e: EnlacePieza | null): C {
   const enlace = textoEnlace(contacto.web, e)
-  return enlace ? { ...contacto, enlace } : contacto
+  return enlace && e ? { ...contacto, enlace, enlaceDestino: e.destino } : contacto
 }
 
 /** La dirección completa del destino, sin pasar por el medible (para las pautas, que suman sus UTM). */

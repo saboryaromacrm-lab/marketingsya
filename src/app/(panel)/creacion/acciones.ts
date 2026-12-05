@@ -25,6 +25,8 @@ import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { leerFiltrosLista, parametrosLista, tipoDe, TOPE_POR_TIPO, type FiltrosLista } from '@/lib/catalogo/lista-piezas-reglas'
 import { aplicarSeleccion } from '@/lib/seleccion'
 import { urlMedia } from '@/lib/media'
+import { enlaceDeNueva } from '@/lib/enlaces/piezas'
+import { conEnlace } from '@/lib/enlaces/reglas'
 
 const { carruseles, promos, promoFilas, seleccion, productos } = esquema
 
@@ -51,6 +53,9 @@ async function ofertasDeElegidos(ids: number[], listaId: number, conVencimiento:
   }
   return r
 }
+
+/** Los ids de las ofertas del ERP usadas (para el link directo de la pieza). */
+const idsDeOfertas = (m: Map<number, ConOferta>) => [...new Set([...m.values()].map((x) => x.oferta.oferta.id))]
 
 /** Pieza nueva desde el asistente: el tipo, los formatos y los productos elegidos (la oferta del ERP de cada uno pasa sola). */
 export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<string, boolean>, conVencimiento = false): Promise<{ error: string } | void> {
@@ -83,18 +88,20 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     const titulo = usadas.length && usadas.every((o) => o.porVencer) ? TEXTO_VENCIMIENTO.toUpperCase() : undefined
     // Ofertas «solo en efectivo»: el texto del posteo lo aclara (el automático con una línea más; Lucas lo puede cambiar)
     const aclaracion = aclaracionMedios([...conOferta.values()].map((x) => ({ oferta: x.oferta.oferta, nombre: x.nombre })))
-    let posteo: string | null = null
+    const [{ id }] = await db.insert(promos).values({
+      ...vigencia, ...(titulo ? { titulo } : {}), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
+      formatos: { historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed },
+    }).returning({ id: promos.id })
+    await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
+    // El link directo a las ofertas (el ERP da el medible; si no, el directo)
+    const guardado = await enlaceDeNueva('promo', id, idsDeOfertas(conOferta))
     if (aclaracion) {
       const nombres = (await db.select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})` }).from(productos).where(inArray(productos.id, filas.flatMap((x) => x.productos.map((p) => p.id)))))
       const porId = new Map(nombres.map((n) => [n.id, n.nombre]))
       const ids = [...new Set(filas.flatMap((x) => x.productos.map((p) => p.id)))]
-      posteo = conAclaracion(textoPosteo('promo', { titulo: titulo ?? 'PROMOCIONES', bajada: textoVigencia(vigencia.desde, vigencia.hasta).toLowerCase(), productos: ids.slice(0, 8).map((id) => porId.get(id)).filter((x): x is string => !!x), contacto: config.contacto, hashtags: config.ia.hashtags }), aclaracion)
+      const posteo = conAclaracion(textoPosteo('promo', { titulo: titulo ?? 'PROMOCIONES', bajada: textoVigencia(vigencia.desde, vigencia.hasta).toLowerCase(), productos: ids.slice(0, 8).map((x) => porId.get(x)).filter((x): x is string => !!x), contacto: conEnlace(config.contacto, guardado?.enlace ?? null), hashtags: config.ia.hashtags }), aclaracion)
+      await db.update(promos).set({ textoPosteo: posteo }).where(eq(promos.id, id))
     }
-    const [{ id }] = await db.insert(promos).values({
-      ...vigencia, ...(titulo ? { titulo } : {}), ...(posteo ? { textoPosteo: posteo } : {}), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
-      formatos: { historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed },
-    }).returning({ id: promos.id })
-    await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
     destino = `/promos/${id}`
   } else {
     // Producto destacado: una placa «uno» de Hojas con su precio (desde el 04/12/2026)
@@ -122,17 +129,19 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     // NutriOfertas y Producto destacado: la oferta del ERP de cada producto pasa sola (%, precio especial, 3×2 en la línea chica)
     const conOfertaErp = <T extends ProductoNutri>(lista: T[], conOferta: Awaited<ReturnType<typeof ofertasDeElegidos>>) =>
       lista.map((it) => { const x = it.id != null ? conOferta.get(it.id) : undefined; return x ? { ...it, ...nutriDesdeOferta(x.oferta, x.erp) } : it })
+    // Las ofertas del ERP de los elegidos: en NutriOfertas, Producto destacado y Destacados (en este, solo para el link)
+    const conOferta = estilo === 'nutriofertas' || estilo === 'hojas' ? await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento) : new Map<number, ConOferta>()
     if (estilo === 'nutriofertas') {
       const d = datos as DatosNutriofertas
-      d.productos = conOfertaErp(d.productos, await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento))
+      d.productos = conOfertaErp(d.productos, conOferta)
     }
     if (tipo === 'destacado') {
       const d = datos as DatosHojas
-      const conOferta = await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento)
       d.placas = d.placas.map((p) => ({ ...p, productos: conOfertaErp(p.productos, conOferta) }))
     }
     const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo)
     const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: (await disenoParaNueva(estilo)).id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
+    await enlaceDeNueva('carrusel', id, idsDeOfertas(conOferta))
     destino = `/carruseles/${id}`
   }
   await db.delete(seleccion)

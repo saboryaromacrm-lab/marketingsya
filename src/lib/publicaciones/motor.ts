@@ -13,6 +13,7 @@ import { videoAlDia } from '@/lib/video/exportar'
 import { esFormatoVideo } from '@/lib/video/tipos'
 import { cargarPieza, exportacionDe, type PiezaPublicar, type TipoPieza } from './piezas'
 import { estadoGeneral, llevaTexto, MAX_DIAS_PROGRAMAR, NOMBRE_QUE, planDestinos, planDestinosVideo, problemasDelTexto, problemasDePlan, type DestinosElegidos, type QuePublicar, type RedesElegidas } from './reglas'
+import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
 const { publicaciones, publicacionDestinos, exportaciones, carruseles, promos, piezasVideo } = esquema
 
@@ -45,6 +46,7 @@ async function prepararExportacion(pieza: PiezaPublicar): Promise<number> {
 
 /** Revisa todo de nuevo en el servidor (la pantalla puede estar vieja) y crea la publicación. */
 export async function crearPublicacion(n: NuevaPublicacion): Promise<{ id: number } | { error: string }> {
+  if (n.tipo !== 'video') await asegurarEnlace(n.tipo, n.id)
   const [pieza, meta, config] = await Promise.all([cargarPieza(n.tipo, n.id), estadoMeta(), leerConfig()])
   if (!pieza) return { error: 'Esa pieza ya no existe.' }
   if (!meta.conectada || !meta.cuentas) return { error: 'Meta no está conectado: cargá el token en Configuración › Meta.' }

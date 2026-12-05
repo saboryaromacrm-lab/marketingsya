@@ -223,6 +223,14 @@ function lanzamiento(ctx: ContextoPlaca): string {
   return `${cabeza("background-color: #F6EFDF; background-image: url('/piezas/papel.svg');", T)}<div class="placa">${deco}${cuerpo}</div>${pie}`
 }
 
+// Con link propio, el botón del QR dice a dónde lleva (si Lucas no le cambió el texto en el diseño)
+const BOTON_QR_DEFECTO = 'Ir a la tienda'
+const textoBotonQr = (ctx: ContextoPlaca) => {
+  const t = ctx.tema.texto('botonQr')
+  if (t !== BOTON_QR_DEFECTO || !ctx.contacto.enlace) return t
+  return ctx.contacto.enlaceDestino === 'producto' ? 'Ver el producto' : ctx.contacto.enlaceDestino === 'oferta' ? 'Ir a la oferta' : t
+}
+
 /** Cierre con QR del estilo Lanzamiento (lo usa también Recetas en su forma «papel»). */
 export function cierreLanzamiento(ctx: ContextoPlaca, tituloCierre: string, pieCierre: string): string {
   const T = ctx.tema
@@ -233,7 +241,7 @@ export function cierreLanzamiento(ctx: ContextoPlaca, tituloCierre: string, pieC
     <div style="display: flex; flex-direction: column; gap: 18px;">
       <div style="${FRAUNCES} font-weight: 800; font-size: 50px; line-height: 1.02; color: ${V.oscuro};">${conCortes(T.texto('qrTitulo'))}</div>
       ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: V.naranja, gris: V.gris }) : `<div style="font-size: 31px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(T.texto('qrTexto'))}</div>`}
-      <div style="align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 16px 34px; border-radius: 999px; background: ${V.verde}; color: #fff; font-size: 34px; font-weight: 900;">${e(T.texto('botonQr'))} <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></div>
+      <div style="align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 16px 34px; border-radius: 999px; background: ${V.verde}; color: #fff; font-size: 34px; font-weight: 900;">${e(textoBotonQr(ctx))} <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></div>
     </div>
   </div>
   <div style="position: absolute; left: 60px; top: 880px; width: 960px; padding: 28px 24px; border-radius: 40px 56px 36px 60px / 52px 38px 58px 42px; background: ${V.oscuro}; transform: rotate(-1.5deg); box-shadow: 0 14px 28px rgba(11,59,46,0.28); text-align: center;">
@@ -324,7 +332,7 @@ function cierreOndas(ctx: ContextoPlaca, p: Paleta, d: { titulo: string; bajada:
     <div style="display: flex; flex-direction: column; gap: 16px;">
       <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 54px; line-height: 1.0; color: ${V.oscuro};">${conCortes(T.texto('qrTitulo'))}</div>
       ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: colorDestacado, gris: V.gris }) : `<div style="font-size: 30px; font-weight: 600; line-height: 1.35; color: ${V.gris};">${e(T.texto('qrTexto'))}</div>`}
-      <div style="align-self: flex-start; padding: 16px 34px; border-radius: 999px; background: ${colorBoton}; color: #fff; font-size: 32px; font-weight: 900;">${e(T.texto('botonCierre'))}</div>
+      <div style="align-self: flex-start; padding: 16px 34px; border-radius: 999px; background: ${colorBoton}; color: #fff; font-size: 32px; font-weight: 900;">${e(ctx.contacto.enlace && T.texto('botonCierre') === 'Ir a la tienda →' ? (ctx.contacto.enlaceDestino === 'producto' ? 'Ver el producto →' : 'Ir a la oferta →') : T.texto('botonCierre'))}</div>
     </div>
   </div>
   <div style="position: absolute; left: 90px; top: 1000px; width: 900px; padding: 26px 20px; border-radius: 999px; background: ${fondoWeb}; text-align: center; color: #fff; font-size: 54px; font-weight: 900; letter-spacing: -0.5px;">${webResaltada(ctx.contacto.web, '#ffd08a')}</div>

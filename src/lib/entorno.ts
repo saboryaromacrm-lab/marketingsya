@@ -36,6 +36,14 @@ export const entorno = {
   get ofertasUrl() {
     return process.env.OFERTAS_URL || `${this.catalogoUrl.replace(/\/+$/, '')}/ofertas`
   },
+  // Links medibles de la tienda para las piezas (05/12/2026): la misma API del catálogo, en /links,
+  // con la clave de servicio que se carga en Dokploy en los dos lados (en el ERP es MARKETING_CLAVE_LINKS).
+  get linksUrl() {
+    return process.env.LINKS_URL || `${this.catalogoUrl.replace(/\/+$/, '')}/links`
+  },
+  get claveLinks() {
+    return process.env.ERP_CLAVE_LINKS || null
+  },
   get sesionDias() {
     const n = Number(process.env.SESION_DIAS ?? 30)
     return Number.isFinite(n) && n > 0 ? n : 30

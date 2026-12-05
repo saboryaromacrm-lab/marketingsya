@@ -12,6 +12,7 @@ import { Publicar } from './Publicar'
 import { estadoVideos } from '@/lib/video/exportar'
 import { FORMATOS_VIDEO } from '@/lib/video/tipos'
 import { NOMBRE_QUE, type QuePublicar } from '@/lib/publicaciones/reglas'
+import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Publicar' }
@@ -21,6 +22,7 @@ type Q = { carrusel?: string; promo?: string; video?: string; fecha?: string; qu
 export default async function NuevaPublicacion({ searchParams }: { searchParams: Promise<Q> }) {
   const q = await searchParams
   const tipo: TipoPieza | null = q.carrusel ? 'carrusel' : q.promo ? 'promo' : q.video ? 'video' : null
+  if (tipo === 'carrusel' || tipo === 'promo') await asegurarEnlace(tipo, Number(q.carrusel ?? q.promo))
   const pieza = tipo ? await cargarPieza(tipo, Number(q.carrusel ?? q.promo ?? q.video)) : null
   if (!pieza) notFound()
   const config = await leerConfig()

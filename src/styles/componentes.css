@@ -493,6 +493,15 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .opciones-estilo .opcion-diseno img { height: 86px; }
 .opciones-lado { display: flex; flex-wrap: wrap; gap: 6px; }
 .panel-placa, .panel-posteo { gap: 14px; padding: 16px; }
+/* Link de la pieza (05/12/2026): a dónde lleva el QR y el link de las placas */
+.panel-enlace { gap: 10px; padding: 16px; }
+.panel-enlace .rotulo-columna { display: inline-flex; align-items: center; gap: 6px; }
+.panel-enlace .segmentado { justify-self: stretch; display: flex; }
+.panel-enlace .segmentado button { flex: 1; }
+.enlace-pieza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radio); background: var(--fondo); border: 1px solid var(--borde); }
+.enlace-pieza code { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 700; color: var(--texto); }
+.enlace-ok { display: flex; align-items: flex-start; gap: 6px; color: var(--verde); }
+.enlace-aviso { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; color: var(--ambar); }
 .panel-placa .campo { min-width: 0; }
 .area { height: auto; min-height: 64px; padding: 8px 12px; resize: vertical; font: inherit; line-height: 1.4; }
 .producto-placa { display: grid; gap: 8px; }

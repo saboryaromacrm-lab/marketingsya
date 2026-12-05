@@ -13,6 +13,8 @@ services:
       CODIGO_INSTALACION: ${CODIGO_INSTALACION:-}
       REINICIAR_CLAVE: ${REINICIAR_CLAVE:-}
       SESION_DIAS: ${SESION_DIAS:-30}
+      # Link medible de las piezas con ofertas (la misma clave que MARKETING_CLAVE_LINKS en el ERP). Sin ella, va el link directo.
+      ERP_CLAVE_LINKS: ${ERP_CLAVE_LINKS:-}
     volumes:
       - media:/app/media
     depends_on:
