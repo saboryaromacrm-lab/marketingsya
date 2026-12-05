@@ -20,7 +20,9 @@ function precioGrande(precio: PrecioPieza, tam: number, T: Tema, antesArriba = t
   const unidad = precio.unidad && precio.unidad !== 'c/u' ? `<small style="font-size: 0.42em; margin-left: 10px;">${e(precio.unidad)}</small>` : ''
   const pastilla = `<span class="una" ${aj(Math.round(tam * 0.45))} style="${TIT} display: inline-block; max-width: 100%; padding: ${Math.round(tam * 0.1)}px ${Math.round(tam * 0.3)}px ${Math.round(tam * 0.06)}px; border-radius: 999px; background: ${V.naranja}; color: #fff; font-size: ${T.p(tam)}px; line-height: 1;">${e(precio.texto)}${unidad}</span>`
   const antes = precio.antes ? `<span class="una" style="font-weight: 800; font-size: ${Math.round(T.p(tam) * 0.36)}px; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''
-  return `<div style="display: flex; flex-direction: ${antesArriba ? 'column' : 'row'}; align-items: ${antesArriba ? alinear : 'center'}; gap: ${antesArriba ? 6 : 20}px; max-width: 100%;">${antesArriba ? antes + pastilla : pastilla + antes}</div>`
+  // Pack, 3×2 o 2.ª unidad: la mecánica va en la pastilla y abajo, chico, cuánto sale cada uno
+  const detalle = precio.detalle ? `<span class="una" ${aj(18)} style="max-width: 100%; font-weight: 900; font-size: ${Math.round(T.p(tam) * 0.3)}px; color: ${V.oscuro};">${e(precio.detalle)}</span>` : ''
+  return `<div style="display: flex; flex-direction: ${antesArriba ? 'column' : 'row'}; align-items: ${antesArriba ? alinear : 'center'}; gap: ${antesArriba ? 6 : 20}px; max-width: 100%;">${antesArriba ? antes + pastilla : pastilla + antes}</div>${detalle ? `<div style="display: flex; justify-content: ${alinear}; max-width: 100%; margin-top: 8px;">${detalle}</div>` : ''}`
 }
 
 /** Sello redondo (el descuento o el texto «Oferta»). */
@@ -32,6 +34,13 @@ function sello(T: Tema, interior: string, lugar: string, tam: number, giro: numb
 }
 const pct = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',')
 const interiorDescuento = (n: number, tam: number) => `<div style="${TIT} font-size: ${Math.round(tam * 0.4)}px; line-height: 0.85; white-space: nowrap;">-${pct(n)}%<div style="font-size: 0.42em;">off</div></div>`
+/** La mecánica en el sello («6 x / $ 12.000», «3x2», «2.ª al / 50 %»): cuanto más corta, más grande. */
+function interiorMecanica(t: string, tam: number): string {
+  const r = renglones(t, 2)
+  const largo = Math.max(...r.map((x) => x.length))
+  const f = largo <= 3 ? 0.42 : largo <= 6 ? 0.3 : 0.22
+  return `<div ${aj(20, 2)} style="${TIT} font-size: ${Math.round(tam * f)}px; line-height: 0.92; max-width: 100%; white-space: nowrap;">${r.map(e).join('<br>')}</div>`
+}
 const interiorTexto = (t: string, tam: number) => `<div ${aj(20, 3)} style="${TIT} font-size: ${Math.round(tam * (renglones(t).length > 1 ? 0.2 : 0.26))}px; line-height: 0.95; max-width: 100%;">${renglones(t).map(e).join('<br>')}</div>`
 
 function portada(ctx: ContextoPlaca, d: DatosNutriofertas, r: () => number): string {
@@ -75,7 +84,7 @@ function uno(ctx: ContextoPlaca, d: DatosNutriofertas, it: ProductoNutri, placa:
     : `${derecha ? 'right: -80px;' : 'left: -80px;'} top: 300px; width: 740px; height: 740px;`
   return `${ramas(1350, T, r, HOJAS)}
   ${foto(p, fotoLugar, giro, 'foto-uno')}
-  ${sello(T, desc ? interiorDescuento(desc, 220) : interiorTexto(T.texto('selloOferta'), 220), derecha ? 'right: 90px; top: 190px;' : 'left: 90px; top: 190px;', 220, derecha ? 10 : -10)}
+  ${sello(T, precio?.sello ? interiorMecanica(precio.sello, 220) : desc ? interiorDescuento(desc, 220) : interiorTexto(T.texto('selloOferta'), 220), derecha ? 'right: 90px; top: 190px;' : 'left: 90px; top: 190px;', 220, derecha ? 10 : -10)}
   <div style="position: absolute; top: 190px; ${lado} width: 580px; display: flex; flex-direction: column; align-items: ${al};">
     <div class="una" ${aj(28)} style="${CURSIVA} max-width: 560px; font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
     <div style="${TIT} margin-top: 10px; font-size: ${T.t(lineas.length > 3 ? 96 : 118)}px; display: flex; flex-direction: column; align-items: ${al};">${lineas.map((x) => `<div class="una" ${aj(48)} data-evitar="#foto-uno" data-evitar-min="44" style="max-width: 580px;">${e(x)}</div>`).join('')}</div>
@@ -96,12 +105,15 @@ function grupo(ctx: ContextoPlaca, items: ProductoNutri[], g: { titulo: string |
   const { titulo, linea, nombres } = textosGrupo(items, ps, g)
   // El sello: el descuento si es el mismo en todos; si no, «Oferta»
   const descs = [...new Set(items.map((it) => (!it.precioFijo && (it.descuento ?? 0) > 0 ? it.descuento! : 0)))]
+  // La misma mecánica en todos (por ejemplo, todos 3×2): va en el sello
+  const sellos = [...new Set(items.map((it) => ctx.precio(it)?.sello ?? ''))]
+  const selloComun = sellos.length === 1 && sellos[0] ? sellos[0] : null
   const ancho = n === 2 ? 440 : 330
   const alto = n === 2 ? 430 : 380
   return `${ramas(1350, T, r, HOJAS)}
   <div class="una" style="position: absolute; left: 80px; top: 160px; ${CURSIVA} font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
   <div style="position: absolute; left: 80px; top: 235px; width: 720px;">${lineasTitulo(titulo, T.t(124), 60, 720)}</div>
-  ${sello(T, descs.length === 1 && descs[0] ? interiorDescuento(descs[0], 200) : interiorTexto(T.texto('selloOferta'), 200), 'right: 70px; top: 170px;', 200, 8, V.oscuro)}
+  ${sello(T, selloComun ? interiorMecanica(selloComun, 200) : descs.length === 1 && descs[0] && !items.some((it) => it.oferta) ? interiorDescuento(descs[0], 200) : interiorTexto(T.texto('selloOferta'), 200), 'right: 70px; top: 170px;', 200, 8, V.oscuro)}
   ${linea ? `<div class="una" ${aj(20)} style="position: absolute; left: 80px; right: 80px; top: 485px; font-size: 30px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: ${V.verde};">${e(linea)}</div>` : ''}
   <div style="position: absolute; left: 40px; right: 40px; top: 540px; display: flex; justify-content: ${n === 2 ? 'center' : 'space-between'}; gap: 40px; align-items: flex-start;">
     ${items.map((it, i) => `<div style="width: ${ancho}px; display: flex; flex-direction: column; align-items: center; text-align: center;${i === 1 ? ' margin-top: 30px;' : ''}">

@@ -4,6 +4,7 @@
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { detalleBase, pesosEnteros } from '@/lib/promos/calculo'
 import { hoyFormosa } from '@/lib/promos/fechas'
+import { limpiarMecanica, type MecanicaOferta } from '@/lib/carruseles/mecanica'
 
 export type TipoOfertaErp = 'porcentaje' | 'precio_fijo' | 'nxm' | 'segunda_unidad' | 'pack'
 const TIPOS: TipoOfertaErp[] = ['porcentaje', 'precio_fijo', 'nxm', 'segunda_unidad', 'pack']
@@ -212,6 +213,14 @@ export function vistaOferta(
 // Al crear la pieza: la oferta pasa sola
 // ---------------------------------------------------------------------------
 
+/** Pack, 3×2 y 2.ª unidad como mecánica de la pieza (los demás tipos no tienen: son un precio por unidad). */
+export function mecanicaDe(o: OfertaErp): MecanicaOferta | null {
+  if (o.tipo === 'pack') return limpiarMecanica({ tipo: 'pack', lleva: o.lleva, precio: o.precio })
+  if (o.tipo === 'nxm') return limpiarMecanica({ tipo: 'nxm', lleva: o.lleva, paga: o.paga })
+  if (o.tipo === 'segunda_unidad') return limpiarMecanica({ tipo: 'segunda', porcentaje: o.porcentaje })
+  return null
+}
+
 /** Lo que va en la línea chica de NutriOfertas cuando la oferta no es un precio por unidad. */
 export function lineaMecanica(o: OfertaErp): string | null {
   if (o.tipo === 'nxm') return `Llevá ${o.lleva}, pagá ${o.paga}`
@@ -224,13 +233,15 @@ export function lineaMecanica(o: OfertaErp): string | null {
  * Un producto de NutriOfertas con su oferta: el % como descuento (con «antes» tachado), el precio especial como precio fijo,
  * 3×2 / 2.ª unidad / pack en la línea chica, y «Hasta agotar stock» en las de vencimiento. El fraccionado, si la oferta es de uno.
  */
-export function nutriDesdeOferta(e: OfertaDeProducto, erp: ErpPrecios): { descuento: number; precioFijo: number | null; linea: string | null; presentacion: string | null } {
+export function nutriDesdeOferta(e: OfertaDeProducto, erp: ErpPrecios): { descuento: number; precioFijo: number | null; oferta: MecanicaOferta | null; linea: string | null; presentacion: string | null } {
   const o = e.oferta
-  const mecanica = lineaMecanica(o)
-  const linea = [mecanica, textoMedios(o), o.porVencer ? TEXTO_VENCIMIENTO : null].filter(Boolean).join(' · ') || null
+  // Desde el 05/12/2026 la mecánica (pack, 3×2, 2.ª unidad) va como dato: en grande en el precio, no en la línea chica
+  const oferta = mecanicaDe(o)
+  const linea = [oferta ? null : lineaMecanica(o), textoMedios(o), o.porVencer ? TEXTO_VENCIMIENTO : null].filter(Boolean).join(' · ') || null
   return {
     descuento: o.tipo === 'porcentaje' ? Math.min(90, Math.max(0, r2(o.porcentaje))) : 0,
     precioFijo: o.tipo === 'precio_fijo' && o.precio > 0 ? r2(o.precio) : null,
+    oferta,
     linea,
     presentacion: tamanoDe(erp, e.presentacionId),
   }

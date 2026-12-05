@@ -52,7 +52,7 @@ function foto(p: ProductoPieza | undefined, i: number): string {
 
 function precio(pr: PrecioPieza): string {
   if (!pr) return '<span class="precio-ia"><b>Consultá</b></span>'
-  return `<span class="precio-ia"><b>${e(pr.texto)}${pr.unidad ? `<small>${e(pr.unidad)}</small>` : ''}</b>${pr.antes ? `<span class="antes">antes <s>${e(pr.antes)}</s></span>` : ''}</span>`
+  return `<span class="precio-ia"><b>${e(pr.texto)}${pr.unidad ? `<small>${e(pr.unidad)}</small>` : ''}</b>${pr.antes ? `<span class="antes">antes <s>${e(pr.antes)}</s></span>` : ''}${pr.detalle ? `<span class="antes">${e(pr.detalle)}</span>` : ''}</span>`
 }
 
 const pie = (ctx: ContextoPlaca, blanco: boolean) => {

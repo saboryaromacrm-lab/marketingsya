@@ -24,7 +24,8 @@ export type ProductoPieza = {
   frase: string | null
   fraseGrande?: string | null // la de «Hojas y letra grande» (3 renglones)
 }
-export type PrecioPieza = { texto: string; unidad: string; antes: string | null } | null
+// detalle y sello: solo con pack, 3×2 o 2.ª unidad (la mecánica va en `texto`, en grande; `detalle` es lo que cuesta cada uno)
+export type PrecioPieza = { texto: string; unidad: string; antes: string | null; detalle?: string | null; sello?: string | null } | null
 
 export type ContextoPlaca = {
   estilo: EstiloCarrusel
@@ -368,7 +369,7 @@ function nutriofertas(ctx: ContextoPlaca): string {
     const alinear = derecha ? 'left' : 'right'
     const columna = derecha ? 'left: 70px; width: 640px; align-items: flex-start;' : 'left: 420px; width: 600px; align-items: flex-end;'
     cuerpo = `${ondas(DURAZNO, derecha, r() < 0.5 ? 'a' : 'b', Math.round(r() * 60), T)}${pastillaWeb(DURAZNO, ctx)}${plato(DURAZNO, p, derecha, T)}
-  ${sello(T, T.texto('selloOferta'), V.naranja, derecha ? 'left: 790px; top: 470px;' : 'left: 60px; top: 470px;', Math.round((r() * 8 + 4) * (r() < 0.5 ? -1 : 1)))}
+  ${sello(T, precio?.sello ?? T.texto('selloOferta'), V.naranja, derecha ? 'left: 790px; top: 470px;' : 'left: 60px; top: 470px;', Math.round((r() * 8 + 4) * (r() < 0.5 ? -1 : 1)))}
   <div style="position: absolute; top: 190px; ${columna} display: flex; flex-direction: column; text-align: ${alinear};">
     <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
     <h2 class="una" ${aj(56, 1, false, [3, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(renglones(nombre).length > 2 ? 86 : 104)}px; line-height: 1; color: ${V.oscuro};">${conCortes(nombre)}</h2>
@@ -377,6 +378,7 @@ function nutriofertas(ctx: ContextoPlaca): string {
       ${precio?.antes ? `<span style="font-size: 30px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
       <span style="font-size: 24px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; color: ${V.naranja};">${e(T.texto('rotuloPrecio'))}</span>
       <span class="una" ${aj(30)} style="max-width: 520px; padding: 10px 30px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(48)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(28)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
+      ${precio?.detalle ? `<span class="una" ${aj(18)} style="max-width: 520px; font-size: 28px; font-weight: 900; color: ${V.oscuro};">${e(precio.detalle)}</span>` : ''}
     </div>
     <div ${aj(20, 4)} style="margin-top: 26px; width: 320px; font-size: 29px; font-weight: 600; line-height: 1.4; color: ${V.gris};">${e(frase)}</div>
   </div>`
@@ -400,6 +402,7 @@ function nutriGrupo(ctx: ContextoPlaca, items: ProductoNutri[], grupo: { titulo:
       <div ${aj(24, 2)} style="margin-top: 22px; width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${n === 2 ? 52 : 42}px; line-height: 1.02; color: ${V.oscuro};">${conCortes(nombres[i])}</div>
       ${precio?.antes ? `<span style="margin-top: 10px; font-size: 24px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
       <span class="una" ${aj(24)} style="margin-top: 12px; max-width: 100%; padding: 8px 24px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(n === 2 ? 46 : 40)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(24)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
+      ${precio?.detalle ? `<span class="una" ${aj(16)} style="margin-top: 8px; max-width: 100%; font-size: 22px; font-weight: 900; color: ${V.oscuro};">${e(precio.detalle)}</span>` : ''}
     </div>`
   }
   const cuerpo = `${ondas(DURAZNO, r() < 0.5, 'ab', Math.round(r() * 60), T)}${pastillaWeb(DURAZNO, ctx)}

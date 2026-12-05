@@ -29,9 +29,11 @@ function escenasCarrusel(c: CarruselCargado): EscenaVideo[] {
         const prod = p(it.id)!
         const precio = precioNutri(prod, it, c.carrusel.listaId)
         return {
-          tipo: 'producto', etiqueta: c.tema.texto('kicker'), nombre: lineas(it.nombre || nombreEnPlaca(prod)), linea: it.linea || lineaChica(prod),
+          tipo: 'producto', etiqueta: c.tema.texto('kicker'), nombre: lineas(it.nombre || nombreEnPlaca(prod)),
+          // Pack, 3×2 o 2.ª unidad: cuánto sale cada uno va en la línea (la mecánica, en el precio grande)
+          linea: [precio?.detalle, it.linea].filter(Boolean).join(' · ') || lineaChica(prod),
           precio: precio ? { texto: precio.texto, unidad: precio.unidad === 'c/u' ? '' : precio.unidad, antes: precio.antes } : null,
-          frase: it.frase || prod.frase || fraseSugerida(prod.categoria), foto: prod.foto, granel: prod.granel, sello: precio?.antes ? c.tema.texto('selloOferta') : null,
+          frase: it.frase || prod.frase || fraseSugerida(prod.categoria), foto: prod.foto, granel: prod.granel, sello: precio?.sello ? precio.sello.replace(' / ', ' ') : precio?.antes ? c.tema.texto('selloOferta') : null,
         }
       }),
       cierre(d.cierre.titulo, d.cierre.bajada),
