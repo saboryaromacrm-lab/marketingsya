@@ -7,6 +7,8 @@ import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { detalleBase, pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
 import { hojasIA } from './plantilla-ia-hojas'
+import { precioMecanica } from './mecanica'
+import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
 import { qrContacto } from '@/lib/piezas/qr'
@@ -61,8 +63,10 @@ export async function cargarCarrusel(id: number) {
 export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrusel>>>
 
 /** Precio NutriOferta de un producto: lista elegida menos el descuento; con su unidad y el «antes» si hay descuento. */
-export function precioNutri(p: ProductoCarrusel | undefined, it: Pick<ProductoNutri, 'descuento' | 'presentacion' | 'precioFijo'>, listaId: number): PrecioPieza {
+export function precioNutri(p: ProductoCarrusel | undefined, it: Pick<ProductoNutri, 'descuento' | 'presentacion' | 'precioFijo' | 'oferta'>, listaId: number): PrecioPieza {
   const det = p ? detalleBase(p.erp, p.granel, listaId, it.presentacion) : null
+  // Pack, 3×2 o 2.ª unidad del ERP: la mecánica en grande (el pack se muestra aunque falte el precio de lista)
+  if (it.oferta && p && (det || it.oferta.tipo === 'pack')) return precioMecanica(it.oferta, det)
   if (!det) return null
   const promo = precioPromo(det.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: it.precioFijo ?? null })
   if (promo == null) return null
@@ -102,7 +106,8 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     productos: c.productos,
     semilla: c.carrusel.id * 7919,
     precio: (it) => precioNutri(it.id != null ? c.productos.get(it.id) : undefined, it, c.carrusel.listaId),
-    contacto: c.contacto,
+    // Sin cierre (sin QR), el pie de las placas lleva el link de la oferta en lugar de la tienda
+    contacto: c.datos.extremos?.cierre === false && (c.contacto as ContactoPieza).enlace ? { ...c.contacto, web: (c.contacto as ContactoPieza).enlace! } : c.contacto,
     qr: qrContacto(c.contacto),
     tema: c.tema,
   }

@@ -76,11 +76,14 @@ export function foto(p: ProductoPieza | undefined, lugar: string, giro = 0, id =
 export function pastillaPrecio(precio: PrecioPieza, tam: number, T: Tema, antesAlLado = true): string {
   if (!precio) return `<span class="precio" style="font-size: ${T.p(tam * 0.6)}px;">Consultá</span>`
   const pastilla = `<span class="precio" style="font-size: ${T.p(tam)}px;">${e(precio.texto)}${precio.unidad ? `<small>${e(precio.unidad)}</small>` : ''}</span>`
-  if (!precio.antes) return pastilla
-  const antes = `<span class="antes" style="font-size: ${Math.round(T.p(tam) * 0.42)}px;">antes <s>${e(precio.antes)}</s></span>`
-  return antesAlLado
+  const antes = precio.antes ? `<span class="antes" style="font-size: ${Math.round(T.p(tam) * 0.42)}px;">antes <s>${e(precio.antes)}</s></span>` : ''
+  const junto = !antes ? pastilla : antesAlLado
     ? `<span style="display: inline-flex; align-items: center; gap: 22px;">${pastilla}${antes}</span>`
     : `<span style="display: inline-flex; flex-direction: column; align-items: center; gap: 10px;">${antes}${pastilla}</span>`
+  if (!precio.detalle) return junto
+  // Pack, 3×2 o 2.ª unidad: la mecánica en la pastilla y abajo, chico, cuánto sale cada uno
+  const detalle = `<span class="una" ${aj(16)} style="max-width: 100%; font-weight: 900; font-size: ${Math.round(T.p(tam) * 0.36)}px; color: ${V.oscuro};">${e(precio.detalle)}</span>`
+  return `<span style="display: inline-flex; flex-direction: column; align-items: ${antesAlLado ? 'flex-start' : 'center'}; gap: 8px; max-width: 100%;">${junto}${detalle}</span>`
 }
 
 // ---------------------------------------------------------------------------

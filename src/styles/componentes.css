@@ -610,11 +610,12 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .publicar-tira { display: flex; gap: 10px; flex-wrap: wrap; }
 .publicar-mini { display: grid; gap: 4px; justify-items: center; }
 .publicar-mini-boton { padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; line-height: 0; overflow: hidden; }
-.publicar-mini-boton img { width: 72px; display: block; }
+.publicar-mini-boton img { width: 88px; display: block; }
+.publicar-acciones-placa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .publicar-mini-activa .publicar-mini-boton { border-color: var(--naranja); }
 .publicar-mini-fuera .publicar-mini-boton { opacity: .35; }
-.publicar-mini-pie { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--texto-suave); cursor: pointer; }
-.publicar-mini-pie input { accent-color: var(--verde); }
+.publicar-mini-pie { display: flex; align-items: center; gap: 6px; font-size: 13px; min-height: 32px; color: var(--texto-suave); cursor: pointer; }
+.publicar-mini-pie input { accent-color: var(--verde); width: 20px; height: 20px; }
 .publicar-texto { min-height: 240px; line-height: 1.45; }
 .cuenta-letras { font-size: 12px; color: var(--texto-suave); text-align: right; }
 .publicar-rotulo { margin-top: 6px; }

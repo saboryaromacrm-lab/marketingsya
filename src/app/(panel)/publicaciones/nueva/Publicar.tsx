@@ -94,6 +94,8 @@ export function Publicar({ pieza, placas, exportacion, textoInicial, altInicial,
   const alternar = (i: number) => setElegidas((xs) => (xs.includes(i) ? xs.filter((x) => x !== i) : [...xs, i].sort((a, b) => a - b)))
   const destino = (g: Grupo, red: 'instagram' | 'facebook', v: boolean) => setDestinos((d) => ({ ...d, [g]: { ...d[g], [red]: v } }))
   const placaVista = placas.find((p) => p.indice === vista) ?? placas[0]
+  // «Solo esta»: deja únicamente la que se está viendo en su grupo (feed o historias)
+  const soloEsta = (p: (typeof placas)[number]) => setElegidas((xs) => [...xs.filter((x) => placas.find((q) => q.indice === x)?.grupo !== p.grupo), p.indice].sort((a, b) => a - b))
 
   const textoBoton = modo === 'ahora' ? 'Publicar ahora' : instante ? `Programar para ${textoCuando(instante, new Date(ahora))}` : 'Programar'
   const redes = video
@@ -151,19 +153,29 @@ export function Publicar({ pieza, placas, exportacion, textoInicial, altInicial,
                 {placaVista.imagen ? <img src={placaVista.imagen} alt={`Placa ${placaVista.etiqueta}`} /> : <VistaPlaca ruta={placaVista.ruta} formato={placaVista.formato} />}
               </div>
             )}
+            {!video && placaVista && (
+              <div className="publicar-acciones-placa">
+                <span className="texto-chico"><b>{placaVista.etiqueta}</b> · {elegidas.includes(placaVista.indice) ? 'va en el posteo' : 'no va'}</span>
+                <button type="button" className="btn btn-chico" onClick={() => alternar(placaVista.indice)}>
+                  <Icono nombre={elegidas.includes(placaVista.indice) ? 'delete' : 'check'} tamano={16} />{elegidas.includes(placaVista.indice) ? 'Sacar esta' : 'Sumar esta'}
+                </button>
+                <button type="button" className="btn btn-chico" onClick={() => soloEsta(placaVista)}><Icono nombre="check_circle" tamano={16} />Solo esta</button>
+              </div>
+            )}
             {grupos.map((g) => {
               const delGrupo = placas.filter((p) => p.grupo === g)
               const n = delGrupo.filter((p) => elegidas.includes(p.indice)).length
               return (
                 <div key={g} className="campo">
                   <span className="rotulo-columna">{g === 'feed' ? `Feed · ${n} de ${delGrupo.length} en este orden` : `Historias · ${n} de ${delGrupo.length}`}</span>
+                  {g === 'feed' && n === 1 && <span className="texto-chico">Va una sola imagen: sale como foto suelta, no como carrusel.</span>}
                   <div className="publicar-tira">
                     {delGrupo.map((p) => {
                       const si = elegidas.includes(p.indice)
                       return (
                         <div key={p.indice} className={`publicar-mini ${vista === p.indice ? 'publicar-mini-activa' : ''} ${si ? '' : 'publicar-mini-fuera'}`}>
                           <button type="button" className="publicar-mini-boton" onClick={() => setVista(p.indice)} aria-label={`Ver ${p.etiqueta}`}>
-                            {p.imagen ? <img {...imagenMini(p.imagen, 72)} alt="" loading="lazy" /> : <MiniPlaca ruta={p.ruta} formato={p.formato} />}
+                            {p.imagen ? <img {...imagenMini(p.imagen, 88)} alt="" loading="lazy" /> : <MiniPlaca ruta={p.ruta} formato={p.formato} />}
                           </button>
                           <label className="publicar-mini-pie">
                             <input type="checkbox" checked={si} onChange={() => alternar(p.indice)} aria-label={`Incluir ${p.etiqueta}`} />
@@ -176,7 +188,7 @@ export function Publicar({ pieza, placas, exportacion, textoInicial, altInicial,
                 </div>
               )
             })}
-            <p className="texto-chico">{notaExportacion}{video ? '' : ' Destildá las que no quieras publicar.'}</p>
+            <p className="texto-chico">{notaExportacion}{video ? '' : ' Tocá una imagen y elegí «Sacar esta» o «Solo esta», o destildala abajo. Si nunca querés la portada o el cierre, sacalos en el editor de la pieza.'}</p>
           </section>
 
           {/* ---------- texto ---------- */}

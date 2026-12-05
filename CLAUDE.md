@@ -639,7 +639,7 @@ Poner contador visible y corte automático al llegar al tope.
     Filtros en la dirección (`oferta=1`, `venc=1`).
   - **Al crear la pieza** (las de vencimiento solo si la casilla estaba tildada):
     - NutriOfertas y Producto destacado: el % va como descuento; el precio especial como `precioFijo` del producto (campo nuevo, manda sobre
-      el descuento; en el editor, «Usar descuento» lo saca); 3×2, 2.ª unidad y pack van en la línea chica («Llevá 3, pagá 2»); vencimiento
+      el descuento; en el editor, «Usar descuento» lo saca); 3×2, 2.ª unidad y pack van como `oferta` del producto, en grande (desde el 05/12: ver «Oferta en grande»); vencimiento
       suma «Hasta agotar stock» a la línea; el fraccionado de la oferta queda elegido.
     - Promo: el % como «-25%»; precio especial, 3×2, 2.ª unidad y pack como fila del ERP («3 × $ 3.260», el total de la cantidad). Vigencia desde
       hoy hasta que termina la primera oferta; si son todas de vencimiento, título «HASTA AGOTAR STOCK».
@@ -704,6 +704,21 @@ Poner contador visible y corte automático al llegar al tope.
     las ofertas (y si alguna ya no está vigente), «Link medible del ERP» o el aviso con «Reintentar».
   - **Pautas de Tráfico:** el botón «Comprar» lleva a la página de la oferta (la ruta directa, con sus utm), no al medible.
   - Pruebas: 9 de reglas (`enlaces/__tests__/enlaces.test.ts`), una de punta a punta (33 de 33) con un ERP de prueba, y en el ERP y la tienda las suyas.
+- **Oferta en grande y sacar portada y cierre, hecho el 05/12/2026** (pedido de Lucas: «el precio de la oferta me pone chiquitito y el de
+  lista grande»; aprobó las recomendaciones y el borrador):
+  - **Mecánica de la oferta** (`src/lib/carruseles/mecanica.ts`, puro y con pruebas): campo `oferta` del producto (NutriOfertas y Hojas)
+    con pack, N×M o 2.ª unidad (`mecanicaDe` en `ofertas-erp/reglas.ts` la saca de la oferta del ERP). `precioMecanica` da lo grande y lo chico:
+    pack «6 x $ 12.000» en la pastilla, «antes $ 15.750» tachado (6 × lista) y «$ 2.000 c/u» abajo, sello «6 x / $ 12.000»; 3×2 «3x2» y abajo
+    «Llevá 3, pagá 2 · $ X c/u»; 2.ª unidad «2.ª al 50 %» y abajo «$ lista c/u · la 2.ª a $ Y». `PrecioPieza` suma `detalle` y `sello`;
+    lo usan NutriOfertas (ondas y hojas, también la placa de grupo si todos tienen la misma), Hojas, los diseños de IA y los videos.
+  - **Piezas viejas:** al leerlas, `mecanicaDeLinea` saca «6 por $ 12.000», «Llevá 3, pagá 2» o «2.ª unidad al 50 %» de la línea chica y lo pasa
+    a `oferta` (no hay que rehacerlas). En el editor: «ERP Oferta: 6 x $ 12.000 · $ 2.000 c/u» con «Quitar la oferta».
+  - **Portada y cierre opcionales** (`datos.extremos`, de entrada los dos; en los 4 estilos): casillas «Portada» y «Cierre (tienda y QR)» en el
+    editor del carrusel. Lo sacado no se exporta ni se publica (`placasDe`); nunca queda sin placas. **Sin cierre**, el pie de cada placa lleva
+    el link de la oferta en lugar de la tienda (si la pieza tiene link). Los videos siguen con su apertura y su cierre.
+  - **Publicar:** abajo de la vista grande, «Sacar esta» / «Sumar esta» y «Solo esta»; miniaturas más grandes; con una sola imagen en el feed
+    avisa que sale como foto suelta, no como carrusel.
+  - Pruebas: 6 de reglas (`carruseles/__tests__/oferta-grande.test.ts`) y una de punta a punta (17 de 17).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

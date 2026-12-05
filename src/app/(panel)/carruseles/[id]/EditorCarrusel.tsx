@@ -21,6 +21,7 @@ import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, repartoNutri,
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
 import { imagenMini } from '@/lib/miniaturas'
+import { precioMecanica } from '@/lib/carruseles/mecanica'
 import { CuadroEnlace } from '@/app/(panel)/creacion/enlace/CuadroEnlace'
 import type { VistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 
@@ -51,14 +52,14 @@ function revisar(f: Form, info: Info): { bloquean: string[]; avisos: string[] } 
   }
   if (f.estilo === 'lanzamiento') {
     const d = f.datos as DatosLanzamiento
-    d.portada.productos.forEach((id, i) => falta(id, `la portada (foto ${i + 1})`))
+    if (d.extremos?.portada !== false) d.portada.productos.forEach((id, i) => falta(id, `la portada (foto ${i + 1})`))
     if (d.placas.productos) {
       d.productos.items.forEach((it, i) => falta(it.id, `las placas de productos (foto ${i + 1})`))
     }
     if (d.placas.comoComprar) falta(d.comoComprar.foto, '«Cómo comprar»')
   } else if (f.estilo === 'nutriofertas') {
     const d = f.datos as DatosNutriofertas
-    falta(d.portada.producto, 'la portada')
+    if (d.extremos?.portada !== false) falta(d.portada.producto, 'la portada')
     d.productos.forEach((it, i) => {
       falta(it.id, `el producto ${i + 1}`)
       if (it.id != null && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
@@ -66,13 +67,14 @@ function revisar(f: Form, info: Info): { bloquean: string[]; avisos: string[] } 
   } else if (f.estilo === 'hojas') {
     const d = f.datos as DatosHojas
     d.placas.forEach((p, i) => p.productos.forEach((it, k) => {
-      falta(it.id, p.tipo === 'trio' ? `la placa ${i + 2} (producto ${k + 1})` : `la placa ${i + 2}`)
+      const n = i + (d.extremos?.portada === false ? 1 : 2)
+      falta(it.id, p.tipo === 'trio' ? `la placa ${n} (producto ${k + 1})` : `la placa ${n}`)
       if (d.conPrecio && it.id != null && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
     }))
     if (!f.formatos.carrusel && !f.formatos.historia) bloquean.push('Elegí al menos un formato (carrusel o historia).')
   } else {
     const d = f.datos as DatosRecetas
-    falta(d.portada.producto, 'la portada')
+    if (d.extremos?.portada !== false) falta(d.portada.producto, 'la portada')
     d.ingredientes.items.forEach((it, i) => {
       falta(it.id, `el ingrediente ${i + 1}`)
       if (!it.cantidad.trim()) avisos.push(`Falta la cantidad del ingrediente ${i + 1} («½ taza», «1 cucharada»…).`)
@@ -349,16 +351,25 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
   const opcion = (texto: string, ruta: Ruta, valor: boolean) => (
     <label className="opcion-formato"><input type="checkbox" checked={valor} onChange={(e) => set(ruta, e.target.checked)} /><span>{texto}</span></label>
   )
+  // Portada y cierre se pueden sacar en todos los estilos: lo sacado no se exporta ni se publica
+  const ex = form.datos.extremos ?? { portada: true, cierre: true }
+  const portadaOpcion = opcion('Portada', ['extremos', 'portada'], ex.portada)
+  const cierreOpcion = (
+    <>
+      {opcion('Cierre (tienda y QR)', ['extremos', 'cierre'], ex.cierre)}
+      {!ex.cierre && <span className="texto-chico">Sin cierre, el pie de cada placa lleva el link de la oferta (si la pieza tiene) y el texto del posteo también.</span>}
+    </>
+  )
   if (form.estilo === 'lanzamiento') {
     const d = form.datos as DatosLanzamiento
     return (
       <div className="campo">
         <span className="rotulo-columna">Placas</span>
-        {fija('Portada')}
+        {portadaOpcion}
         {opcion('Productos', ['placas', 'productos'], d.placas.productos)}
         {opcion('Cómo comprar', ['placas', 'comoComprar'], d.placas.comoComprar)}
         {opcion('¿Por qué Sabor y Aroma?', ['placas', 'porQue'], d.placas.porQue)}
-        {fija('Tienda y QR')}
+        {cierreOpcion}
       </div>
     )
   }
@@ -367,9 +378,9 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
     return (
       <div className="campo">
         <span className="rotulo-columna">Placas</span>
-        {fija('Portada')}{fija('Ingredientes')}{fija('Preparación')}
+        {portadaOpcion}{fija('Ingredientes')}{fija('Preparación')}
         {opcion('¿Por qué te hace bien?', ['placas', 'porQue'], d.placas.porQue)}
-        {fija('Tienda y QR')}
+        {cierreOpcion}
       </div>
     )
   }
@@ -378,9 +389,9 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
     return (
       <div className="campo">
         <span className="rotulo-columna">Placas</span>
-        {fija('Portada')}
+        {portadaOpcion}
         <div className="opcion-formato"><span>Productos (uno o tres por placa)</span><small>{d.placas.length} de {MAX.hojasPlacas}</small></div>
-        {fija('Tienda y QR')}
+        {cierreOpcion}
         <span className="texto-chico">Sumás, sacás o pasás a «tres productos» desde la placa de cada producto.</span>
       </div>
     )
@@ -389,9 +400,9 @@ function AjustesPlacas({ form, set }: { form: Form; set: (r: Ruta, v: unknown) =
   return (
     <div className="campo">
       <span className="rotulo-columna">Placas</span>
-      {fija('Portada')}
+      {portadaOpcion}
       <div className="opcion-formato"><span>Productos (una placa cada uno; con más de {MAX.nutriPlacas}, los primeros se juntan de a 3)</span><small>{d.productos.length} de {MAX.nutriProductos}</small></div>
-      {fija('Tienda y QR')}
+      {cierreOpcion}
       <span className="texto-chico">Sumás, sacás o movés productos desde la placa de cada producto. Siempre quedan hasta 10 imágenes (lo que acepta Instagram).</span>
     </div>
   )
@@ -666,7 +677,7 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
 // ---------------------------------------------------------------------------
 // Hojas y letra grande
 // ---------------------------------------------------------------------------
-const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null })
+const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null })
 
 function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: ProductoNutri; p: InfoCarrusel | undefined; ruta: Ruta; set: (r: Ruta, v: unknown) => void; textoPrecio?: string }) {
   const base = p ? (p.bases[it.presentacion ?? ''] ?? null) : null
@@ -684,7 +695,12 @@ function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: Prod
         </label>
       )}
       <div className="fila-promo-regla">
-        {fijo != null ? (
+        {it.oferta ? (
+          // Pack, 3×2 o 2.ª unidad del ERP: va en grande en el precio y en el sello (manda sobre el descuento)
+          (() => { const m = precioMecanica(it.oferta, base); return (
+            <span className="texto-chico"><span className="chip chip-erp" title="Viene de una oferta del ERP">ERP</span> Oferta: <b className="texto-verde">{m.texto}</b> · {m.detalle}{m.antes ? <> · antes {m.antes}</> : null} · <button type="button" className="enlace" onClick={() => set([...ruta, 'oferta'], null)}>Quitar la oferta</button></span>
+          ) })()
+        ) : fijo != null ? (
           // Precio especial de una oferta del ERP: manda sobre el descuento (se puede volver al descuento)
           <span className="texto-chico"><span className="chip chip-erp" title="Viene de una oferta del ERP">ERP</span> Precio especial: <b className="texto-verde">{pesosPromo(fijo)}{base ? ` ${base.unidad}` : ''}</b>{base && fijo < base.precio ? <> · antes {pesosPromo(base.precio)}</> : null} · <button type="button" className="enlace" onClick={() => set([...ruta, 'precioFijo'], null)}>Usar descuento</button></span>
         ) : (
