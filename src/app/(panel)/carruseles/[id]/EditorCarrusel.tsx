@@ -677,7 +677,7 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice }: { form: For
 // ---------------------------------------------------------------------------
 // Hojas y letra grande
 // ---------------------------------------------------------------------------
-const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null })
+const productoVacio = (id: Id = null): ProductoNutri => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null, pago: null })
 
 function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: ProductoNutri; p: InfoCarrusel | undefined; ruta: Ruta; set: (r: Ruta, v: unknown) => void; textoPrecio?: string }) {
   const base = p ? (p.bases[it.presentacion ?? ''] ?? null) : null
@@ -710,6 +710,9 @@ function PrecioProducto({ it, p, ruta, set, textoPrecio = 'Precio' }: { it: Prod
           </>
         )}
       </div>
+      {/* El medio de pago de la oferta («Pagando en efectivo»): va abajo de la pastilla del precio, nunca suelto (05/12/2026) */}
+      <Campo rotulo="Medio de pago" valor={it.pago ?? null} alCambiar={(v) => set([...ruta, 'pago'], v || null)} placeholder="Ej.: Pagando en efectivo" max={40}
+        ayuda={<>Va abajo del precio, pegado a la oferta. Vacío: no se aclara.{it.pago ? <> · <button type="button" className="enlace" onClick={(e) => { e.preventDefault(); set([...ruta, 'pago'], null) }}>Quitar</button></> : null}</>} />
     </>
   )
 }

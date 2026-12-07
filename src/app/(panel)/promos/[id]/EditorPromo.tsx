@@ -468,6 +468,12 @@ function TarjetaFila(p: {
         <span>{lineaPrecio}</span>
         <span className="chip etiqueta-oferta">{etiqueta}</span>
       </div>
+      {/* Medio de pago (05/12/2026): pegado al precio en el flyer; si todas las filas tienen el mismo, una vez al lado de la fecha */}
+      <label className="campo">
+        <span className="rotulo-columna">Medio de pago</span>
+        <input className="input" value={f.pago ?? ''} placeholder="Ej.: Pagando en efectivo" maxLength={40} onChange={(e) => p.cambiar({ pago: e.target.value || null })} aria-label="Medio de pago" />
+        <span className="texto-chico">Va abajo del precio («c/u · en efectivo»). Si todas las filas tienen el mismo, va una sola vez al lado de la fecha.</span>
+      </label>
 
       <button className="enlace texto-chico fila-promo-nombres" onClick={() => setNombres(!nombres)}>
         <Icono nombre={nombres ? 'expand_less' : 'edit'} tamano={14} />{nombres ? 'Ocultar' : f.tipo === 'producto' && !prods[0]?.granel ? 'Nombre' : 'Nombres, medidas y precio de granel'}

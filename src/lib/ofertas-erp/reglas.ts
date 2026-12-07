@@ -231,17 +231,19 @@ export function lineaMecanica(o: OfertaErp): string | null {
 
 /**
  * Un producto de NutriOfertas con su oferta: el % como descuento (con «antes» tachado), el precio especial como precio fijo,
- * 3×2 / 2.ª unidad / pack en la línea chica, y «Hasta agotar stock» en las de vencimiento. El fraccionado, si la oferta es de uno.
+ * 3×2 / 2.ª unidad / pack como mecánica, el medio de pago aparte, y «Hasta agotar stock» en la línea chica de las de vencimiento. El fraccionado, si la oferta es de uno.
  */
-export function nutriDesdeOferta(e: OfertaDeProducto, erp: ErpPrecios): { descuento: number; precioFijo: number | null; oferta: MecanicaOferta | null; linea: string | null; presentacion: string | null } {
+export function nutriDesdeOferta(e: OfertaDeProducto, erp: ErpPrecios): { descuento: number; precioFijo: number | null; oferta: MecanicaOferta | null; pago: string | null; linea: string | null; presentacion: string | null } {
   const o = e.oferta
-  // Desde el 05/12/2026 la mecánica (pack, 3×2, 2.ª unidad) va como dato: en grande en el precio, no en la línea chica
+  // Desde el 05/12/2026 la mecánica (pack, 3×2, 2.ª unidad) va como dato: en grande en el precio, no en la línea chica;
+  // y el medio de pago («Pagando en efectivo») también: va pegado al precio, abajo de la pastilla
   const oferta = mecanicaDe(o)
-  const linea = [oferta ? null : lineaMecanica(o), textoMedios(o), o.porVencer ? TEXTO_VENCIMIENTO : null].filter(Boolean).join(' · ') || null
+  const linea = [oferta ? null : lineaMecanica(o), o.porVencer ? TEXTO_VENCIMIENTO : null].filter(Boolean).join(' · ') || null
   return {
     descuento: o.tipo === 'porcentaje' ? Math.min(90, Math.max(0, r2(o.porcentaje))) : 0,
     precioFijo: o.tipo === 'precio_fijo' && o.precio > 0 ? r2(o.precio) : null,
     oferta,
+    pago: textoMedios(o),
     linea,
     presentacion: tamanoDe(erp, e.presentacionId),
   }

@@ -349,6 +349,8 @@ export const promoFilas = pgTable(
     precioFijo: numeric('precio_fijo', { precision: 14, scale: 2, mode: 'number' }),
     origen: text('origen').$type<'manual' | 'erp'>().notNull().default('manual'),
     productos: jsonb('productos').$type<ItemFila[]>().notNull(),
+    // Medio de pago de la oferta («Pagando en efectivo», 05/12/2026): va abajo del precio de la fila (o una vez, al lado de la fecha)
+    pago: text('pago'),
   },
   (t) => [index('promo_filas_promo').on(t.promoId, t.orden)],
 )

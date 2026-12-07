@@ -644,8 +644,8 @@ Poner contador visible y corte automático al llegar al tope.
     - Promo: el % como «-25%»; precio especial, 3×2, 2.ª unidad y pack como fila del ERP («3 × $ 3.260», el total de la cantidad). Vigencia desde
       hoy hasta que termina la primera oferta; si son todas de vencimiento, título «HASTA AGOTAR STOCK».
   - **Solo con un medio de pago** (04/12/2026; en el ERP cualquier mecánica puede ser «solo en efectivo», campo `mediosPago`/`medios`):
-    la tarjeta dice «solo efectivo» en su línea; en NutriOfertas y Producto destacado la línea chica suma «Pagando en efectivo» (editable);
-    en Promo el flyer no lo dice y va en el texto del posteo («💵 Pagando en efectivo: …», antes de la línea de la tienda).
+    la tarjeta dice «solo efectivo» en su línea; en NutriOfertas y Producto destacado va pegado al precio (desde el 07/12: ver «Medio de pago pegado al precio»);
+    en Promo va en el flyer junto al precio (desde el 07/12) y en el texto del posteo («💵 Pagando en efectivo: …», antes de la línea de la tienda).
   - La ruta del ERP está en producción desde el 04/12/2026 (crm-api PR #1). De las ~120 ofertas reales casi todas son de vencimiento
     (precio especial por sucursal): solo se ven tildando «Mostrar las de vencimiento».
   - Pruebas: 14 de reglas (`ofertas-erp/__tests__/reglas.test.ts`), las de la lista y una de punta a punta (42 de 42) con un servidor que imita al ERP.
@@ -719,6 +719,24 @@ Poner contador visible y corte automático al llegar al tope.
   - **Publicar:** abajo de la vista grande, «Sacar esta» / «Sumar esta» y «Solo esta»; miniaturas más grandes; con una sola imagen en el feed
     avisa que sale como foto suelta, no como carrusel.
   - Pruebas: 6 de reglas (`carruseles/__tests__/oferta-grande.test.ts`) y una de punta a punta (17 de 17).
+- **Medio de pago pegado al precio, hecho el 07/12/2026** (pedido de Lucas: «la forma de pago tiene que ir cerca de la oferta, no separado»;
+  aprobó las recomendaciones y el borrador):
+  - **Carruseles:** campo `pago` del producto (NutriOfertas y Hojas; `limpiarPago`, `pagoDeLinea` y `renglonDetalle` en `mecanica.ts`).
+    Va en el renglón de abajo de la pastilla, en mayúscula, junto a lo que sale cada uno: «$ 2.000 c/u · PAGANDO EN EFECTIVO».
+    `PrecioPieza` suma `pago` (lo pone `precioNutri`). Vale para NutriOfertas (ondas, hojas y grupo), Hojas (uno, trío e historia propia;
+    en «uno» nombre y precio suben 50 px y en la historia el precio sube 60 y la foto se achica, así no tocan el logo) y los diseños de IA.
+    `nutriDesdeOferta` lo devuelve aparte (`textoMedios`) y la línea chica queda con la automática (o «Hasta agotar stock»). Las piezas viejas
+    se arreglan solas al leerlas (`conMecanica`); quitado (null) no vuelve. Editor: campo «Medio de pago» con «Quitar». **Los videos no lo
+    muestran** (Lucas no lo pidió).
+  - **Promos:** columna `promo_filas.pago` (migración 0023), cargada desde la oferta del ERP al crear desde Nueva pieza y editable por fila.
+    En el flyer va con la unidad, abajo del precio («c/u · en efectivo», `pagoCorto`/`renglonUnidad` en `flyer.ts`); si todas las filas
+    tienen el mismo (`pagoComun`), una sola vez al lado de la fecha («DEL 05/12 AL 09/12 · PAGANDO EN EFECTIVO»). El posteo lo sigue aclarando.
+- **Borrar desde las listas de Carruseles y Promos, hecho el 07/12/2026** (pedido de Lucas): casilla por fila, «Borrar» al lado de «Duplicar»
+  y la barra de abajo («Elegir los N», «Ninguno», «Borrar los N»), con las mismas reglas y confirmación que Mis piezas (`accionBorrarPiezas`).
+  Componente `creacion/BorrarEnLista.tsx` (con `femenino` para «las promos»); `idsPublicados` en `lib/creacion/borrar.ts` para avisar que lo
+  publicado queda en Instagram y Facebook.
+- Pruebas de las dos: 8 de reglas en `oferta-grande.test.ts` y una de punta a punta (31 de 31): borrar uno, varios con uno publicado y uno
+  programado (frenado con su motivo), promos, el campo en los dos editores, el flyer con filas iguales y distintas, y celular.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

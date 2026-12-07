@@ -162,6 +162,13 @@
       "when": 1796400000000,
       "tag": "0022_enlace_piezas",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796501049383,
+      "tag": "0023_pago_filas",
+      "breakpoints": true
     }
   ]
 }

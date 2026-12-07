@@ -1,6 +1,6 @@
 // La oferta en grande (pack, 3×2, 2.ª unidad) y sacar portada y cierre (05/12/2026, pedido de Lucas).
 import { describe, expect, it } from 'vitest'
-import { limpiarMecanica, mecanicaDeLinea, precioMecanica, textoMecanica } from '../mecanica'
+import { limpiarMecanica, limpiarPago, mecanicaDeLinea, pagoDeLinea, precioMecanica, renglonDetalle, textoMecanica } from '../mecanica'
 import { datosIniciales, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas } from '../tipos'
 import { mecanicaDe } from '@/lib/ofertas-erp/reglas'
 
@@ -37,10 +37,31 @@ describe('la mecánica en grande', () => {
     expect(mecanicaDeLinea('Riera · 200 g')).toEqual({ oferta: null, linea: 'Riera · 200 g' })
     expect(textoMecanica({ tipo: 'pack', lleva: 6, paga: 0, porcentaje: 0, precio: 12000 })).toBe('6 por $ 12.000')
     const d = limpiarDatos('nutriofertas', { ...datosIniciales('nutriofertas', [5]), productos: [{ id: 5, linea: '6 por $ 12.000 · Pagando en efectivo', descuento: 0 }] }) as DatosNutriofertas
-    expect(d.productos[0]).toMatchObject({ oferta: { tipo: 'pack', lleva: 6, precio: 12000 }, linea: 'Pagando en efectivo' })
+    // «Pagando en efectivo» pasa a ser el medio de pago y la línea vuelve a la automática
+    expect(d.productos[0]).toMatchObject({ oferta: { tipo: 'pack', lleva: 6, precio: 12000 }, pago: 'Pagando en efectivo', linea: null })
     // Ya con la mecánica guardada, la línea no se toca
     const h = limpiarDatos('hojas', { ...datosIniciales('hojas', [5]), placas: [{ tipo: 'uno', productos: [{ id: 5, linea: 'Llevá 3, pagá 2', oferta: { tipo: 'pack', lleva: 2, precio: 100 } }] }] }) as DatosHojas
     expect(h.placas[0].productos[0]).toMatchObject({ oferta: { tipo: 'pack', lleva: 2 }, linea: 'Llevá 3, pagá 2' })
+  })
+})
+
+describe('el medio de pago, pegado al precio', () => {
+  it('sale de la línea chica (piezas viejas) y va abajo de la pastilla', () => {
+    expect(pagoDeLinea('Pagando en efectivo · Hasta agotar stock')).toEqual({ pago: 'Pagando en efectivo', linea: 'Hasta agotar stock' })
+    expect(pagoDeLinea('Pagando con transferencia')).toEqual({ pago: 'Pagando con transferencia', linea: null })
+    expect(pagoDeLinea('Riera · 200 g')).toEqual({ pago: null, linea: 'Riera · 200 g' })
+    expect(limpiarPago('  Pagando   en efectivo ')).toBe('Pagando en efectivo')
+    expect(limpiarPago('')).toBeNull()
+    expect(limpiarPago(3)).toBeNull()
+    expect(renglonDetalle({ detalle: '$ 2.000 c/u', pago: 'Pagando en efectivo' })).toBe('$ 2.000 c/u · <span style="text-transform: uppercase; letter-spacing: .03em;">Pagando en efectivo</span>')
+    expect(renglonDetalle({ detalle: null, pago: '<b>x</b>' })).toContain('&lt;b&gt;')
+    expect(renglonDetalle({ detalle: '$ 1 c/u' })).toBe('$ 1 c/u')
+    expect(renglonDetalle(null)).toBe('')
+    // Ya guardado, quitarlo (null) no lo vuelve a traer de la línea; uno escrito a mano en la línea sí pasa
+    const n = limpiarDatos('nutriofertas', { ...datosIniciales('nutriofertas', [5]), productos: [{ id: 5, linea: 'Riera', pago: null }] }) as DatosNutriofertas
+    expect(n.productos[0]).toMatchObject({ pago: null, linea: 'Riera' })
+    const h = limpiarDatos('hojas', { ...datosIniciales('hojas', [5]), placas: [{ tipo: 'uno', productos: [{ id: 5, linea: 'Pagando en efectivo' }] }] }) as DatosHojas
+    expect(h.placas[0].productos[0]).toMatchObject({ pago: 'Pagando en efectivo', linea: null })
   })
 })
 
@@ -58,5 +79,21 @@ describe('sacar portada y cierre', () => {
   it('nunca queda sin placas', () => {
     const l = limpiarDatos('lanzamiento', { ...datosIniciales('lanzamiento', [1]), extremos: { portada: false, cierre: false }, placas: { productos: false, comoComprar: false, porQue: false } })
     expect(placasDe('lanzamiento', l).map((p) => p.clave)).toEqual(['portada'])
+  })
+})
+
+describe('el medio de pago en el flyer de promos', () => {
+  it('junto a la unidad de cada precio, o una vez al lado de la fecha si todas las filas lo comparten', async () => {
+    const { pagoCorto, htmlFlyer } = await import('@/lib/promos/flyer')
+    const { pagoComun } = await import('@/lib/promos/flyer')
+    const { temaDe } = await import('@/lib/disenos/reglas')
+    expect(pagoCorto('Pagando en efectivo')).toBe('en efectivo')
+    expect(pagoComun([{ pago: 'Pagando en efectivo' }, { pago: 'Pagando en efectivo' }])).toBe('Pagando en efectivo')
+    expect(pagoComun([{ pago: 'Pagando en efectivo' }, { pago: null }])).toBeNull()
+    expect(pagoComun([])).toBeNull()
+    const item = { nombre: 'Tostadas', tam: null, foto: null, precio: '$ 4.887', unidad: 'c/u', antes: null, pago: 'Pagando en efectivo' }
+    const contacto = { web: 'tiendaonline.saboryaroma.com', whatsapp: '370 462-1563', instagram: '@saboryaroma__' }
+    const html = htmlFlyer({ titulo: 'Promo', vigencia: 'HOY', diseno: '1', formato: 'feed', pagina: 1, paginas: 1, contacto, tema: temaDe('promo'), bloques: [{ tipo: 'producto', nombre: 'Tostadas', tam: null, oferta: '-10%', item }] })
+    expect(html).toContain('c/u · en efectivo')
   })
 })

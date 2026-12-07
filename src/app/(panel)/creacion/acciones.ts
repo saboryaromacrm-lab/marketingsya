@@ -18,7 +18,7 @@ import * as asesor from '@/lib/ia/asesor'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { contextoOfertas, listaParaPiezas } from '@/lib/catalogo/lista-piezas'
 import { leerOfertasErp } from '@/lib/ofertas-erp/leer'
-import { aclaracionMedios, conAclaracion, elegirOferta, filaDesdeOferta, nutriDesdeOferta, ofertasPorProducto, TEXTO_VENCIMIENTO, vigenciaPromo, type OfertaDeProducto } from '@/lib/ofertas-erp/reglas'
+import { aclaracionMedios, conAclaracion, textoMedios, elegirOferta, filaDesdeOferta, nutriDesdeOferta, ofertasPorProducto, TEXTO_VENCIMIENTO, vigenciaPromo, type OfertaDeProducto } from '@/lib/ofertas-erp/reglas'
 import { textoPosteo } from '@/lib/carruseles/textos'
 import { textoVigencia } from '@/lib/promos/fechas'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
@@ -77,7 +77,8 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
         if (!x) return { tipo: 'producto', titulo: null, descuento: config.piezas.descuento, cantidadMinima: null, precioFijo: null, origen: 'manual', productos: [{ id }] }
         // La oferta del ERP: «-25%», o su precio («3 × $ 4.000», «Precio especial») como las promos del ERP
         const { presentacion, ...regla } = filaDesdeOferta(x.oferta, x.erp, x.granel, config.piezas.listaId)
-        return { tipo: 'producto', titulo: null, ...regla, productos: [{ id, ...(presentacion ? { presentacion } : {}) }] }
+        // Solo con un medio de pago: va pegado al precio de la fila en el flyer (05/12/2026)
+        return { tipo: 'producto', titulo: null, ...regla, pago: textoMedios(x.oferta.oferta), productos: [{ id, ...(presentacion ? { presentacion } : {}) }] }
       }),
       ...erp.map((x): FilaEditor => ({ ...x, titulo: null, descuento: null, origen: 'erp' })),
     ]

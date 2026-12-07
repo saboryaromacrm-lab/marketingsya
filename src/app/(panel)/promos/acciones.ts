@@ -55,6 +55,7 @@ async function validar(d: DatosEditor): Promise<DatosEditor | string> {
       precioFijo: f.origen === 'erp' && typeof f.precioFijo === 'number' && f.precioFijo > 0 ? f.precioFijo : null,
       origen: f.origen === 'erp' ? 'erp' : 'manual',
       productos: items,
+      pago: texto(f.pago, 40),
     })
   }
   return {
