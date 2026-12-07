@@ -6,6 +6,8 @@ import { cuando, numero, plural } from '@/lib/formato'
 import { cantidadElegidos, listarPromos } from '@/lib/promos/editor'
 import { estadoPromo, textoVigencia, type EstadoPromo } from '@/lib/promos/fechas'
 import { urlMedia } from '@/lib/media'
+import { idsPublicados } from '@/lib/creacion/borrar'
+import { BorrarEnLista, BotonBorrar, CasillaBorrar } from '../creacion/BorrarEnLista'
 import { crearPromoDesdeSeleccion, duplicarPromo } from './acciones'
 
 export const metadata = { title: 'Promos' }
@@ -17,7 +19,7 @@ const ESTADOS: Record<EstadoPromo, { texto: string; clase: string }> = {
 }
 
 export default async function Promos() {
-  const [lista, elegidos] = await Promise.all([listarPromos(), cantidadElegidos()])
+  const [lista, elegidos, publicadas] = await Promise.all([listarPromos(), cantidadElegidos(), idsPublicados('promo')])
   const nueva = (
     <form action={crearPromoDesdeSeleccion}>
       <button className="btn btn-pri"><Icono nombre="add" />{elegidos ? `Armar promo con ${plural(elegidos, 'elegido', 'elegidos')}` : 'Nueva promo'}</button>
@@ -39,16 +41,18 @@ export default async function Promos() {
           <p><b>Todavía no armaste ninguna promo.</b></p>
         </div>
       ) : (
+        <BorrarEnLista tipo="promo" nombre={['promo', 'promos']} femenino piezas={lista.map((p) => ({ id: p.id, titulo: p.titulo, publicada: publicadas.has(p.id) }))}>
         <div className="tabla-marco">
           <table className="tabla tabla-clic tabla-promos">
             <thead>
-              <tr><th>Promo</th><th>Vigencia</th><th>Estado</th><th className="num">Productos</th><th>Modificada</th><th></th></tr>
+              <tr><th className="celda-casilla"></th><th>Promo</th><th>Vigencia</th><th>Estado</th><th className="num">Productos</th><th>Modificada</th><th></th></tr>
             </thead>
             <tbody>
               {lista.map((p) => {
                 const estado = ESTADOS[estadoPromo(p.desde, p.hasta)]
                 return (
                   <tr key={p.id}>
+                    <td className="celda-casilla"><CasillaBorrar id={p.id} titulo={p.titulo} /></td>
                     <td>
                       <Link prefetch={false} href={`/promos/${p.id}`} className="fila-enlace">{p.titulo}</Link>
                       <div className="texto-chico">N.º {p.id} · diseño {p.diseno}</div>
@@ -64,6 +68,7 @@ export default async function Promos() {
                       <form action={duplicarPromo.bind(null, p.id)}>
                         <button className="btn btn-chico"><Icono nombre="content_copy" tamano={16} />Duplicar</button>
                       </form>
+                      <BotonBorrar id={p.id} titulo={p.titulo} />
                     </td>
                   </tr>
                 )
@@ -71,6 +76,7 @@ export default async function Promos() {
             </tbody>
           </table>
         </div>
+        </BorrarEnLista>
       )}
     </div>
   )

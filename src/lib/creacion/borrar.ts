@@ -52,3 +52,10 @@ export async function borrarPieza(tipo: TipoPieza, id: number): Promise<Resultad
   return { ok: true }
 }
 
+
+/** Ids de las piezas de un tipo que ya salieron (entera o en parte): para aclarar al borrar que en Instagram y Facebook quedan. */
+export async function idsPublicados(tipo: TipoPieza): Promise<Set<number>> {
+  const { publicaciones } = esquema
+  const filas = await db.select({ ref: publicaciones.referenciaId }).from(publicaciones).where(and(eq(publicaciones.tipo, tipo), inArray(publicaciones.estado, ['publicada', 'parcial'])))
+  return new Set(filas.map((f) => f.ref).filter((x): x is number => x != null))
+}
