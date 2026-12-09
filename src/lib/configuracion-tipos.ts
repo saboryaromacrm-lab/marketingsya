@@ -161,7 +161,7 @@ export const CONFIG_INICIAL: Config = {
     publicoEntrada: 'minorista',
   },
   creacion: {
-    formatos: { carrusel: true, historia: true, reel: true, historiaVideo: false, videoFeed: false },
+    formatos: { carrusel: true, historia: true, reel: false, historiaVideo: false, videoFeed: false },
     animacion: { duracion: 15, ritmo: 'suave' },
   },
 }
