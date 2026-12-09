@@ -735,6 +735,9 @@ Poner contador visible y corte automático al llegar al tope.
   y la barra de abajo («Elegir los N», «Ninguno», «Borrar los N»), con las mismas reglas y confirmación que Mis piezas (`accionBorrarPiezas`).
   Componente `creacion/BorrarEnLista.tsx` (con `femenino` para «las promos»); `idsPublicados` en `lib/creacion/borrar.ts` para avisar que lo
   publicado queda en Instagram y Facebook.
+- **Formatos de entrada sin video (09/12/2026, pedido de Lucas):** Nueva pieza, Carruseles › Nuevo, el asesor y las promos arrancan con
+  Carrusel + Historia (promos: Historia + Feed), sin Reel. Valor de entrada en `configuracion-tipos.ts` y la migración 0024 pasó el ajuste
+  guardado una sola vez; se cambia en Configuración › Creación.
 - Pruebas de las dos: 8 de reglas en `oferta-grande.test.ts` y una de punta a punta (31 de 31): borrar uno, varios con uno publicado y uno
   programado (frenado con su motivo), promos, el campo en los dos editores, el flyer con filas iguales y distintas, y celular.
 
