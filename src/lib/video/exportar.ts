@@ -10,6 +10,7 @@ import { leerConfig } from '@/lib/configuracion'
 import { ANIMACION_INICIAL, FORMATOS_VIDEO, limpiarAnimacion, videosDe, type FormatoVideo } from './tipos'
 import { videoDe } from './piezas'
 import { asegurarEnlace } from '@/lib/enlaces/piezas'
+import { formaDe, formaSinVideo } from '@/lib/disenos/reglas'
 
 const { exportaciones } = esquema
 
@@ -32,7 +33,8 @@ async function pieza(tipo: Exclude<TipoPieza, 'video'>, id: number): Promise<Pie
   }
   const d = await cargarPromo(id)
   if (!d) return null
-  return { formatos: videosDe(d.promo.formatos), sinFoto: [...d.productos.values()].filter((p) => !p.foto).map((p) => p.nombre), animacion: limpiarAnimacion(d.promo.animacion, base) }
+  // «Ahorrá y festejá» no lleva videos (aunque la promo los tuviera marcados de antes)
+  return { formatos: formaSinVideo(formaDe(d.tema)) ? [] : videosDe(d.promo.formatos), sinFoto: [...d.productos.values()].filter((p) => !p.foto).map((p) => p.nombre), animacion: limpiarAnimacion(d.promo.animacion, base) }
 }
 
 export type EstadoVideo = {

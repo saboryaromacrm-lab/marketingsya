@@ -8,7 +8,9 @@ import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { claveCabeza, detalleBase, nombresCortos, paginar, pesosPromo, precioBase, precioPromo, separarMedida, textoOferta, textoPrecioErp, tituloComun, type Formato } from './calculo'
 import { textoVigencia } from './fechas'
 import type { BloqueFlyer, DatosFlyer, ItemFlyer } from './flyer'
-import { pagoComun } from './flyer'
+import { celdaFiesta, notaOferta, pagoComun } from './flyer'
+import type { CeldaFiesta } from '@/lib/piezas/fiesta'
+import { repartoParejo, tandas } from '@/lib/carruseles/tipos'
 import { leerConfig } from '@/lib/configuracion'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { formaDe } from '@/lib/disenos/reglas'
@@ -99,6 +101,7 @@ export type Placa = { formato: Formato; pagina: number; paginas: number; datos: 
 
 /** Todas las placas que salen de la promo, en orden: historias, feed y uno por producto. */
 export function planDePlacas(d: PromoCargada): Placa[] {
+  if (formaDe(d.tema) === 'fiesta') return planFiesta(d)
   const { promo, filas } = d
   // Medio de pago: si todas las filas tienen el mismo, va una sola vez al lado de la fecha (y no en cada precio)
   const pago = pagoComun(d.filas)
@@ -122,6 +125,52 @@ export function planDePlacas(d: PromoCargada): Placa[] {
       const item = b.tipo === 'grupo' ? b.items[k] : itemFlyer(p, d.filas[i].productos[k], d.filas[i], promo.listaId, separarMedida(p?.nombre ?? ''))
       const t = separarMedida(d.filas[i].tipo === 'producto' ? (d.filas[i].titulo || p?.nombre || '') : (p?.nombre ?? ''))
       placas.push({ formato: 'uno', pagina: n + 1, paginas: unos.length, datos: { ...base, formato: 'uno', pagina: n + 1, paginas: unos.length, bloques: [{ tipo: 'producto', nombre: t.nombre, tam: t.tam, oferta: b.oferta, item: { ...item, desde: false, ...(pago ? { pago: null } : {}) } }] } })
+    })
+  }
+  return placas
+}
+
+/** Cuántos productos entran por placa en «Ahorrá y festejá». */
+export const POR_PLACA_FIESTA = { historia: 6, feed: 4 } as const
+
+/** Los productos de la promo como casilleros de «Ahorrá y festejá»: uno por producto; las variantes en uno solo («desde»). */
+export function celdasFiesta(d: PromoCargada): CeldaFiesta[] {
+  const conMedida = (n: string, tam: string | null) => [n, tam].filter(Boolean).join(' ')
+  return d.filas.flatMap((fila, i) => {
+    const b = bloqueDe(d, i, 0, fila.productos.length)
+    const nota = notaOferta(b.oferta)
+    if (b.tipo !== 'grupo') return [celdaFiesta(conMedida(b.nombre, b.tam), b.item, nota)]
+    // Cada producto del grupo en su casillero, con su nombre completo (el corto del grupo no se entiende solo)
+    return b.items.map((it, k) => {
+      const p = d.productos.get(fila.productos[k].id)
+      const t = separarMedida(p?.nombre || it.nombre)
+      return celdaFiesta(conMedida(t.nombre, t.tam), it, nota)
+    })
+  })
+}
+
+/** «Ahorrá y festejá»: la misma cabeza en cada placa y los productos repartidos parejo (6 en la historia, 4 en el feed). */
+function planFiesta(d: PromoCargada): Placa[] {
+  const { promo } = d
+  const base = { titulo: promo.titulo, vigencia: textoVigencia(promo.desde, promo.hasta), diseno: d.variante, contacto: d.contacto, tema: d.tema }
+  const celdas = celdasFiesta(d)
+  const placas: Placa[] = []
+  for (const formato of ['historia', 'feed'] as const) {
+    if (!promo.formatos[formato]) continue
+    const partes = tandas(repartoParejo(celdas.length, POR_PLACA_FIESTA[formato]))
+    partes.forEach(({ desde, cuantos }, n) =>
+      placas.push({ formato, pagina: n + 1, paginas: partes.length, datos: { ...base, formato, pagina: n + 1, paginas: partes.length, bloques: [], celdas: celdas.slice(desde, desde + cuantos) } }),
+    )
+  }
+  if (promo.formatos.uno) {
+    const unos = d.filas.flatMap((f, i) => f.productos.map((_, k) => ({ i, k })))
+    unos.forEach(({ i, k }, n) => {
+      const fila = d.filas[i]
+      const p = d.productos.get(fila.productos[k].id)
+      const b = bloqueDe(d, i, 0, fila.productos.length)
+      const item = b.tipo === 'grupo' ? b.items[k] : itemFlyer(p, fila.productos[k], fila, promo.listaId, separarMedida(p?.nombre ?? ''))
+      const t = separarMedida(fila.tipo === 'producto' ? (fila.titulo || p?.nombre || '') : (p?.nombre ?? ''))
+      placas.push({ formato: 'uno', pagina: n + 1, paginas: unos.length, datos: { ...base, formato: 'uno', pagina: n + 1, paginas: unos.length, bloques: [{ tipo: 'producto', nombre: t.nombre, tam: t.tam, oferta: b.oferta, item: { ...item, desde: false } }] } })
     })
   }
   return placas

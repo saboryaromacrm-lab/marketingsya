@@ -5,13 +5,13 @@ import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { leerConfig } from '@/lib/configuracion'
 import { urlMedia } from '@/lib/media'
 import { htmlDePlaca, productosPieza, type CarruselCargado } from '@/lib/carruseles/datos'
-import { datosIniciales, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { datosIniciales, datosParaForma, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { planDePlacas, type FilaPromo, type PromoCargada, type ProductoPromo } from '@/lib/promos/datos'
 import { htmlFlyer } from '@/lib/promos/flyer'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { ANIMACION_INICIAL, FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
-import { temaDe, type BaseDiseno, type Tema } from './reglas'
+import { formaDe, temaDe, TITULO_FIESTA, type BaseDiseno, type Tema } from './reglas'
 import type { PlantillaIA } from './plantilla-ia'
 import { lugarDePlaca } from './adornos-reglas'
 
@@ -73,7 +73,7 @@ export async function temaDeDiseno(id: number, version: number | null, ajustes?:
 
 export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], tema: Tema): Promise<CarruselCargado> {
   const config = await leerConfig()
-  const datos = datosIniciales(estilo, ids)
+  const datos = datosParaForma(estilo, datosIniciales(estilo, ids), formaDe(tema))
   if (estilo === 'nutriofertas') {
     const d = datos as DatosNutriofertas
     // El primero con descuento (precio «antes» tachado y sello), el resto sin
@@ -121,7 +121,7 @@ export async function promoDeMuestra(variante: string, ids: number[], tema: Tema
     ...(usados.length > 2 ? [fila(2, 'grupo', usados.slice(2, 6), 10)] : []),
   ]
   const promo = {
-    id: 0, titulo: 'PROMOCIONES', desde: hoy, hasta: sumarDias(hoy, 7), diseno: variante === '2' ? '2' : '1', listaId: config.piezas.listaId,
+    id: 0, titulo: formaDe(tema) === 'fiesta' ? TITULO_FIESTA : 'PROMOCIONES', desde: hoy, hasta: sumarDias(hoy, 7), diseno: variante === '2' ? '2' : '1', listaId: config.piezas.listaId,
     formatos: { historia: true, feed: true, uno: true, reel: true, historiaVideo: false, videoFeed: false }, textoPosteo: null, animacion: ANIMACION_INICIAL,
     exportacionId: null, disenoId: null, disenoVersion: null, creadoEn: new Date(), actualizadoEn: new Date(),
   } as unknown as PromoCargada['promo']
@@ -132,15 +132,16 @@ export type FormatoMuestra = 'feed' | 'historia' | 'uno'
 
 /** Las placas que se pueden ver en la vista previa de un diseño (número y nombre). */
 /** (Con su «lugar»: el tipo de placa donde van los adornos de la biblioteca.) */
-export async function placasDeMuestra(base: BaseDiseno, variante: string, ids: number[]): Promise<{ n: number; nombre: string; formato: FormatoMuestra; lugar: string }[]> {
-  const tema = temaDe(base)
+/** `forma`: la del diseño (con «Ahorrá y festejá» cambian las placas: de a 4 o 6 y sin portada). */
+export async function placasDeMuestra(base: BaseDiseno, variante: string, ids: number[], forma?: string | null): Promise<{ n: number; nombre: string; formato: FormatoMuestra; lugar: string }[]> {
+  const tema = temaDe(base, forma ? { forma } : undefined)
   if (base === 'promo') {
     const plan = planDePlacas(await promoDeMuestra(variante, ids, tema))
     return plan.map((p, i) => ({ n: i + 1, nombre: { historia: 'Historia', feed: 'Feed', uno: 'Uno' }[p.formato] + (p.paginas > 1 ? ` ${p.pagina}` : ''), formato: p.formato, lugar: p.formato }))
   }
   const c = await carruselDeMuestra(base, ids, tema)
   const hojas = base === 'hojas' ? (c.datos as DatosHojas).placas : []
-  return placasDe(base, c.datos).map((p, i) => ({
+  return placasDe(base, c.datos, forma).map((p, i) => ({
     n: i + 1, nombre: p.nombre, formato: 'feed' as const, lugar: lugarDePlaca(base, p.clave, hojas[Number(p.clave.split('-')[1])]?.tipo),
   }))
 }

@@ -12,7 +12,7 @@ import { leerFiltros } from '@/lib/catalogo/filtros'
 import { buscarProductos } from '@/lib/catalogo/listado'
 import { detalleBase, pesosPromo } from '@/lib/promos/calculo'
 import { urlMedia } from '@/lib/media'
-import { disenoSiguiente, infoProductos, placasDe, type DatosEditor, type FilaEditor } from '@/lib/promos/editor'
+import { inicioPromo, infoProductos, placasDe, type DatosEditor, type FilaEditor } from '@/lib/promos/editor'
 import { esFecha, hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { leerConfig } from '@/lib/configuracion'
 import { ANIMACION_INICIAL, limpiarAnimacion } from '@/lib/video/tipos'
@@ -91,7 +91,7 @@ export async function crearPromoDesdeSeleccion() {
     ...erp.map((f): FilaEditor => ({ ...f, titulo: null, descuento: null, origen: 'erp' })),
   ]
   const hoy = hoyFormosa()
-  const [{ id }] = await db.insert(promos).values({ desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), ...(await disenoSiguiente()), listaId: config.piezas.listaId, formatos: formatosNuevaPromo(config), animacion: { ...ANIMACION_INICIAL, ...config.creacion.animacion } }).returning({ id: promos.id })
+  const [{ id }] = await db.insert(promos).values({ desde: hoy, hasta: sumarDias(hoy, config.piezas.vigenciaDias), ...(await inicioPromo(formatosNuevaPromo(config))), listaId: config.piezas.listaId, animacion: { ...ANIMACION_INICIAL, ...config.creacion.animacion } }).returning({ id: promos.id })
   await guardarFilas(id, filas)
   await db.delete(seleccion)
   revalidatePath('/', 'layout')

@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { leerAjuste, guardarAjuste } from '@/lib/ajustes'
 import { urlMedia } from '@/lib/media'
-import { ajustesIniciales, describirCambios, limpiarAjustes, temaDe, tipoDeBase, type Ajustes, type BaseDiseno, type Tema } from './reglas'
+import { ajustesIniciales, describirCambios, esForma, limpiarAjustes, temaDe, tipoDeBase, type Ajustes, type BaseDiseno, type Tema } from './reglas'
 
 const { disenos, disenosVersiones, carruseles, promos, exportaciones } = esquema
 
@@ -48,7 +48,13 @@ export async function temaDeEntrada(base: BaseDiseno): Promise<Tema> {
   return (await temaDePieza(base, null, null)).tema
 }
 
-export type DisenoLista = Diseno & { usos: number; miniatura: string | null; miniaturaPendiente: boolean; nota: string; cambiado: Date }
+export type DisenoLista = Diseno & { usos: number; miniatura: string | null; miniaturaPendiente: boolean; nota: string; cambiado: Date; forma: string | null }
+
+/** La forma (distribución) guardada en los ajustes de un diseño, o null si es la de los aprobados de la base. */
+const formaGuardada = (base: BaseDiseno, ajustes: unknown) => {
+  const f = ajustes && typeof ajustes === 'object' ? (ajustes as { forma?: unknown }).forma : null
+  return esForma(base, f) ? f : null
+}
 
 /** Todos los diseños, con en cuántas piezas están y su miniatura (si ya se armó). */
 export async function listarDisenos(): Promise<DisenoLista[]> {
@@ -74,6 +80,7 @@ export async function listarDisenos(): Promise<DisenoLista[]> {
       miniaturaPendiente: !lista && propias.some((m) => m.estado === 'en_cola' || m.estado === 'corriendo'),
       nota: v?.nota ?? '',
       cambiado: v?.creadoEn ?? f.actualizadoEn,
+      forma: formaGuardada(f.base, v?.ajustes),
     }
   })
 }
@@ -120,7 +127,14 @@ export async function guardarAlternar(tipo: TipoPiezaDiseno, valor: boolean) {
 }
 
 /** El diseño de una pieza nueva de esa base: el de entrada o, si se alterna, el que sigue al de la última pieza. */
-export async function disenoParaNueva(base: BaseDiseno): Promise<{ id: number | null; variante: string }> {
+export async function disenoParaNueva(base: BaseDiseno): Promise<{ id: number | null; variante: string; forma: string | null }> {
+  const d = await disenoParaNuevaSinForma(base)
+  if (d.id == null) return { ...d, forma: null }
+  const [x] = await db.select({ version: disenos.version }).from(disenos).where(eq(disenos.id, d.id))
+  return { ...d, forma: x ? formaGuardada(base, await ajustesDe(d.id, x.version)) : null }
+}
+
+async function disenoParaNuevaSinForma(base: BaseDiseno): Promise<{ id: number | null; variante: string }> {
   const entrada = await deEntrada(base)
   const alternar = (await leerAlternar())[tipoDeBase(base)]
   if (alternar) {
@@ -291,7 +305,7 @@ export async function disenoDePieza(tipo: TipoPiezaDiseno, piezaId: number) {
     // Versión fija (la pieza ya se exportó o publicó) y si quedó atrás de la actual
     fija: p.disenoVersion,
     actual: actual?.version ?? 1,
-    opciones: opciones.map((d) => ({ id: d.id, nombre: d.nombre, miniatura: d.miniatura, deEntrada: d.deEntrada, oculto: d.oculto })),
+    opciones: opciones.map((d) => ({ id: d.id, nombre: d.nombre, miniatura: d.miniatura, deEntrada: d.deEntrada, oculto: d.oculto, forma: d.forma })),
   }
 }
 export type DisenoDePieza = NonNullable<Awaited<ReturnType<typeof disenoDePieza>>>

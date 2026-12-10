@@ -7,19 +7,25 @@ import { imagenMini } from '@/lib/miniaturas'
 import type { DisenoDePieza, TipoPiezaDiseno } from '@/lib/disenos/datos'
 import { accionDisenoDePieza, accionElegirEnPieza, accionUsarVersionNueva } from './acciones'
 
+/** La forma (distribución) del diseño elegido en la pieza, o null. */
+export const formaElegida = (d: DisenoDePieza | null) => d?.opciones.find((o) => o.id === d.disenoId)?.forma ?? null
+
 /**
  * Elegir el diseño de una pieza (Creación › Diseños), en los editores de carrusel y promo.
  * Si la pieza ya se exportó o publicó, queda con la versión que tenía: avisa y deja pasar a la nueva.
  */
-export function ElegirDiseno({ tipo, piezaId, base, inicial, guardado, alCambiar }: {
+export function ElegirDiseno({ tipo, piezaId, base, inicial, guardado, alCambiar, alForma }: {
   tipo: TipoPiezaDiseno
   piezaId: number
   base: string // estilo del carrusel (si cambia, el diseño pasa a uno de ese estilo al guardar) o «promo»
   inicial: DisenoDePieza | null
   guardado: number // sube con cada guardado de la pieza: si cambió el estilo, se vuelve a leer
   alCambiar: () => void // para que el editor recargue la vista previa
+  alForma?: (forma: string | null) => void // la forma del diseño elegido (con «Ahorrá y festejá» cambian las placas y no hay videos)
 }) {
   const [d, setD] = useState(inicial)
+  const forma = formaElegida(d)
+  useEffect(() => { alForma?.(forma) }, [forma, alForma])
   const [ocupado, empezar] = useTransition()
   const [error, setError] = useState<string | null>(null)
 

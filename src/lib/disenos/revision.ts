@@ -7,7 +7,8 @@ import { leerConfig } from '@/lib/configuracion'
 import { firmaDeRuta, rutaCanonica } from '@/lib/render/firma'
 import { medirPaginas } from '@/lib/render/navegador'
 import { analizar, leerRevision, revisarContactoPieza, sumarPlaca, type Problema, type RevisionDiseno } from '@/lib/piezas/desbordes'
-import { placasDeMuestra, productosDePrueba } from './muestra'
+import { placasDeMuestra, productosDePrueba, temaDeDiseno } from './muestra'
+import { formaDe } from './reglas'
 
 const { disenos, disenosVersiones, productos } = esquema
 
@@ -72,10 +73,12 @@ export async function ejecutarRevision(t: TrabajoRevision) {
   try {
     const ids = t.largos ? await nombresMasLargos(20) : await productosDePrueba()
     // Con los nombres largos, de a 5: cada tanda arma todas las placas con esos productos
+    const t0 = await temaDeDiseno(d.id, t.numero)
+    const forma = t0 ? formaDe(t0.tema) : null
     const tandas = t.largos ? Array.from({ length: Math.ceil(ids.length / 5) }, (_, i) => ids.slice(i * 5, i * 5 + 5)) : [ids]
     const paginas: { nombre: string; ruta: string; formato: 'feed' | 'historia' | 'uno'; tanda: number }[] = []
     for (const [k, tanda] of tandas.entries()) {
-      const placas = await placasDeMuestra(d.base, d.variante, tanda)
+      const placas = await placasDeMuestra(d.base, d.variante, tanda, forma)
       const q = `v=${t.numero}&productos=${tanda.join(',')}`
       for (const p of placas) {
         paginas.push({ nombre: p.nombre, ruta: `/render/diseno/${d.id}?placa=${p.n}&${q}`, formato: p.formato, tanda: k })

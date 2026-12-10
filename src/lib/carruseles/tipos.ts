@@ -2,6 +2,7 @@
 // los textos con «/» marcan dónde corta el renglón. Los campos en null se arman solos desde el catálogo.
 
 import type { EstiloCarrusel } from '@/lib/db/esquema'
+import { TITULO_FIESTA } from '@/lib/disenos/reglas'
 import { limpiarMecanica, limpiarPago, mecanicaDeLinea, pagoDeLinea, type MecanicaOferta } from './mecanica'
 
 export type Id = number | null
@@ -85,6 +86,20 @@ export function repartoNutri(n: number): number[] {
   return [...Array(trios).fill(3), ...Array(duos).fill(2), ...Array(Math.max(0, sueltos)).fill(1)]
 }
 
+/** NutriOfertas con «Ahorrá y festejá» (09/12/2026): de a 4 por placa, parejos, y sin portada (cada placa lleva la cabeza). */
+export const POR_PLACA_FIESTA = 4
+/** El reparto de NutriOfertas según la forma del diseño elegido. */
+export const repartoNutriDe = (n: number, forma?: string | null) => (forma === 'fiesta' ? repartoParejo(n, POR_PLACA_FIESTA) : repartoNutri(n))
+/** Si la forma del diseño saca la portada (la cabeza va en todas las placas). */
+export const sinPortada = (estilo: EstiloCarrusel, forma?: string | null) => estilo === 'nutriofertas' && forma === 'fiesta'
+
+/** Un carrusel nuevo según la forma de su diseño: con «Ahorrá y festejá», NutriOfertas lleva su título arriba. */
+export function datosParaForma<T extends DatosCarrusel>(estilo: EstiloCarrusel, datos: T, forma: string | null | undefined): T {
+  if (estilo !== 'nutriofertas' || forma !== 'fiesta') return datos
+  const d = datos as DatosNutriofertas
+  return (d.portada.titulo === TITULO_NUTRI ? { ...d, portada: { ...d.portada, titulo: TITULO_FIESTA } } : d) as T
+}
+
 /** Partir n elementos en placas de hasta «porPlaca», lo más parejo posible (7 de a 6 → 4 y 3; 20 de a 5 → 5, 5, 5 y 5). */
 export function repartoParejo(n: number, porPlaca: number): number[] {
   const total = Math.max(1, n)
@@ -122,6 +137,8 @@ export function placasHojasIniciales(ids: number[]): PlacaHojas[] {
 }
 
 const tomar = (ids: number[], i: number): Id => ids[i] ?? null
+/** Título de entrada de la portada de NutriOfertas (con «Ahorrá y festejá» se cambia por el suyo). */
+export const TITULO_NUTRI = 'Nutri / Ofertas'
 
 /** Contenido de entrada de un carrusel nuevo: los textos de los diseños aprobados y los productos elegidos. */
 export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarrusel {
@@ -170,7 +187,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
     return {
       extremos: { portada: true, cierre: true },
       variante: 'auto',
-      portada: { titulo: 'Nutri / Ofertas', bajada: 'de la semana', destacado: 'Sin mínimo', texto: 'Precios bajos que nutren, igual que en el local.', boton: 'Ver ofertas →', sello: 'Precios / bajos', producto: tomar(ids, 0) },
+      portada: { titulo: TITULO_NUTRI, bajada: 'de la semana', destacado: 'Sin mínimo', texto: 'Precios bajos que nutren, igual que en el local.', boton: 'Ver ofertas →', sello: 'Precios / bajos', producto: tomar(ids, 0) },
       productos: (ids.length ? ids.slice(0, MAX.nutriProductos) : [null]).map((id) => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null, pago: null })),
       grupos: [{ titulo: null, linea: null }],
       cierre: { titulo: 'Aprovechá las / NutriOfertas', bajada: 'Cambian todas las semanas' },
@@ -293,8 +310,9 @@ export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarru
 export type ClavePlaca = 'portada' | 'productos' | 'comoComprar' | 'porQue' | 'cierre' | 'ingredientes' | 'preparacion' | `producto-${number}` | `productos-${number}` | `ingredientes-${number}`
 export type PlacaCarrusel = { clave: ClavePlaca; nombre: string }
 
-export function placasDe(estilo: EstiloCarrusel, d: DatosCarrusel): PlacaCarrusel[] {
-  const todas = todasLasPlacas(estilo, d)
+/** Las placas que salen. `forma`: la del diseño elegido (con «Ahorrá y festejá», NutriOfertas va de a 4 y sin portada). */
+export function placasDe(estilo: EstiloCarrusel, d: DatosCarrusel, forma?: string | null): PlacaCarrusel[] {
+  const todas = todasLasPlacas(estilo, d, forma)
   const ex = d.extremos ?? { portada: true, cierre: true }
   const quedan = todas.filter((p) => (p.clave !== 'portada' || ex.portada) && (p.clave !== 'cierre' || ex.cierre))
   // Nunca sin placas (Lanzamiento con todo apagado): queda la portada
@@ -302,7 +320,7 @@ export function placasDe(estilo: EstiloCarrusel, d: DatosCarrusel): PlacaCarruse
 }
 
 /** Todas las placas posibles, con portada y cierre (placasDe saca las que Lucas apagó). */
-function todasLasPlacas(estilo: EstiloCarrusel, d: DatosCarrusel): PlacaCarrusel[] {
+function todasLasPlacas(estilo: EstiloCarrusel, d: DatosCarrusel, forma?: string | null): PlacaCarrusel[] {
   if (estilo === 'lanzamiento') {
     const l = d as DatosLanzamiento
     const tandasProductos = repartoParejo(l.productos.items.length, MAX.lanzamientoPorPlaca).length
@@ -320,6 +338,10 @@ function todasLasPlacas(estilo: EstiloCarrusel, d: DatosCarrusel): PlacaCarrusel
   }
   if (estilo === 'nutriofertas') {
     const n = d as DatosNutriofertas
+    if (sinPortada(estilo, forma)) {
+      const r = repartoNutriDe(n.productos.length, forma)
+      return [...r.map((_, k) => ({ clave: `producto-${k}` as const, nombre: r.length > 1 ? `Productos ${k + 1}` : 'Productos' })), { clave: 'cierre', nombre: 'Cierre' }]
+    }
     return [{ clave: 'portada', nombre: 'Portada' }, ...repartoNutri(n.productos.length).map((cuantos, k) => ({ clave: `producto-${k}` as const, nombre: cuantos === 3 ? `Trío ${k + 1}` : cuantos === 2 ? `Dúo ${k + 1}` : `Producto ${k + 1}` })), { clave: 'cierre', nombre: 'Cierre' }]
   }
   const r = d as DatosRecetas

@@ -7,7 +7,7 @@ import { Cabecera } from '@/components/Cabecera'
 import { Icono } from '@/components/Icono'
 import { Aviso } from '@/components/Aviso'
 import { Buscador, MiniPlaca, VistaPlaca, type FormatoVista } from '@/components/piezas/Editor'
-import { COLORES, defDe, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
+import { COLORES, defDe, formaSinVideo, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
 import { FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
 import { imagenMini } from '@/lib/miniaturas'
 import { buscarParaPromo } from '../../../promos/acciones'
@@ -103,7 +103,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   const formatoVista = (pl: Placa, historia: boolean): FormatoVista => (historia ? 'historia' : pl.formato)
 
   async function cambiarProductos(ids: number[]) {
-    const r = await accionMuestra(diseno.base, diseno.variante, ids)
+    const r = await accionMuestra(diseno.base, diseno.variante, ids, actual.forma ?? null)
     if ('error' in r) return setError(r.error ?? 'No se pudo.')
     setProductos(r.productos)
     setPlacas(r.placas)
@@ -209,7 +209,7 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
             {/* ---------- vista previa ---------- */}
             <section className="editor-vista-diseno" aria-label="Vista previa">
               <div className="segmentado selector-vista" role="tablist" aria-label="Qué ver">
-                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ...(diseno.base === 'hojas' ? [] : [['reel', 'Video']])] as [Vista, string][]).map(([k, t]) => (
+                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ...(diseno.base === 'hojas' || formaSinVideo(actual.forma) ? [] : [['reel', 'Video']])] as [Vista, string][]).map(([k, t]) => (
                   <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'segmentado-activo' : ''} onClick={() => { setVista(k); setAvisoElegido(null) }}>{t}</button>
                 ))}
               </div>

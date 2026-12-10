@@ -7,7 +7,7 @@ import {
   renombrarDiseno, usarVersionNueva, volverAVersion, type TipoPiezaDiseno,
 } from '@/lib/disenos/datos'
 import { infoPrueba, placasDeMuestra, productosPedidos } from '@/lib/disenos/muestra'
-import { esBaseDiseno } from '@/lib/disenos/reglas'
+import { esBaseDiseno, esForma } from '@/lib/disenos/reglas'
 import { pedirRevision, revisionesActuales } from '@/lib/disenos/revision'
 import { ErrorIA } from '@/lib/ia/claude'
 import { esquema, db } from '@/lib/db'
@@ -83,10 +83,10 @@ export async function accionUsarVersionNueva(tipo: TipoPiezaDiseno, piezaId: num
 }
 
 /** Productos de prueba (los pedidos o, si no hay, los automáticos) y las placas que salen con ellos. */
-export async function accionMuestra(base: string, variante: string, ids: number[]) {
+export async function accionMuestra(base: string, variante: string, ids: number[], forma: string | null = null) {
   if (!esBaseDiseno(base)) return { error: 'Diseño desconocido.' }
   const validos = await productosPedidos((Array.isArray(ids) ? ids : []).filter((x) => Number.isInteger(x)).join(','))
-  const [productos, placas] = await Promise.all([infoPrueba(validos), placasDeMuestra(base, variante === '2' ? '2' : '1', validos)])
+  const [productos, placas] = await Promise.all([infoPrueba(validos), placasDeMuestra(base, variante === '2' ? '2' : '1', validos, esForma(base, forma) ? forma : null)])
   return { ok: true as const, productos, placas }
 }
 

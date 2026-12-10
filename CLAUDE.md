@@ -739,6 +739,30 @@ Poner contador visible y corte automático al llegar al tope.
   Carrusel + Historia (promos: Historia + Feed), sin Reel. Valor de entrada en `configuracion-tipos.ts` y la migración 0024 pasó el ajuste
   guardado una sola vez; se cambia en Configuración › Creación.
 - Pruebas de las dos: 8 de reglas en `oferta-grande.test.ts` y una de punta a punta (31 de 31): borrar uno, varios con uno publicado y uno
+- **Diseño «Ahorrá y festejá», hecho el 10/12/2026** (pedido de Lucas con un flyer de referencia de otra cadena: se tomó la idea,
+  nunca su marca; aprobó el borrador «inversa»). Forma `fiesta` (`FORMAS` en `src/lib/disenos/reglas.ts`) en **Promos y NutriOfertas**:
+  - **Dibujo** (`src/lib/piezas/fiesta.ts`, puro, compartido): fondo verde oscuro (degradé `#137a52` → `#0b3b2e`) con ramas de hojas en las
+    esquinas y ramitas de olivo al lado del título; **título de dos renglones** partido por «/» (`renglonesFiesta`): el primero en Fraunces
+    cursiva crema con borde oscuro, el segundo en Nunito 1000 mayúscula con borde naranja (de entrada «Ahorrá / y festejá», `TITULO_FIESTA`).
+    Panel crema (`#FBF5E6`, grupo de fondo `panel`) con «Tu precio en *Sabor y Aroma*», casilleros en **zigzag** (`lugaresFiesta`: foto a la
+    izquierda, el de la derecha más abajo; uno suelto al medio; uno solo más grande): nombre en Barlow 800 mayúscula, precio en Nunito 1000
+    con «$» arriba y «c/u» / «el kg», «Precio regular» y el de lista tachado con una raya naranja (solo con descuento), «Llevando N o más»
+    (`notaOferta`) y el medio de pago. Abajo «Hasta agotar stock» (con la vigencia en Promos), la tienda en pastilla y WhatsApp · Instagram.
+    Sin tarjeta de logo ni precio por kilo. Textos fijos editables: subtítulo, «Precio regular», «Hasta agotar stock».
+  - **Promos** (`flyerFiesta` en `flyer.ts`, `planFiesta` en `promos/datos.ts`): historia con hasta 6 casilleros, feed con 4 (parejos, con
+    «1/2»), «uno por producto» con la misma cabeza y el producto grande. En los grupos va un casillero por producto; las variantes, uno con «desde».
+  - **NutriOfertas** (`plantilla-nutri-fiesta.ts`): **sin portada**; placas de hasta 4 productos parejas (`repartoNutriDe`, `POR_PLACA_FIESTA`),
+    cada una con la cabeza, y cierre con QR (se puede sacar). El título va en `portada.titulo` (`datosParaForma` pasa «Nutri / Ofertas» a
+    «Ahorrá / y festejá» si no se cambió). La historia es la misma placa en 1080×1920 (sin la envoltura). Editor: «Título de arriba» en cada placa.
+  - **Sin videos** (`FORMAS_SIN_VIDEO`, `formaSinVideo`): el editor del diseño no muestra «Video», el render de video da 404, `sinVideos(estilo, forma)`
+    y `limpiarFormatosCarrusel(…, forma)` sacan Reel e historias/videos de feed, las promos se quedan sin formatos de video y armar un video lo
+    rechaza. En Nueva pieza, los tipos cuyo diseño de entrada no lleva videos no ofrecen Reel (`sinVideo` del asistente). Al cambiar de diseño en
+    los editores, se sacan los videos y el título cambia solo entre el de entrada de cada uno (`inicioPromo` en `promos/editor.ts`).
+  - **Originales** (migración 0025): «Ahorrá y festejá» en NutriOfertas y en Promos, **de entrada** en las dos. Las promos nuevas **ya no alternan**
+    (`disenos_alternar.promo` en falso): salen siempre con el de entrada; se vuelve a prender en Diseños.
+  - La forma viaja con el diseño (`DisenoLista.forma`, `disenoParaNueva`, `formaElegida` en `ElegirDiseno`); `placasDe(estilo, datos, forma)`.
+  - Pruebas: 10 de reglas (`piezas/__tests__/fiesta.test.ts`) y una de punta a punta (29 de 29): diseños sin video, prueba de desbordes sin avisos
+    (también con los 20 nombres más largos), NutriOfertas y Promo desde Nueva pieza, título editable, cambio de diseño y celular.
   programado (frenado con su motivo), promos, el campo en los dos editores, el flyer con filas iguales y distintas, y celular.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)

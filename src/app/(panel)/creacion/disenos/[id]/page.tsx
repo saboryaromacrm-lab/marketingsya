@@ -26,7 +26,7 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
     await asegurarRevision(id, d.diseno.version, previa.revision)
   }
   const revisiones = await revisionesDe(id, d.diseno.version)
-  const [productos, placas, config, adornos] = await Promise.all([infoPrueba(ids), placasDeMuestra(d.diseno.base, d.diseno.variante, ids), leerConfig(), listarAdornos()])
+  const [productos, placas, config, adornos] = await Promise.all([infoPrueba(ids), placasDeMuestra(d.diseno.base, d.diseno.variante, ids, d.actual.forma), leerConfig(), listarAdornos()])
   const conPlantilla = !!d.actual.plantilla
   const ia = disponibilidad(await estadoIA(config), aprox(costoEstimado(config.ia.modelo, conPlantilla ? 'retoqueIA' : 'retoque')))
   // Si salió de una captura: se muestra al lado para compararla mientras se aprueba

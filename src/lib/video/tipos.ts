@@ -1,6 +1,7 @@
 // Reglas de los videos (reels, historias en video y videos de feed). Puras: se prueban sin navegador.
 
 import type { AnimacionPieza, EstiloCarrusel, FormatosCarrusel } from '@/lib/db/esquema'
+import { formaSinVideo } from '@/lib/disenos/reglas'
 
 export const FORMATOS_VIDEO = {
   reel: { nombre: 'Reel', ancho: 1080, alto: 1920, duracion: 15, detalle: 'Video animado 9:16' },
@@ -33,14 +34,14 @@ export function limpiarAnimacion(v: unknown, base: AnimacionPieza = ANIMACION_IN
   }
 }
 
-/** Estilos de carrusel que no llevan videos (solo carrusel e historia en imagen). */
-export const sinVideos = (estilo: EstiloCarrusel | null | undefined) => estilo === 'hojas'
+/** Estilos de carrusel que no llevan videos (solo carrusel e historia en imagen), o con un diseño sin videos («Ahorrá y festejá»). */
+export const sinVideos = (estilo: EstiloCarrusel | null | undefined, forma?: string | null) => estilo === 'hojas' || formaSinVideo(forma)
 
-export function limpiarFormatosCarrusel(v: unknown, base: FormatosCarrusel = FORMATOS_CARRUSEL_INICIAL, estilo?: EstiloCarrusel): FormatosCarrusel {
+export function limpiarFormatosCarrusel(v: unknown, base: FormatosCarrusel = FORMATOS_CARRUSEL_INICIAL, estilo?: EstiloCarrusel, forma?: string | null): FormatosCarrusel {
   const f = obj(v)
   const b = (k: keyof FormatosCarrusel) => (typeof f[k] === 'boolean' ? (f[k] as boolean) : base[k])
   const r = { carrusel: b('carrusel'), historia: b('historia'), reel: b('reel'), historiaVideo: b('historiaVideo'), videoFeed: b('videoFeed') }
-  if (!sinVideos(estilo)) return r
+  if (!sinVideos(estilo, forma)) return r
   // Sin videos: si solo tenía videos, queda el carrusel
   return { ...r, reel: false, historiaVideo: false, videoFeed: false, carrusel: r.carrusel || !r.historia }
 }

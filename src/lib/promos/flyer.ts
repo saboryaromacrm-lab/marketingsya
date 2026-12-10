@@ -9,6 +9,7 @@ import { AJUSTE, escaparHtml as e, PALETA } from '@/lib/piezas/html'
 import { enlaceResaltado } from '@/lib/piezas/enlace'
 import { aplicarTema, cssTitulos, FONDOS, formaDe, type Tema } from '@/lib/disenos/reglas'
 import { ramas } from '@/lib/carruseles/plantilla-hojas'
+import { htmlFiesta, type CeldaFiesta } from '@/lib/piezas/fiesta'
 
 export type ItemFlyer = {
   nombre: string
@@ -36,7 +37,37 @@ export type DatosFlyer = {
   borrador?: boolean
   contacto: ContactoPieza // de Configuración › General (con el link de la oferta, si la promo lo tiene)
   tema: Tema // diseño elegido (Creación › Diseños): colores, fondo, letra del título, tamaños, adornos y textos
+  celdas?: CeldaFiesta[] // «Ahorrá y festejá»: un producto por casillero (historia de 6, feed de 4)
 }
+
+/** Un producto del flyer como casillero de «Ahorrá y festejá». */
+export function celdaFiesta(nombre: string, item: ItemFlyer, nota?: string | null): CeldaFiesta {
+  return { nombre, foto: item.foto, precio: item.precio ? { texto: item.precio, unidad: item.unidad, antes: item.antes, desde: item.desde, nota: nota ?? null, pago: item.pago ?? null } : null }
+}
+
+/** «DEL 18/11 AL 30/11» → «Del 18/11 al 30/11» (abajo, junto a «Hasta agotar stock»). */
+export const vigenciaChica = (v: string) => { const x = v.toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1) }
+
+function flyerFiesta(d: DatosFlyer): string {
+  const b = d.bloques[0]
+  const grande = d.formato === 'uno' && b
+    ? b.tipo === 'grupo' ? celdaFiesta(`${b.titulo} ${b.items[0].nombre}`, b.items[0]) : celdaFiesta([b.nombre, b.tam].filter(Boolean).join(' '), b.item, notaOferta(b.oferta))
+    : undefined
+  return htmlFiesta({
+    alto: d.formato === 'historia' ? 1920 : 1350,
+    titulo: d.titulo,
+    tema: d.tema,
+    contacto: d.contacto,
+    abajo: [d.vigencia ? vigenciaChica(d.vigencia) : '', d.tema.texto('agotar')].filter(Boolean).join(' · '),
+    celdas: d.celdas ?? [],
+    grande,
+    numero: d.paginas > 1 ? `${d.pagina}/${d.paginas}` : undefined,
+    borrador: d.borrador,
+  })
+}
+
+/** «X6 -15%» → «Llevando 6 o más» (el precio ya trae el descuento). */
+export const notaOferta = (oferta: string) => { const m = /^X(\d+)\s/.exec(oferta); return m ? `Llevando ${m[1]} o más` : null }
 
 /** «Pagando en efectivo» → «en efectivo»: en el renglón de la unidad, debajo del precio, se lee «$ 4.887 c/u · en efectivo». */
 export const pagoCorto = (pago: string) => pago.replace(/^pagando\s+/i, '')
@@ -170,6 +201,7 @@ function uno(d: DatosFlyer) {
 
 
 export function htmlFlyer(d: DatosFlyer): string {
+  if (formaDe(d.tema) === 'fiesta') return aplicarTema(flyerFiesta(d), d.tema, d.formato)
   const { alto } = MEDIDAS[d.formato]
   let cuerpo: string
   if (d.formato === 'uno') cuerpo = uno(d)
