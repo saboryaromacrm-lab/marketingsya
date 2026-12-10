@@ -7,11 +7,14 @@ import { ESTILOS, idsDe, limpiarDatos, placasDe } from '@/lib/carruseles/tipos'
 import { idsPublicados } from '@/lib/creacion/borrar'
 import { BorrarEnLista, BotonBorrar, CasillaBorrar } from '../creacion/BorrarEnLista'
 import { duplicarCarrusel, listarCarruseles } from './acciones'
+import { listarDisenos } from '@/lib/disenos/datos'
 
 export const metadata = { title: 'Carruseles' }
 
 export default async function Carruseles() {
-  const [lista, publicados] = await Promise.all([listarCarruseles(), idsPublicados('carrusel')])
+  const [lista, publicados, disenos] = await Promise.all([listarCarruseles(), idsPublicados('carrusel'), listarDisenos()])
+  // La forma del diseño de cada carrusel (cambia cuántas placas salen); sin diseño, la del de entrada de su estilo
+  const formaDe = (estilo: string, disenoId: number | null) => (disenos.find((d) => d.id === disenoId && d.base === estilo) ?? disenos.find((d) => d.base === estilo && d.deEntrada))?.forma ?? null
   return (
     <div className="contenido">
       <Cabecera
@@ -40,7 +43,7 @@ export default async function Carruseles() {
                     <td className="celda-casilla"><CasillaBorrar id={c.id} titulo={c.titulo} /></td>
                     <td><Link prefetch={false} href={`/carruseles/${c.id}`} className="fila-enlace">{c.titulo}</Link><div className="texto-chico">N.º {c.id} · {plural(idsDe(c.estilo, d).length, 'producto', 'productos')}</div></td>
                     <td>{ESTILOS[c.estilo].nombre}</td>
-                    <td className="num">{placasDe(c.estilo, d).length}</td>
+                    <td className="num">{placasDe(c.estilo, d, formaDe(c.estilo, c.disenoId)).length}</td>
                     <td><span className={`chip ${exportado ? 'chip-ok' : 'chip-en_cola'}`}>{exportado ? 'EXPORTADO' : 'BORRADOR'}</span></td>
                     <td>{cuando(c.actualizadoEn)}</td>
                     <td className="celda-acciones">

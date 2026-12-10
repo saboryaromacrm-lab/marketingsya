@@ -10,6 +10,7 @@ import { cssTitulos, formaDe, type Tema } from '@/lib/disenos/reglas'
 import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente, textosGrupo } from './textos'
 import { hojas } from './plantilla-hojas'
 import { nutriHojas } from './plantilla-nutri-hojas'
+import { nutriFiesta } from './plantilla-nutri-fiesta'
 import { recetasPapel } from './plantilla-recetas-papel'
 import { claveBase, MAX, numeroTanda, repartoNutri, repartoParejo, tandas, type DatosCarrusel, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaCarrusel, type ProductoNutri } from './tipos'
 import { renglonDetalle } from './mecanica'
@@ -499,7 +500,7 @@ function recetas(ctx: ContextoPlaca): string {
 export function htmlPlaca(ctx: ContextoPlaca): string {
   const forma = formaDe(ctx.tema)
   if (ctx.estilo === 'lanzamiento') return lanzamiento(ctx)
-  if (ctx.estilo === 'nutriofertas') return forma === 'hojas' ? nutriHojas(ctx) : nutriofertas(ctx)
+  if (ctx.estilo === 'nutriofertas') return forma === 'fiesta' ? nutriFiesta(ctx) : forma === 'hojas' ? nutriHojas(ctx) : nutriofertas(ctx)
   if (ctx.estilo === 'hojas') return hojas(ctx)
   return forma === 'papel' ? recetasPapel(ctx) : recetas(ctx)
 }

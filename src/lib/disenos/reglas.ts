@@ -30,7 +30,7 @@ const esLetra = (x: unknown): x is Letra => typeof x === 'string' && x in LETRAS
 
 // Fondos: cada grupo reemplaza los colores de fondo de su base (en el mismo orden)
 type OpcionFondo = { nombre: string; colores: string[]; pincel?: 'verde' | 'lima' }
-type GrupoFondo = 'ondas' | 'papel' | 'liso' | 'hojas'
+type GrupoFondo = 'ondas' | 'papel' | 'liso' | 'hojas' | 'panel'
 export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
   // Ondas (NutriOfertas y Recetas): onda grande, onda chica y el fondo de la historia
   ondas: {
@@ -59,6 +59,13 @@ export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
     crema: { nombre: 'Crema', colores: ['#FBF4E6'] },
     verdeClaro: { nombre: 'Verde claro', colores: ['#EEF5E6'] },
     durazno: { nombre: 'Durazno', colores: ['#FFF3E3'] },
+  },
+  // «Ahorrá y festejá» (09/12/2026): el panel claro sobre el verde oscuro, donde van los productos
+  panel: {
+    crema: { nombre: 'Crema', colores: ['#FBF5E6'] },
+    blanco: { nombre: 'Blanco cálido', colores: ['#FFFDF7'] },
+    verdeClaro: { nombre: 'Verde claro', colores: ['#E8F0DC'] },
+    durazno: { nombre: 'Durazno', colores: ['#FCEBD5'] },
   },
 }
 
@@ -172,15 +179,48 @@ export function defDe(base: BaseDiseno, plantilla?: PlantillaIA | null, forma?: 
 // la de entrada de cada base es la que tenían los diseños aprobados (los diseños de antes no la guardan).
 // ---------------------------------------------------------------------------
 export const FORMAS: Partial<Record<BaseDiseno, { nombre: string; formas: Record<string, string> }>> = {
-  nutriofertas: { nombre: 'ondas', formas: { hojas: 'Hojas y letra grande' } },
+  nutriofertas: { nombre: 'ondas', formas: { hojas: 'Hojas y letra grande', fiesta: 'Ahorrá y festejá' } },
   recetas: { nombre: 'ondas', formas: { papel: 'Papel y ramita (como Lanzamiento)' } },
-  promo: { nombre: 'clásico', formas: { hojas: 'Hojas y letra grande' } },
+  promo: { nombre: 'clásico', formas: { hojas: 'Hojas y letra grande', fiesta: 'Ahorrá y festejá' } },
 }
+/** «Ahorrá y festejá» (09/12/2026): no tiene videos, ni en promos ni en NutriOfertas. */
+export const FORMAS_SIN_VIDEO = ['fiesta']
+export const formaSinVideo = (forma: string | null | undefined) => !!forma && FORMAS_SIN_VIDEO.includes(forma)
+/** El título que lleva una pieza nueva con esa forma (la cabeza de cada placa; «/» corta el renglón). */
+export const TITULO_FIESTA = 'Ahorrá / y festejá'
 export const esForma = (base: BaseDiseno, x: unknown): x is string => typeof x === 'string' && !!FORMAS[base]?.formas[x]
 /** La forma del diseño, o null si es la de los diseños aprobados de la base. */
 export const formaDe = (t: Tema | Ajustes) => ('ajustes' in t ? t.ajustes.forma : t.forma) ?? null
 
+// «Ahorrá y festejá»: verde oscuro con ramas, título de dos renglones, panel claro con productos en zigzag
+const TEXTOS_FIESTA: DefTexto[] = [
+  { clave: 'subtitulo', nombre: 'Arriba de los productos («Sabor y Aroma» va resaltado)', defecto: 'Tu precio en Sabor y Aroma', max: 40 },
+  { clave: 'regular', nombre: 'Arriba del precio tachado', defecto: 'Precio regular', max: 20 },
+  { clave: 'agotar', nombre: 'Abajo, a la izquierda', defecto: 'Hasta agotar stock', max: 40 },
+]
+const ADORNOS_FIESTA = [{ clave: 'hojas', nombre: 'Ramas de hojas' }, { clave: 'ramitas', nombre: 'Ramitas junto al título' }]
+
 const DEF_FORMAS: Record<string, DefBase> = {
+  'nutriofertas:fiesta': {
+    nombre: 'NutriOfertas',
+    grupoFondo: 'panel', fondo: 'crema', letra: 'fraunces',
+    roles: { destacado: 'naranja', principal: 'oscuro' },
+    conPrecio: true,
+    adornos: ADORNOS_FIESTA,
+    textos: [
+      ...TEXTOS_FIESTA,
+      QR_TITULO,
+      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos.', max: 90 },
+    ],
+  },
+  'promo:fiesta': {
+    nombre: 'Promos',
+    grupoFondo: 'panel', fondo: 'crema', letra: 'fraunces',
+    roles: { destacado: 'naranja', principal: 'oscuro' },
+    conPrecio: true,
+    adornos: ADORNOS_FIESTA,
+    textos: TEXTOS_FIESTA,
+  },
   'nutriofertas:hojas': {
     nombre: 'NutriOfertas',
     grupoFondo: 'hojas', fondo: 'durazno', letra: 'barlow', mayusculas: true,

@@ -2,6 +2,7 @@ import { respuestaHtml } from '@/lib/piezas/html'
 import { leerBorrador } from '@/lib/disenos/borradores'
 import { esFormatoVideo } from '@/lib/video/tipos'
 import { htmlMuestra, productosPedidos, temaDeDiseno, videoMuestra } from '@/lib/disenos/muestra'
+import { formaDe, formaSinVideo } from '@/lib/disenos/reglas'
 
 // Vista previa de un diseño con productos de prueba (Creación › Diseños):
 //   /render/diseno/4?placa=2               una placa (&historia=1: su versión 1080×1920, en carruseles)
@@ -28,7 +29,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const ids = await productosPedidos(q.get('productos'))
   const video = q.get('video')
   if (video) {
-    if (!esFormatoVideo(video) || d.base === 'hojas') return new Response('No existe ese video', { status: 404 })
+    if (!esFormatoVideo(video) || d.base === 'hojas' || formaSinVideo(formaDe(d.tema))) return new Response('No existe ese video', { status: 404 })
     const r = await videoMuestra(d.base, d.variante, d.tema, ids, video, q.get('vista') === '1')
     return respuestaHtml(r.html)
   }

@@ -26,7 +26,7 @@ export async function asegurarMiniaturas(lista: DisenoLista[]) {
     const fallo = previas.find((p) => p.ref === d.id && p.huella === huella && p.estado === 'error' && p.terminadoEn && Date.now() - p.terminadoEn.getTime() < 10 * 60_000)
     if (fallo) continue
     await limpiarMiniaturasDe(d.id, huella)
-    const placas = await placasDeMuestra(d.base, d.variante, ids)
+    const placas = await placasDeMuestra(d.base, d.variante, ids, d.forma)
     // Hojas: la portada no tiene fotos; se muestra la primera placa de producto
     const placa = (d.base === 'hojas' ? placas[1] : undefined) ?? placas.find((p) => p.formato === 'feed') ?? placas[0]
     if (!placa) continue

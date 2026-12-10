@@ -13,6 +13,8 @@ import { contextoOfertas, listaParaPiezas, opcionesListaPiezas } from '@/lib/cat
 import { avisoSinOfertas, DIAS_NUEVOS, leerFiltrosLista, tipoDe } from '@/lib/catalogo/lista-piezas-reglas'
 import { leerOfertasErp } from '@/lib/ofertas-erp/leer'
 import { listasDisponibles } from '@/lib/promos/editor'
+import { disenoParaNueva } from '@/lib/disenos/datos'
+import { formaSinVideo } from '@/lib/disenos/reglas'
 
 export const dynamic = 'force-dynamic'
 // Siempre al día al volver: lo que muestra cambia solo o desde otra pantalla (no se reusa lo visto, ver staleTimes en next.config)
@@ -31,6 +33,9 @@ export default async function NuevaPieza({ searchParams }: { searchParams: Promi
     elegidosConFoto(), estadoIA(config), opcionesListaPiezas(ofertas.ofertas, listaId), listasDisponibles(), contextoOfertas(ofertas.ofertas, listaId, filtros.vencimiento),
   ])
   let inicial = await listaParaPiezas(filtros, listaId, ctx)
+  // Los tipos cuyo diseño de entrada no lleva videos (como «Ahorrá y festejá»): el asistente no ofrece Reel ni videos
+  const TIPOS_DE_BASE = { nutriofertas: ['nutriofertas'], lanzamiento: ['lanzamiento', 'fecha'], recetas: ['receta'], promo: ['promo'] } as const
+  const sinVideo = (await Promise.all(Object.entries(TIPOS_DE_BASE).map(async ([base, tipos]) => (formaSinVideo((await disenoParaNueva(base as keyof typeof TIPOS_DE_BASE)).forma) ? [...tipos] : []))) ).flat()
   // Lanzamiento sin productos nuevos, u ofertas sin ofertas: se muestran los de mayor stock y se avisa
   let aviso: string | null = null
   if (filtros.nuevos && inicial.total === 0 && !q.orden) {
@@ -56,6 +61,7 @@ export default async function NuevaPieza({ searchParams }: { searchParams: Promi
             fecha={fecha ? `${fecha.nombre} (${fecha.fecha.slice(8, 10)}/${fecha.fecha.slice(5, 7)})` : null}
             ia={disponibilidad(ia, aprox(costoEstimado(config.ia.modelo, 'sugerencias')))}
             tipoInicial={tipo}
+            sinVideo={sinVideo}
             listaProductos={{ filtros, inicial, opciones, listaNombre: listas.find((l) => l.id === listaId)?.nombre ?? 'Minorista', aviso, ofertasError: ofertas.error }}
           />
         </div>

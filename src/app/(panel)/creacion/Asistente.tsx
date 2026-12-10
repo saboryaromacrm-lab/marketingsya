@@ -16,6 +16,8 @@ type Props = {
   fecha: string | null
   ia: DisponibilidadIA
   tipoInicial: TipoNueva
+  /** Tipos cuyo diseño de entrada no lleva videos (como «Ahorrá y festejá»). */
+  sinVideo: string[]
   listaProductos: { filtros: FiltrosLista; inicial: ListaPiezas; opciones: OpcionesListaPiezas; listaNombre: string; aviso: string | null; ofertasError: string | null }
 }
 
@@ -38,6 +40,7 @@ const FORMATOS_CARRUSEL: Formato[] = [
   { clave: 'historiaVideo', nombre: 'Historia en video', detalle: 'Animada 9:16 · 8 s', icono: 'slow_motion_video', ancho: 45 },
   { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'Animado 4:5', icono: 'smart_display', ancho: 64 },
 ]
+const VIDEOS = ['reel', 'historiaVideo', 'videoFeed']
 const FORMATOS_PROMO: Formato[] = [
   { clave: 'historia', nombre: 'Historia', detalle: 'Flyer 1080×1920', icono: 'image', ancho: 45 },
   { clave: 'feed', nombre: 'Feed', detalle: 'Flyer 1080×1350', icono: 'view_carousel', ancho: 64 },
@@ -47,7 +50,7 @@ const FORMATOS_PROMO: Formato[] = [
   { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'Animado 4:5', icono: 'smart_display', ancho: 64 },
 ]
 
-export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, tipoInicial, listaProductos }: Props) {
+export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, tipoInicial, sinVideo, listaProductos }: Props) {
   // Los elegidos se actualizan con lo que devuelven las acciones (sin recargar la página ni invalidar la app)
   const [elegidos, setElegidos] = useState(elegidosIniciales)
   useEffect(() => setElegidos(elegidosIniciales), [elegidosIniciales])
@@ -59,7 +62,9 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
   const [pensando, empezarIA] = useTransition()
   const esPromo = tipo === 'promo'
   // «Destacados» y «Producto destacado» (Hojas y letra grande) no llevan videos
-  const lista = esPromo ? FORMATOS_PROMO : tipo === 'hojas' || tipo === 'destacado' ? FORMATOS_CARRUSEL.filter((f) => f.clave === 'carrusel' || f.clave === 'historia') : FORMATOS_CARRUSEL
+  // También los tipos cuyo diseño de entrada no los lleva (como «Ahorrá y festejá»)
+  const sinVideos = tipo === 'hojas' || tipo === 'destacado' || sinVideo.includes(tipo)
+  const lista = (esPromo ? FORMATOS_PROMO : FORMATOS_CARRUSEL).filter((f) => !sinVideos || !VIDEOS.includes(f.clave))
   const valores = esPromo ? fp : fc
   const setValor = (k: string, v: boolean) => (esPromo ? setFp((x) => ({ ...x, [k]: v })) : setFc((x) => ({ ...x, [k]: v })))
   const marcados = lista.filter((f) => valores[f.clave])
@@ -142,7 +147,7 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
         <button type="button" className="btn btn-pri boton-izquierda" disabled={pendiente || !marcados.length || (!elegidos.length && !esPromo)} onClick={() => empezar(async () => {
           setError(null)
           // Las ofertas de vencimiento pasan a la pieza solo si se estaban mostrando (la casilla queda en la dirección)
-          const r = await crearDesdeAsistente(tipo, valores, new URLSearchParams(window.location.search).get('venc') === '1')
+          const r = await crearDesdeAsistente(tipo, Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, v && (!sinVideos || !VIDEOS.includes(k))])), new URLSearchParams(window.location.search).get('venc') === '1')
           if (r && 'error' in r) setError(r.error)
         })}><Icono nombre={pendiente ? 'sync' : 'arrow_forward'} className={pendiente ? 'girando' : ''} />{pendiente ? 'Creando…' : textoCrear}</button>
         {error && <span className="texto-error" role="alert">{error}</span>}

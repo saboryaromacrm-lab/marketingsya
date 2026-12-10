@@ -6,10 +6,10 @@ import { asc, eq, inArray, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import type { EstiloCarrusel, FormatosCarrusel } from '@/lib/db/esquema'
 import { leerConfig } from '@/lib/configuracion'
-import { datosIniciales, ESTILOS, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { datosIniciales, datosParaForma, ESTILOS, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { proximasFechas } from '@/lib/ia/fechas-especiales'
-import { disenoSiguiente, type FilaEditor } from '@/lib/promos/editor'
+import { inicioPromo, type FilaEditor } from '@/lib/promos/editor'
 import { disenoParaNueva } from '@/lib/disenos/datos'
 import { filasDelErp } from '@/lib/promos/datos'
 import { ANIMACION_INICIAL, limpiarFormatosCarrusel } from '@/lib/video/tipos'
@@ -89,10 +89,9 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     const titulo = usadas.length && usadas.every((o) => o.porVencer) ? TEXTO_VENCIMIENTO.toUpperCase() : undefined
     // Ofertas «solo en efectivo»: el texto del posteo lo aclara (el automático con una línea más; Lucas lo puede cambiar)
     const aclaracion = aclaracionMedios([...conOferta.values()].map((x) => ({ oferta: x.oferta.oferta, nombre: x.nombre })))
-    const [{ id }] = await db.insert(promos).values({
-      ...vigencia, ...(titulo ? { titulo } : {}), ...(await disenoSiguiente()), listaId: config.piezas.listaId, animacion,
-      formatos: { historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed },
-    }).returning({ id: promos.id })
+    // Con «Ahorrá y festejá» va su título (abajo ya dice «Hasta agotar stock») y sin videos
+    const inicio = await inicioPromo({ historia: !!f.historia, feed: !!f.feed, uno: !!f.uno, reel: !!f.reel, historiaVideo: !!f.historiaVideo, videoFeed: !!f.videoFeed }, titulo, true)
+    const [{ id }] = await db.insert(promos).values({ ...vigencia, ...inicio, listaId: config.piezas.listaId, animacion }).returning({ id: promos.id })
     await db.insert(promoFilas).values(filas.map((x, orden) => ({ ...x, promoId: id, orden })))
     // El link directo a las ofertas (el ERP da el medible; si no, el directo)
     const guardado = await enlaceDeNueva('promo', id, idsDeOfertas(conOferta))
@@ -100,7 +99,7 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
       const nombres = (await db.select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})` }).from(productos).where(inArray(productos.id, filas.flatMap((x) => x.productos.map((p) => p.id)))))
       const porId = new Map(nombres.map((n) => [n.id, n.nombre]))
       const ids = [...new Set(filas.flatMap((x) => x.productos.map((p) => p.id)))]
-      const posteo = conAclaracion(textoPosteo('promo', { titulo: titulo ?? 'PROMOCIONES', bajada: textoVigencia(vigencia.desde, vigencia.hasta).toLowerCase(), productos: ids.slice(0, 8).map((x) => porId.get(x)).filter((x): x is string => !!x), contacto: conEnlace(config.contacto, guardado?.enlace ?? null), hashtags: config.ia.hashtags }), aclaracion)
+      const posteo = conAclaracion(textoPosteo('promo', { titulo: inicio.titulo ?? 'PROMOCIONES', bajada: textoVigencia(vigencia.desde, vigencia.hasta).toLowerCase(), productos: ids.slice(0, 8).map((x) => porId.get(x)).filter((x): x is string => !!x), contacto: conEnlace(config.contacto, guardado?.enlace ?? null), hashtags: config.ia.hashtags }), aclaracion)
       await db.update(promos).set({ textoPosteo: posteo }).where(eq(promos.id, id))
     }
     destino = `/promos/${id}`
@@ -140,8 +139,10 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
       const d = datos as DatosHojas
       d.placas = d.placas.map((p) => ({ ...p, productos: conOfertaErp(p.productos, conOferta) }))
     }
-    const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo)
-    const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: (await disenoParaNueva(estilo)).id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
+    // El diseño de entrada: con «Ahorrá y festejá», NutriOfertas lleva su título y no tiene videos
+    const diseno = await disenoParaNueva(estilo)
+    const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo, diseno.forma)
+    const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: diseno.id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datosParaForma(estilo, datos, diseno.forma) as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
     await enlaceDeNueva('carrusel', id, idsDeOfertas(conOferta))
     destino = `/carruseles/${id}`
   }
