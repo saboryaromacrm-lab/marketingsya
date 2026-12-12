@@ -3,21 +3,21 @@
 import { borrarPieza } from '@/lib/creacion/borrar'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { encolarExportacion } from '@/lib/piezas/exportar'
 import { cargarPieza } from '@/lib/publicaciones/piezas'
 import { ANIMACION_INICIAL, limpiarAnimacion, limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { cargarCarrusel, planDePlacas, placasExportar, precioNutri, productosPieza } from '@/lib/carruseles/datos'
-import { datosIniciales, datosParaForma, ESTILOS, idsDe, limpiarDatos, type DatosCarrusel, type DatosHojas, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { datosIniciales, datosParaForma, esUna, ESTILOS, idsDe, limpiarDatos, type DatosCarrusel, type DatosHojas, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { hoyFormosa } from '@/lib/promos/fechas'
 import { leerConfig } from '@/lib/configuracion'
 import { detalleBase } from '@/lib/promos/calculo'
 import { disenoParaNueva } from '@/lib/disenos/datos'
 import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
-const { carruseles, seleccion, productos, listas } = esquema
+const { carruseles, seleccion, productos, listas, exportaciones } = esquema
 const esEstilo = (x: unknown): x is EstiloCarrusel => typeof x === 'string' && x in ESTILOS
 type Resultado<T> = ({ ok: true } & T) | { error: string }
 
@@ -71,11 +71,16 @@ export async function guardarCarrusel(id: number, g: Guardar): Promise<Resultado
   const titulo = typeof g.titulo === 'string' && g.titulo.trim() ? g.titulo.trim().slice(0, 80) : ESTILOS[g.estilo].nombre
   const textoPosteo = typeof g.textoPosteo === 'string' && g.textoPosteo.trim() ? g.textoPosteo.slice(0, 2200) : null
   // Si cambió el estilo, el diseño pasa a ser uno de ese estilo
-  const [antes] = await db.select({ estilo: carruseles.estilo }).from(carruseles).where(eq(carruseles.id, id))
+  const [antes] = await db.select({ estilo: carruseles.estilo, datos: carruseles.datos }).from(carruseles).where(eq(carruseles.id, id))
+  // «Una sola imagen» se prende o se apaga solo mientras es borrador: lo exportado o publicado no cambia
+  if (antes && esUna(antes.estilo, antes.datos) !== esUna(g.estilo, limpio)) {
+    const [hecha] = await db.select({ id: exportaciones.id }).from(exportaciones).where(and(eq(exportaciones.tipo, 'carrusel'), eq(exportaciones.referenciaId, id), eq(exportaciones.estado, 'ok'))).limit(1)
+    if (hecha) return { error: 'Ya se exportó: para pasarla a una imagen (o a carrusel), duplicala.' }
+  }
   const cambioDiseno = antes && antes.estilo !== g.estilo ? { disenoId: (await disenoParaNueva(g.estilo)).id, disenoVersion: null } : {}
   const [c] = await db
     .update(carruseles)
-    .set({ ...cambioDiseno, estilo: g.estilo, titulo, listaId: lista.id, datos: limpio, textoPosteo, formatos: limpiarFormatosCarrusel(g.formatos, undefined, g.estilo), animacion: limpiarAnimacion(g.animacion), actualizadoEn: new Date() })
+    .set({ ...cambioDiseno, estilo: g.estilo, titulo, listaId: lista.id, datos: limpio, textoPosteo, formatos: limpiarFormatosCarrusel(g.formatos, undefined, g.estilo, null, esUna(g.estilo, limpio)), animacion: limpiarAnimacion(g.animacion), actualizadoEn: new Date() })
     .where(eq(carruseles.id, id))
     .returning({ id: carruseles.id })
   if (!c) return { error: 'Ese carrusel ya no existe.' }

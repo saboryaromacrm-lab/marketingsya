@@ -58,12 +58,12 @@ export function azar(semilla: number) {
   }
 }
 
-export const cabeza = (fondo: string, tema: Tema) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x1350"><title>Placa</title><style>
+export const cabeza = (fondo: string, tema: Tema, alto = 1350) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Placa</title><style>
 ${cssTitulos(tema)}
 @font-face { font-family: Nunito; src: url('/fuentes/nunito-latin.woff2') format('woff2'); font-weight: 200 1000; font-style: normal; }
 @font-face { font-family: Nunito; src: url('/fuentes/nunito-latin-italica.woff2') format('woff2'); font-weight: 200 1000; font-style: italic; }
-* { box-sizing: border-box; } body { margin: 0; width: 1080px; height: 1350px; overflow: hidden; }
-.placa { width: 1080px; height: 1350px; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: ${V.oscuro}; ${fondo} }
+* { box-sizing: border-box; } body { margin: 0; width: 1080px; height: ${alto}px; overflow: hidden; }
+.placa { width: 1080px; height: ${alto}px; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: ${V.oscuro}; ${fondo} }
 .una { white-space: nowrap; overflow: hidden; }
 .falta { display: grid; place-items: center; width: 100%; height: 100%; background: #eee; color: #999; font: 800 28px Nunito; text-align: center; }
 </style></head><body>`

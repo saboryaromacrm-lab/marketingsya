@@ -193,3 +193,24 @@ export function textoPosteo(estilo: 'lanzamiento' | 'nutriofertas' | 'recetas' |
   }
   return `🌿 ${d.titulo}${d.bajada ? `\n${d.bajada}` : ''}${productos ? `\n${productos.charAt(0).toUpperCase()}${productos.slice(1)} y mucho más.` : ''}\n${CIERRE}\n${tags('#Dietética')}`
 }
+
+/**
+ * Texto del posteo de una sola imagen (12/12/2026): corto. El producto con el título, el precio o la oferta,
+ * el medio de pago, el link (o la tienda), el WhatsApp y los hashtags.
+ */
+export function textoPosteoUna(d: {
+  titulo: string
+  nombre: string
+  precio: { texto: string; unidad: string; antes: string | null; detalle?: string | null; pago?: string | null } | null
+  oferta: boolean
+  contacto: ContactoTexto
+  hashtags?: string[]
+}): string {
+  const titulo = d.titulo.charAt(0).toUpperCase() + d.titulo.slice(1)
+  const cabeza = /[!?.]$/.test(titulo) ? `${titulo} ${d.nombre.charAt(0).toUpperCase()}${d.nombre.slice(1)}.` : `${titulo}: ${d.nombre}.`
+  const p = d.precio
+  const precio = p ? `\n💲 ${p.texto}${p.unidad ? ` ${p.unidad}` : ''}${p.detalle ? ` (${p.detalle})` : ''}${p.antes ? ` · antes ${p.antes}` : ''}` : ''
+  const pago = p?.pago ? `\n💵 ${p.pago.charAt(0).toUpperCase()}${p.pago.slice(1)}` : ''
+  const tags = [...(d.hashtags ?? ['#SaborYAroma', '#Formosa', '#VidaSana']), d.oferta ? '#Ofertas' : '#VidaSaludable'].join(' ')
+  return `${d.oferta ? '🧡' : '🌿'} ${cabeza}${precio}${pago}\n${cierre(d.contacto, false)}\n${tags}`
+}

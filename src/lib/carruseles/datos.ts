@@ -4,16 +4,17 @@ import { db, esquema } from '@/lib/db'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { urlMedia } from '@/lib/media'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
-import { detalleBase, pesosPromo, precioPromo } from '@/lib/promos/calculo'
+import { detalleBase } from '@/lib/promos/calculo'
 import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
+import { htmlUna } from './plantilla-una'
 import { hojasIA } from './plantilla-ia-hojas'
-import { precioMecanica } from './mecanica'
+import { precioDesdeBase } from './mecanica'
 import type { ContactoPieza } from '@/lib/configuracion-tipos'
 import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } from './plantillas'
 import { leerConfig } from '@/lib/configuracion'
 import { qrContacto } from '@/lib/piezas/qr'
 import { conEnlace, limpiarEnlace } from '@/lib/enlaces/reglas'
-import { idsDe, limpiarDatos, placasDe, type DatosCarrusel, type DatosHojas, type ProductoNutri } from './tipos'
+import { esUna, idsDe, productoUna, limpiarDatos, placasDe, type DatosCarrusel, type DatosHojas, type ProductoNutri } from './tipos'
 import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { envolverHistoria } from './historia'
 import { temaDePieza } from '@/lib/disenos/datos'
@@ -65,19 +66,10 @@ export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrus
 
 /** Precio NutriOferta de un producto: lista elegida menos el descuento; con su unidad y el «antes» si hay descuento. */
 export function precioNutri(p: ProductoCarrusel | undefined, it: Pick<ProductoNutri, 'descuento' | 'presentacion' | 'precioFijo' | 'oferta'> & { pago?: string | null }, listaId: number): PrecioPieza {
-  const precio = precioSinPago(p, it, listaId)
-  // El medio de pago va pegado al precio (abajo de la pastilla), nunca suelto
-  return precio && it.pago ? { ...precio, pago: it.pago } : precio
-}
-
-function precioSinPago(p: ProductoCarrusel | undefined, it: Pick<ProductoNutri, 'descuento' | 'presentacion' | 'precioFijo' | 'oferta'>, listaId: number): PrecioPieza {
-  const det = p ? detalleBase(p.erp, p.granel, listaId, it.presentacion) : null
-  // Pack, 3×2 o 2.ª unidad del ERP: la mecánica en grande (el pack se muestra aunque falte el precio de lista)
-  if (it.oferta && p && (det || it.oferta.tipo === 'pack')) return precioMecanica(it.oferta, det)
-  if (!det) return null
-  const promo = precioPromo(det.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: it.precioFijo ?? null })
-  if (promo == null) return null
-  return { texto: pesosPromo(promo), unidad: det.unidad, antes: promo < det.precio ? pesosPromo(det.precio) : null }
+  if (!p) return null
+  // Pack, 3×2 o 2.ª unidad del ERP: la mecánica en grande (el pack se muestra aunque falte el precio de lista);
+  // el medio de pago va pegado al precio (abajo de la pastilla), nunca suelto
+  return precioDesdeBase(it, detalleBase(p.erp, p.granel, listaId, it.presentacion))
 }
 
 export const rutaPlaca = (id: number, n: number) => `/render/carrusel/${id}?placa=${n}`
@@ -88,7 +80,14 @@ export function planDePlacas(c: CarruselCargado) {
   return placasDe(c.carrusel.estilo, c.datos, formaDe(c.tema)).map((p, i) => ({ ...p, numero: i + 1, ruta: rutaPlaca(c.carrusel.id, i + 1) }))
 }
 
-export const formatosDe = (c: CarruselCargado) => limpiarFormatosCarrusel(c.carrusel.formatos, undefined, c.carrusel.estilo, formaDe(c.tema))
+export const formatosDe = (c: CarruselCargado) => limpiarFormatosCarrusel(c.carrusel.formatos, undefined, c.carrusel.estilo, formaDe(c.tema), esUna(c.carrusel.estilo, c.datos))
+
+/** Para el texto del posteo de una sola imagen: la forma del diseño y el precio que sale en la imagen. */
+export function posteoUnaDe(c: CarruselCargado) {
+  if (!esUna(c.carrusel.estilo, c.datos)) return undefined
+  const it = productoUna(c.carrusel.estilo, c.datos)
+  return { forma: formaDe(c.tema), precio: it ? precioNutri(it.id != null ? c.productos.get(it.id) : undefined, it, c.carrusel.listaId) : null }
+}
 
 /** Todo lo que se exporta como imagen: las placas del carrusel y, si está marcada, su versión historia. */
 export function placasExportar(c: CarruselCargado): { numero: number; nombre: string; ruta: string; grupo: 'feed' | 'historia' }[] {
@@ -118,6 +117,8 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     qr: qrContacto(c.contacto),
     tema: c.tema,
   }
+  // Una sola imagen: su propio dibujo en el feed y en la historia (sin envoltura, sin adornos de la biblioteca)
+  if (placa.clave === 'una') return aplicarTema(htmlUna({ ...ctx, contacto: c.contacto }, historia ? 1920 : 1350), c.tema)
   // Diseño nuevo con IA (Destacados con distribución propia): la historia es la envoltura de siempre
   const plantilla = c.carrusel.estilo === 'hojas' ? c.tema.ajustes.plantilla : undefined
   // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba)

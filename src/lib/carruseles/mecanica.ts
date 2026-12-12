@@ -2,7 +2,7 @@
 // producto de la pieza (05/12/2026, pedido de Lucas: «el precio de la oferta me pone chiquitito y el de lista grande»).
 // Va en grande en la pastilla del precio y en el sello; abajo, chico, lo que cuesta cada uno. Puras, con pruebas.
 
-import { pesosPromo } from '@/lib/promos/calculo'
+import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { escaparHtml } from '@/lib/piezas/html'
 
 export type MecanicaOferta = {
@@ -131,4 +131,23 @@ export function renglonDetalle(precio: { detalle?: string | null; pago?: string 
   if (!precio) return ''
   const pago = precio.pago ? `<span style="text-transform: uppercase; letter-spacing: .03em;">${escaparHtml(precio.pago)}</span>` : ''
   return [precio.detalle ? escaparHtml(precio.detalle) : '', pago].filter(Boolean).join(' · ')
+}
+
+/**
+ * El precio de la pieza desde el precio de lista (de la lista elegida, por unidad o por kilo): con pack, 3×2 o 2.ª unidad
+ * la mecánica; si no, la lista menos el descuento (o el precio especial) con el «antes». El medio de pago va pegado.
+ * Pura: la usan las placas (en el servidor) y el editor (el texto del posteo de una sola imagen).
+ */
+export function precioDesdeBase(
+  it: { descuento: number | null; precioFijo?: number | null; oferta?: MecanicaOferta | null; pago?: string | null },
+  base: { precio: number; unidad: string } | null,
+): { texto: string; unidad: string; antes: string | null; detalle?: string | null; sello?: string | null; pago?: string | null } | null {
+  const sinPago = (() => {
+    if (it.oferta && (base || it.oferta.tipo === 'pack')) return precioMecanica(it.oferta, base)
+    if (!base) return null
+    const promo = precioPromo(base.precio, { descuento: it.descuento, cantidadMinima: null, precioFijo: it.precioFijo ?? null })
+    if (promo == null) return null
+    return { texto: pesosPromo(promo), unidad: base.unidad, antes: promo < base.precio ? pesosPromo(base.precio) : null }
+  })()
+  return sinPago && it.pago ? { ...sinPago, pago: it.pago } : sinPago
 }

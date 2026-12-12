@@ -10,9 +10,15 @@ export type Id = number | null
 // lo sacado no se exporta ni se publica. Sin cierre, el pie de las placas lleva el link de la oferta.
 export type Extremos = { portada: boolean; cierre: boolean }
 export type Variante = 'auto' | 'derecha'
+// «Una sola imagen» (12/12/2026, pedido de Lucas): un solo producto en una placa bien armada (feed 1080×1350 e historia
+// 1080×1920 propia), sin portada ni cierre ni videos. titulo null = sale solo (de la oferta o la frase de la categoría).
+// En Lanzamiento el producto va aparte (`producto`) con precio opcional; en Hojas y NutriOfertas es el primero de la pieza.
+export type Una = { activa: boolean; titulo: string | null }
+export type UnaLanzamiento = Una & { conPrecio: boolean; producto: ProductoNutri }
 
 export type DatosLanzamiento = {
   extremos: Extremos
+  una: UnaLanzamiento
   placas: { productos: boolean; comoComprar: boolean; porQue: boolean }
   portada: { kicker: string; titulo: string; pastilla: string; pie: string; productos: Id[] }
   productos: { titulo: string; subtitulo: string; pie: string; items: { id: Id; etiqueta: string | null }[] }
@@ -27,6 +33,7 @@ export type DatosLanzamiento = {
 export type ProductoNutri = { id: Id; nombre: string | null; linea: string | null; descuento: number | null; frase: string | null; presentacion: string | null; precioFijo?: number | null; oferta?: MecanicaOferta | null; pago?: string | null }
 export type DatosNutriofertas = {
   extremos: Extremos
+  una: Una
   variante: Variante
   portada: { titulo: string; bajada: string; destacado: string; texto: string; boton: string; sello: string; producto: Id }
   productos: ProductoNutri[]
@@ -51,6 +58,7 @@ export type TipoPlacaHojas = 'uno' | 'trio'
 export type PlacaHojas = { tipo: TipoPlacaHojas; frase: string | null; titulo: string | null; linea: string | null; productos: ProductoNutri[] }
 export type DatosHojas = {
   extremos: Extremos
+  una: Una
   conPrecio: boolean
   variante: Variante
   portada: { numero: boolean; titulo: string }
@@ -145,6 +153,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
   if (estilo === 'lanzamiento') {
     return {
       extremos: { portada: true, cierre: true },
+      una: { activa: false, titulo: null, conPrecio: false, producto: productoVacio(tomar(ids, 0)) },
       placas: { productos: true, comoComprar: true, porQue: true },
       portada: { kicker: '¡Novedad!', titulo: '¡Lanzamos / nuestra / tienda online!', pastilla: 'ahora Online', pie: 'deslizá y conocé más', productos: [tomar(ids, 0), tomar(ids, 1)] },
       productos: {
@@ -176,6 +185,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
   if (estilo === 'hojas') {
     return {
       extremos: { portada: true, cierre: true },
+      una: { activa: false, titulo: null },
       conPrecio: true,
       variante: 'auto',
       portada: { numero: true, titulo: 'productos / que te / hacen bien' },
@@ -186,6 +196,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
   if (estilo === 'nutriofertas') {
     return {
       extremos: { portada: true, cierre: true },
+      una: { activa: false, titulo: null },
       variante: 'auto',
       portada: { titulo: TITULO_NUTRI, bajada: 'de la semana', destacado: 'Sin mínimo', texto: 'Precios bajos que nutren, igual que en el local.', boton: 'Ver ofertas →', sello: 'Precios / bajos', producto: tomar(ids, 0) },
       productos: (ids.length ? ids.slice(0, MAX.nutriProductos) : [null]).map((id) => ({ id, nombre: null, linea: null, descuento: 0, frase: null, presentacion: null, precioFijo: null, oferta: null, pago: null })),
@@ -300,18 +311,91 @@ export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarru
       p.productos = p.productos.map(conMecanica)
     }
   }
-  if (estilo === 'lanzamiento' && !(d as DatosLanzamiento).productos.items.length) (d as DatosLanzamiento).productos.items = [{ id: null, etiqueta: null }]
+  if (estilo === 'lanzamiento') {
+    const l = d as DatosLanzamiento
+    if (!l.productos.items.length) l.productos.items = [{ id: null, etiqueta: null }]
+    l.una.producto = conMecanica(l.una.producto)
+    // Piezas que se pasan a una imagen sin producto propio: el primero de la lista
+    if (l.una.activa && l.una.producto.id == null) l.una.producto = { ...l.una.producto, id: l.productos.items[0]?.id ?? null }
+  }
+  return soloUno(estilo, d)
+}
+
+/** ¿Es una pieza de una sola imagen? (Recetas no tiene). */
+export const esUna = (estilo: EstiloCarrusel | null | undefined, d: unknown) =>
+  estilo !== 'recetas' && !!d && typeof d === 'object' && (d as { una?: { activa?: unknown } }).una?.activa === true
+
+/** Con una sola imagen queda un solo producto (en Hojas, una placa «uno»; en NutriOfertas, el primero). */
+export function soloUno<T extends DatosCarrusel>(estilo: EstiloCarrusel, d: T): T {
+  if (!esUna(estilo, d)) return d
+  if (estilo === 'hojas') {
+    const h = d as DatosHojas
+    const p = h.placas[0]
+    h.placas = [{ ...p, tipo: 'uno', productos: p.productos.slice(0, 1) }]
+  }
+  if (estilo === 'nutriofertas') {
+    const n = d as DatosNutriofertas
+    n.productos = n.productos.slice(0, 1)
+    n.grupos = n.grupos.slice(0, 1)
+  }
   return d
+}
+
+/** El producto de la pieza de una sola imagen (con su descuento, oferta y medio de pago). */
+export function productoUna(estilo: EstiloCarrusel, d: DatosCarrusel): ProductoNutri | null {
+  if (estilo === 'hojas') return (d as DatosHojas).placas[0]?.productos[0] ?? null
+  if (estilo === 'nutriofertas') return (d as DatosNutriofertas).productos[0] ?? null
+  if (estilo === 'lanzamiento') return (d as DatosLanzamiento).una.producto
+  return null
+}
+
+/**
+ * Pasa la pieza a una sola imagen (o la vuelve a carrusel) dejando el producto `id` (si viene; si no, el primero).
+ * Lo de afuera de la imagen no se borra en Lanzamiento (al volver a carrusel sigue todo); en Hojas y NutriOfertas queda ese producto solo.
+ */
+export function cambiarUna<T extends DatosCarrusel>(estilo: EstiloCarrusel, d: T, activa: boolean, id?: number | null): T {
+  if (estilo === 'recetas') return d
+  const r = structuredClone(d) as T & { una: Una }
+  r.una = { ...r.una, activa }
+  if (!activa) return r
+  if (estilo === 'hojas') {
+    const h = r as unknown as DatosHojas
+    const todos = h.placas.flatMap((p) => p.productos)
+    const it = todos.find((x) => x.id === id) ?? todos[0] ?? productoVacio(null)
+    h.placas = [{ tipo: 'uno', frase: h.placas.find((p) => p.productos.includes(it))?.frase ?? null, titulo: null, linea: null, productos: [it] }]
+  } else if (estilo === 'nutriofertas') {
+    const n = r as unknown as DatosNutriofertas
+    const it = n.productos.find((x) => x.id === id) ?? n.productos[0] ?? productoVacio(null)
+    n.productos = [it]
+    n.grupos = [{ titulo: null, linea: null }]
+  } else {
+    const l = r as unknown as DatosLanzamiento
+    const elegido = id ?? l.una.producto.id ?? l.productos.items[0]?.id ?? null
+    if (elegido !== l.una.producto.id) l.una.producto = productoVacio(elegido)
+  }
+  return r
+}
+
+/** Los productos que se pueden elegir al pasar a una imagen (sin repetir, en orden). */
+export function productosParaUna(estilo: EstiloCarrusel, d: DatosCarrusel): number[] {
+  if (estilo === 'lanzamiento') {
+    const l = d as DatosLanzamiento
+    return [...new Set([...l.productos.items.map((x) => x.id), ...l.portada.productos].filter((x): x is number => x != null))]
+  }
+  if (estilo === 'recetas') return []
+  return idsDe(estilo, d)
 }
 
 // ---------------------------------------------------------------------------
 // Placas que salen, en orden
 // ---------------------------------------------------------------------------
-export type ClavePlaca = 'portada' | 'productos' | 'comoComprar' | 'porQue' | 'cierre' | 'ingredientes' | 'preparacion' | `producto-${number}` | `productos-${number}` | `ingredientes-${number}`
+export type ClavePlaca = 'una' | 'portada' | 'productos' | 'comoComprar' | 'porQue' | 'cierre' | 'ingredientes' | 'preparacion' | `producto-${number}` | `productos-${number}` | `ingredientes-${number}`
 export type PlacaCarrusel = { clave: ClavePlaca; nombre: string }
 
 /** Las placas que salen. `forma`: la del diseño elegido (con «Ahorrá y festejá», NutriOfertas va de a 4 y sin portada). */
 export function placasDe(estilo: EstiloCarrusel, d: DatosCarrusel, forma?: string | null): PlacaCarrusel[] {
+  // Una sola imagen: una placa, sin portada ni cierre
+  if (esUna(estilo, d)) return [{ clave: 'una', nombre: 'Imagen' }]
   const todas = todasLasPlacas(estilo, d, forma)
   const ex = d.extremos ?? { portada: true, cierre: true }
   const quedan = todas.filter((p) => (p.clave !== 'portada' || ex.portada) && (p.clave !== 'cierre' || ex.cierre))
@@ -360,7 +444,7 @@ export function idsDe(estilo: EstiloCarrusel, d: DatosCarrusel): number[] {
   const ids: Id[] = []
   if (estilo === 'lanzamiento') {
     const l = d as DatosLanzamiento
-    ids.push(...l.portada.productos, ...l.productos.items.map((x) => x.id), l.comoComprar.foto)
+    ids.push(...l.portada.productos, ...l.productos.items.map((x) => x.id), l.comoComprar.foto, l.una?.producto.id ?? null)
   } else if (estilo === 'hojas') {
     ids.push(...(d as DatosHojas).placas.flatMap((p) => p.productos.map((x) => x.id)))
   } else if (estilo === 'nutriofertas') {

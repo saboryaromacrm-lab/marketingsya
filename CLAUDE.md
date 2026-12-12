@@ -336,7 +336,7 @@ Poner contador visible y corte automático al llegar al tope.
     borrador / lista / programada / publicada), Carruseles y Promos. En el catálogo, la barra de elegidos suma «Seguir en Creación».
   - **Un contenido, varios formatos:** cada carrusel guarda `formatos` (carrusel, historia en imagen, reel, historia en video, video de feed)
     y cada promo suma reel, historia en video y video de feed a sus formatos. Los de entrada se eligen en Configuración › Creación.
-  - **Asistente:** qué comunicás (NutriOfertas, Lanzamiento, Receta, Promo, Producto destacado = Hojas con 1 producto desde el 04/12; antes NutriOfertas, Fecha especial =
+  - **Asistente:** qué comunicás (NutriOfertas, Lanzamiento, Receta, Promo, Producto destacado = Hojas con 1 producto desde el 04/12 y una sola imagen desde el 12/12; antes NutriOfertas, Fecha especial =
     Lanzamiento con la próxima fecha), dónde sale (formatos) y qué productos (la selección del catálogo o «Que la IA elija», con las sugerencias del asesor).
   - **Historias en imagen de los carruseles:** la placa en el medio de 1080×1920, con franja arriba (qué es) y abajo (WhatsApp y tienda)
     (`src/lib/carruseles/historia.ts`, `/render/carrusel/N?formato=historia`). Se exportan junto con las placas (`historia-N.jpg`).
@@ -676,7 +676,7 @@ Poner contador visible y corte automático al llegar al tope.
   - **Orden:** `ESTILOS` (en `tipos.ts`) empieza con Hojas y Lanzamiento, con `principal` (chip «PRINCIPAL» en Nuevo carrusel y en el
     editor); en Nueva pieza › «¿Qué comunicás?», Destacados y Lanzamiento primero. Miniaturas nuevas en `public/interfaz/` (`?v=20261204`).
   - **Producto destacado** ahora es un carrusel **Hojas** con una placa «uno», con precio, portada sin número («Producto / destacado / de
-    la semana») y la oferta del ERP en el producto. Sin videos (como Destacados).
+    la semana») y la oferta del ERP en el producto. Sin videos (como Destacados). (Desde el 12/12 es **una sola imagen**, sin portada ni cierre.)
   - Prueba de desbordes con los 20 nombres más largos: NutriOfertas hojas 2 avisos (nombre larguísimo cerca de la foto, como Hojas),
     Recetas lanzamiento 0, flyers 24 (los grupos de 4 con nombres de más de ~40 letras, igual que los viejos, que tenían 36).
   - Pruebas: 14 de reglas (`carruseles/__tests__/estilos-principales.test.ts`) y punta a punta: Producto destacado, diseños de entrada
@@ -739,6 +739,7 @@ Poner contador visible y corte automático al llegar al tope.
   Carrusel + Historia (promos: Historia + Feed), sin Reel. Valor de entrada en `configuracion-tipos.ts` y la migración 0024 pasó el ajuste
   guardado una sola vez; se cambia en Configuración › Creación.
 - Pruebas de las dos: 8 de reglas en `oferta-grande.test.ts` y una de punta a punta (31 de 31): borrar uno, varios con uno publicado y uno
+  programado (frenado con su motivo), promos, el campo en los dos editores, el flyer con filas iguales y distintas, y celular.
 - **Diseño «Ahorrá y festejá», hecho el 10/12/2026** (pedido de Lucas con un flyer de referencia de otra cadena: se tomó la idea,
   nunca su marca; aprobó el borrador «inversa»). Forma `fiesta` (`FORMAS` en `src/lib/disenos/reglas.ts`) en **Promos y NutriOfertas**:
   - **Dibujo** (`src/lib/piezas/fiesta.ts`, puro, compartido): fondo verde oscuro (degradé `#137a52` → `#0b3b2e`) con ramas de hojas en las
@@ -763,7 +764,27 @@ Poner contador visible y corte automático al llegar al tope.
   - La forma viaja con el diseño (`DisenoLista.forma`, `disenoParaNueva`, `formaElegida` en `ElegirDiseno`); `placasDe(estilo, datos, forma)`.
   - Pruebas: 10 de reglas (`piezas/__tests__/fiesta.test.ts`) y una de punta a punta (29 de 29): diseños sin video, prueba de desbordes sin avisos
     (también con los 20 nombres más largos), NutriOfertas y Promo desde Nueva pieza, título editable, cambio de diseño y celular.
-  programado (frenado con su motivo), promos, el campo en los dos editores, el flyer con filas iguales y distintas, y celular.
+- **Una sola imagen, hecho el 12/12/2026** (pedido de Lucas: «publicar un producto con su oferta, sin carrusel»; aprobó el borrador):
+  - **Qué es:** un carrusel con `datos.una.activa` (NutriOfertas, Hojas y Lanzamiento; Recetas y Promos no). `placasDe` da una sola placa
+    (`clave: 'una'`), sin portada ni cierre, y `soloUno` deja un producto (también al leer). Reglas en `tipos.ts` (`esUna`, `cambiarUna`,
+    `productoUna`, `productosParaUna`) y `una.ts` (título automático, `conOferta`, `muestraPrecio`), con pruebas (`__tests__/una.test.ts`).
+  - **Dibujo** (`plantilla-una.ts`, `htmlUna`): feed 1080×1350 e historia **propia** 1080×1920 (sin la envoltura). Hojas (frase de 3 renglones),
+    NutriOfertas hojas («NutriOferta / de la semana», sello y pastilla), «Ahorrá y festejá» (`htmlFiesta` con `grande` y el sello naranja)
+    y Lanzamiento (papel, foto en forma orgánica, etiqueta «Nuevo»). **Sin QR:** la tienda (o el link de la oferta) en pastilla grande y
+    abajo WhatsApp · Instagram. La foto se achica sola según lo que ocupan nombre, línea y precio (`altoBloque`, `lugarFoto`): nunca los tapa.
+    En el feed de «Ahorrá y festejá», cada renglón de más bajo el precio (c/u, medio de pago) achica la foto 45 px. Sin adornos de la biblioteca.
+  - **Nueva pieza:** «¿Cuántas imágenes? Carrusel / Una sola imagen» en NutriOfertas, Destacados, Lanzamiento y Fecha especial. Con 1 producto se
+    prende sola (si se suma otro, vuelve a carrusel); elegida a mano, tope 1 y tocar otro lo reemplaza. **Producto destacado** es siempre una
+    imagen (Hojas con precio). El nombre de la pieza lleva «· imagen dd/mm». Formatos: «Foto de feed» e Historia, **sin videos**.
+  - **Lanzamiento:** el producto va aparte (`una.producto`, al volver a carrusel sigue todo) y «Con precio» es opcional, apagado de entrada.
+  - **Título:** automático y editable (`una.titulo`). Hojas: la frase de la placa, «La / oferta / de la semana» con oferta, o la frase de la
+    categoría; NutriOfertas: el del diseño; Lanzamiento: «¡Llegó a / la tienda!» o «¡Llegó / en oferta!» (o el de la portada si se cambió).
+  - **Editor:** «Cuántas imágenes» solo mientras no se exportó (el servidor también lo frena; para cambiarla hay que duplicar). Con varios productos
+    pregunta cuál queda. Panel «Imagen»: título (con «Sugerir»), producto, nombre, línea chica y precio u oferta.
+  - **Posteo:** corto y automático (`textoPosteoUna`): título y producto, precio u oferta, medio de pago, link o tienda, WhatsApp y hashtags.
+  - **Publicar:** sale como foto suelta en el feed más su historia. **Mis piezas:** pestaña «Una imagen» (no aparecen en Carruseles).
+  - Pruebas: 11 de reglas y una de punta a punta (39 de 39): asistente, Producto destacado, Lanzamiento con precio, pasar un carrusel de 3 a una
+    imagen, título propio, desbordes, exportar (feed 1080×1350 e historia 1080×1920), Publicar, Mis piezas y celular.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

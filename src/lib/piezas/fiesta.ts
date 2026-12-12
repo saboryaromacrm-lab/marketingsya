@@ -22,7 +22,8 @@ export type PlacaFiesta = {
   contacto: ContactoPieza
   abajo: string // «Hasta agotar stock» (en promos, con la vigencia adelante)
   celdas?: CeldaFiesta[]
-  grande?: CeldaFiesta // uno por producto: la misma cabeza y un solo producto grande
+  grande?: CeldaFiesta // uno por producto (y la pieza de una sola imagen): la misma cabeza y un solo producto grande
+  sello?: string | null // con el producto grande: el sello naranja del descuento o la oferta («-25% / off», «3x2»)
   cierre?: { qr: string; titulo: string; bajada: string } // NutriOfertas: QR, tienda y WhatsApp
   numero?: string // «1/2»
   borrador?: boolean
@@ -125,14 +126,23 @@ function celda(c: CeldaFiesta, l: LugarCelda, T: Tema): string {
   </div></div>`
 }
 
-/** Uno por producto: la foto grande al medio del panel y abajo el nombre y el precio, centrados. */
-function grande(c: CeldaFiesta, T: Tema): string {
-  const m = MED[1350]
-  const foto = 470
-  return `${fotoCelda(c, `left: ${CENTRO - foto / 2}px; top: ${m.sub.top + 80}px; width: ${foto}px; height: ${foto}px;`)}
-  <div class="grande" style="left: ${m.panel.l + 40}px; right: ${m.panel.r + 40}px; top: ${m.sub.top + 80 + foto}px; height: ${m.abajo.top - (m.sub.top + 80 + foto) - 10}px;">
-    <div class="desc" ${aj(24, 2, true)} style="font-size: 46px; text-align: center;">${nombreConMedida(c.nombre)}</div>
-    <div style="margin-top: 14px;">${bloquePrecio(c.precio, T, T.p(116))}</div>
+/** Uno por producto: la foto grande al medio del panel y abajo el nombre y el precio, centrados (en la historia, más grande). */
+function grande(c: CeldaFiesta, T: Tema, alto: AltoFiesta, sello?: string | null): string {
+  const m = MED[alto]
+  const largo = alto === 1920
+  // En el feed, cada renglón de más abajo del precio (lo que sale c/u, el medio de pago) achica la foto: el nombre no se achica
+  const extras = largo ? 0 : (c.precio?.nota ? 1 : 0) + (c.precio?.pago ? 1 : 0)
+  const foto = largo ? 680 : 470 - 45 * extras
+  const arriba = m.sub.top + (largo ? 90 : 80)
+  const tam = largo ? 190 : 160
+  // El sello: primer renglón grande («-25%», «3x2»), el segundo chico («off»)
+  const [s1, s2] = sello ? sello.split(/\s*\/\s*/) : []
+  const circulo = s1 ? `<div class="sello-f" style="right: ${m.panel.r + (largo ? 70 : 90)}px; top: ${arriba + (largo ? 30 : 10)}px; width: ${tam}px; height: ${tam}px;"><div><div class="una-f" ${aj(24)} style="font-size: ${Math.round(tam * 0.36)}px; max-width: ${tam - 24}px;">${e(s1)}</div>${s2 ? `<div class="una-f" ${aj(16)} style="font-size: ${Math.round(tam * 0.16)}px; max-width: ${tam - 30}px;">${e(s2)}</div>` : ''}</div></div>` : ''
+  return `${fotoCelda(c, `left: ${CENTRO - foto / 2}px; top: ${arriba}px; width: ${foto}px; height: ${foto}px;`)}
+  ${circulo}
+  <div class="grande" style="left: ${m.panel.l + 40}px; right: ${m.panel.r + 40}px; top: ${arriba + foto}px; height: ${m.abajo.top - (arriba + foto) - 10}px;">
+    <div class="desc" ${aj(24, 2, true)} style="font-size: ${largo ? 58 : 46}px; text-align: center;">${nombreConMedida(c.nombre)}</div>
+    <div style="margin-top: 14px;">${bloquePrecio(c.precio, T, T.p(largo ? 160 : 116))}</div>
   </div>`
 }
 
@@ -180,7 +190,7 @@ export function htmlFiesta(p: PlacaFiesta): string {
   const [t1, t2] = renglonesFiesta(p.titulo)
   let cuerpo = ''
   if (p.cierre) cuerpo = cierre(p.cierre, p)
-  else if (p.grande) cuerpo = grande(p.grande, T)
+  else if (p.grande) cuerpo = grande(p.grande, T, p.alto, p.sello)
   else {
     const celdas = p.celdas ?? []
     const lugares = lugaresFiesta(celdas.length, p.alto)
@@ -244,6 +254,9 @@ body { overflow: hidden; font-family: Nunito, sans-serif; color: ${C.oscuro}; ba
 .tach .s { font-size: max(22px, .5em); margin-top: .08em; }
 .tach .pre { font-size: .7em; margin-right: .15em; }
 .tach .u { font-size: max(22px, .55em); align-self: flex-end; margin-left: .12em; }
+.sello-f { position: absolute; z-index: 3; border-radius: 50%; background: ${C.naranja}; color: #fff; display: grid; place-items: center; text-align: center; transform: rotate(-10deg); box-shadow: 0 0 0 8px rgba(255,255,255,.6); }
+.sello-f > div { display: flex; flex-direction: column; align-items: center; }
+.una-f { font-weight: 1000; line-height: .9; white-space: nowrap; overflow: hidden; text-transform: uppercase; }
 .grande { position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center; }
 .grande .precio, .grande .num, .grande .tach { text-align: center; justify-content: center; }
 .grande .num, .grande .tachado { margin: 0 auto; }

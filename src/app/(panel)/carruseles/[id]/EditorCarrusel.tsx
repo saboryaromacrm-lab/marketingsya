@@ -18,6 +18,9 @@ import { FORMATOS_VIDEO, sinVideos, videosDe, type FormatoVideo } from '@/lib/vi
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaChica, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, textosGrupo, tituloTrio } from '@/lib/carruseles/textos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
+import { cambiarUna, esUna, productosParaUna, productoUna } from '@/lib/carruseles/tipos'
+import { muestraPrecio, tituloUnaAuto } from '@/lib/carruseles/una'
+import { precioDesdeBase } from '@/lib/carruseles/mecanica'
 import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, POR_PLACA_FIESTA, repartoNutriDe, sinPortada, tandas, TITULO_NUTRI, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
@@ -50,6 +53,14 @@ function revisar(f: Form, info: Info, forma: string | null): { bloquean: string[
   const falta = (id: Id, donde: string) => {
     if (id == null) bloquean.push(`Elegí el producto de ${donde}.`)
     else if (info[id] && !info[id].foto) bloquean.push(`«${info[id].nombre}» (${donde}) no tiene foto: cambialo o subile una.`)
+  }
+  // Una sola imagen: solo cuenta su producto
+  if (esUna(f.estilo, f.datos)) {
+    const it = productoUna(f.estilo, f.datos)
+    falta(it?.id ?? null, 'la imagen')
+    if (it?.id != null && muestraPrecio(f.estilo, f.datos) && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
+    if (!f.formatos.carrusel && !f.formatos.historia) bloquean.push('Elegí al menos un formato (foto de feed o historia).')
+    return { bloquean, avisos }
   }
   if (f.estilo === 'lanzamiento') {
     const d = f.datos as DatosLanzamiento
@@ -167,7 +178,9 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
     if (nuevo === form.estilo) return
     if (!confirm(`¿Pasar este carrusel al estilo ${ESTILOS[nuevo].nombre}? Se mantienen los productos; los textos vuelven a los del estilo nuevo.`)) return
     setForm((f) => ({
-      ...f, estilo: nuevo, datos: datosIniciales(nuevo, idsDe(f.estilo, f.datos)), textoPosteo: null,
+      ...f, estilo: nuevo, textoPosteo: null,
+      // Si era de una sola imagen, sigue siéndolo con el mismo producto (Recetas no tiene)
+      datos: esUna(f.estilo, f.datos) ? cambiarUna(nuevo, datosIniciales(nuevo, idsDe(f.estilo, f.datos)), true, productoUna(f.estilo, f.datos)?.id ?? null) : datosIniciales(nuevo, idsDe(f.estilo, f.datos)),
       // «Hojas y letra grande» no lleva videos
       formatos: sinVideos(nuevo) ? { ...f.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: f.formatos.carrusel || !f.formatos.historia } : f.formatos,
     }))
@@ -180,10 +193,13 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
   const vista = placas[Math.min(indice, placas.length - 1)]
   const rev = revisar(form, info, forma)
   const ids = idsDe(form.estilo, form.datos)
-  const auto = posteoCarrusel(form.estilo, form.datos, info, contacto, hashtags)
+  const una = esUna(form.estilo, form.datos)
+  const itUna = una ? productoUna(form.estilo, form.datos) : null
+  const precioUna = itUna?.id != null && info[itUna.id] ? precioDesdeBase(itUna, info[itUna.id].bases[itUna.presentacion ?? ''] ?? null) : null
+  const auto = posteoCarrusel(form.estilo, form.datos, info, contacto, hashtags, { forma, precio: precioUna })
   const descripcion = `carrusel ${ESTILOS[form.estilo].nombre} «${form.titulo}»`
   const exportado = exportacionInicial?.estado === 'ok'
-  const conVideos = !sinVideos(form.estilo, forma)
+  const conVideos = !sinVideos(form.estilo, forma, una)
   const videos = conVideos ? videosDe(form.formatos) : []
   const vistas: ['placas' | 'historia' | FormatoVideo, string][] = [['placas', 'Carrusel'], ...(form.formatos.historia ? [['historia', 'Historia'] as ['historia', string]] : []), ...videos.map((f) => [f, FORMATOS_VIDEO[f].nombre] as [FormatoVideo, string])]
   const verActual = vistas.some(([k]) => k === ver) ? ver : 'placas'
@@ -202,7 +218,7 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
     <div className="contenido">
       <Cabecera
         titulo={<>{form.titulo || ESTILOS[form.estilo].nombre} <span className={`chip chip-titulo ${exportado ? 'chip-ok' : 'chip-en_cola'}`}>{exportado ? 'EXPORTADO' : 'BORRADOR'}</span></>}
-        subtitulo={`${ESTILOS[form.estilo].nombre} · ${lista.length} placas · ${ids.length} ${ids.length === 1 ? 'producto' : 'productos'}`}
+        subtitulo={una ? `${ESTILOS[form.estilo].nombre} · una sola imagen` : `${ESTILOS[form.estilo].nombre} · ${lista.length} placas · ${ids.length} ${ids.length === 1 ? 'producto' : 'productos'}`}
         miga={[{ texto: 'Carruseles', href: '/carruseles' }, { texto: form.titulo || `N.º ${id}` }]}
         acciones={
           <>
@@ -232,10 +248,11 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
               ))}
             </div>
           </div>
+          {form.estilo !== 'recetas' && <ElegirUna form={form} info={info} bloqueado={exportado} alCambiar={(datos) => setForm((f) => ({ ...f, datos, formatos: esUna(f.estilo, datos) ? { ...f.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: f.formatos.carrusel || !f.formatos.historia } : f.formatos }))} alCambiarPlaca={() => setElegida(0)} />}
           <ElegirDiseno tipo="carrusel" piezaId={id} base={form.estilo} inicial={diseno} guardado={version} alCambiar={() => setVersion((v) => v + 1)} alForma={setForma} />
           <CasillasFormatos
             opciones={[
-              { clave: 'carrusel', nombre: 'Carrusel', detalle: 'feed · 1080×1350' },
+              una ? { clave: 'carrusel', nombre: 'Foto de feed', detalle: '1080×1350' } : { clave: 'carrusel', nombre: 'Carrusel', detalle: 'feed · 1080×1350' },
               { clave: 'historia', nombre: 'Historia', detalle: 'imagen · 1080×1920' },
               ...(conVideos ? [
                 { clave: 'reel', nombre: 'Reel', detalle: 'video animado 9:16' },
@@ -246,8 +263,21 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
             valores={form.formatos}
             alCambiar={(k, v) => setForm((f) => ({ ...f, formatos: { ...f.formatos, [k]: v } }))}
           />
- {conVideos ? <PanelVideo tipo="carrusel" id={id} animacion={form.animacion} alCambiar={(a) => setForm((f) => ({ ...f, animacion: a }))} musica={musica} formatos={videos} antes={guardarYa} version={version} /> : <p className="texto-chico">{form.estilo === 'hojas' ? 'Este estilo' : 'Este diseño'} sale como carrusel e historia, sin videos.</p>}
-          <AjustesPlacas form={form} set={set} forma={forma} />
+ {conVideos ? <PanelVideo tipo="carrusel" id={id} animacion={form.animacion} alCambiar={(a) => setForm((f) => ({ ...f, animacion: a }))} musica={musica} formatos={videos} antes={guardarYa} version={version} /> : <p className="texto-chico">{una ? 'La imagen sale en el feed y como historia, sin videos.' : `${form.estilo === 'hojas' ? 'Este estilo' : 'Este diseño'} sale como carrusel e historia, sin videos.`}</p>}
+          {!una && <AjustesPlacas form={form} set={set} forma={forma} />}
+          {una && form.estilo === 'lanzamiento' && (
+            <>
+              <label className="opcion-formato"><input type="checkbox" checked={(form.datos as DatosLanzamiento).una.conPrecio} onChange={(e) => set(['una', 'conPrecio'], e.target.checked)} /><span>Con precio</span><small>con la oferta del ERP si tiene</small></label>
+              {(form.datos as DatosLanzamiento).una.conPrecio && (
+                <label className="campo">
+                  <span className="rotulo-columna">Precios de</span>
+                  <select className="input" value={form.listaId} onChange={(e) => setForm((f) => ({ ...f, listaId: Number(e.target.value) }))}>
+                    {listas.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                  </select>
+                </label>
+              )}
+            </>
+          )}
           {form.estilo === 'hojas' && (
             <>
               <div className="campo">
@@ -266,7 +296,7 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
                   </select>
                 </label>
               )}
-              <div className="campo">
+              {!una && <div className="campo">
                 <span className="rotulo-columna">Fotos</span>
                 <div className="opciones-lado">
                   {(['auto', 'derecha'] as const).map((v) => (
@@ -274,7 +304,7 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
                   ))}
                 </div>
                 <span className="texto-chico">En las placas de un producto, la foto se alterna sola de lado.</span>
-              </div>
+              </div>}
             </>
           )}
           {form.estilo === 'nutriofertas' && (
@@ -285,7 +315,7 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
                   {listas.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
                 </select>
               </label>
-              <div className="campo">
+              {!una && <div className="campo">
                 <span className="rotulo-columna">Platos</span>
                 <div className="opciones-lado">
                   {(['auto', 'derecha'] as const).map((v) => (
@@ -293,10 +323,10 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
                   ))}
                 </div>
                 <span className="texto-chico">Se alternan solos de placa en placa.</span>
-              </div>
+              </div>}
             </>
           )}
-          <p className="texto-chico">Cada carrusel cambia solo algunos detalles (giros, hojitas). Contacto y QR de la tienda en todas las placas de cierre.</p>
+          <p className="texto-chico">{una ? 'La imagen lleva la tienda (o el link de la oferta), el WhatsApp y el Instagram.' : 'Cada carrusel cambia solo algunos detalles (giros, hojitas). Contacto y QR de la tienda en todas las placas de cierre.'}</p>
           <button className="enlace texto-chico borrar-promo" disabled={yendo} onClick={() => { if (confirm('¿Borrar este carrusel? No se puede deshacer.')) empezarIr(async () => { const r = await borrarCarrusel(id); if (r?.error) alert(r.error) }) }}>Borrar carrusel</button>
         </section>
 
@@ -501,6 +531,8 @@ function Lista<T>({ items, max, min = 1, nuevo, set, ruta, render, textoSumar }:
 function PanelPlaca({ form, info, clave, set, elegir, irA, indice, forma }: { form: Form; info: Info; clave: string; set: (r: Ruta, v: unknown) => void; elegir: (r: Ruta, pid: number) => Promise<void>; irA: (i: number) => void; indice: number; forma: string | null }) {
   const corte = 'La barra «/» corta el renglón.'
   const prod = (id: Id) => (id != null ? info[id] : undefined)
+
+  if (clave === 'una') return <PanelUna form={form} info={info} set={set} elegir={elegir} forma={forma} />
 
   if (form.estilo === 'lanzamiento') {
     const d = form.datos as DatosLanzamiento
@@ -838,6 +870,66 @@ function PanelHojas({ form, info, clave, set, elegir, irA, indice }: { form: For
         )} />
       <Campo rotulo="Línea de abajo" valor={placa.linea} placeholder={lineaTrio(placa.productos.map((x) => prod(x.id)).filter((x): x is InfoCarrusel => !!x)) || 'Vacía: no sale'} alCambiar={(v) => set([...ruta, 'linea'], v || null)} max={60} />
       {acciones}
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Una sola imagen (12/12/2026): el interruptor y lo que se edita
+// ---------------------------------------------------------------------------
+/** «Carrusel / Una sola imagen». Solo mientras es borrador; al prenderlo con varios productos, pregunta cuál queda. */
+function ElegirUna({ form, info, bloqueado, alCambiar, alCambiarPlaca }: { form: Form; info: Info; bloqueado: boolean; alCambiar: (d: DatosCarrusel) => void; alCambiarPlaca: () => void }) {
+  const una = esUna(form.estilo, form.datos)
+  const candidatos = productosParaUna(form.estilo, form.datos)
+  const [eligiendo, setEligiendo] = useState(false)
+  const pasar = (activa: boolean, pid?: number | null) => { alCambiar(cambiarUna(form.estilo, form.datos, activa, pid)); setEligiendo(false); alCambiarPlaca() }
+  return (
+    <div className="campo">
+      <span className="rotulo-columna">Cuántas imágenes</span>
+      <div className="segmentado" role="radiogroup" aria-label="Carrusel o una sola imagen">
+        <button type="button" role="radio" aria-checked={!una} disabled={bloqueado} className={!una ? 'segmentado-activo' : ''} onClick={() => una && pasar(false)}>Carrusel</button>
+        <button type="button" role="radio" aria-checked={una} disabled={bloqueado} className={una ? 'segmentado-activo' : ''} onClick={() => { if (una) return; if (candidatos.length > 1) setEligiendo(true); else pasar(true, candidatos[0] ?? null) }}>Una sola imagen</button>
+      </div>
+      {bloqueado && <span className="texto-chico">Ya se exportó: para cambiarlo, duplicá la pieza.</span>}
+      {!bloqueado && una && form.estilo !== 'lanzamiento' && <span className="texto-chico">Al volver a carrusel queda con este producto: sumá los demás desde la placa.</span>}
+      {eligiendo && (
+        <div className="item-placa" role="dialog" aria-label="¿Qué producto queda?">
+          <b>¿Qué producto queda en la imagen?</b>
+          <div className="lista-una">
+            {candidatos.map((pid) => (
+              <button key={pid} type="button" className="slot-producto boton-una" onClick={() => pasar(true, pid)}>
+                <span className="miniatura">{info[pid]?.foto ? <img {...imagenMini(info[pid].foto!, 64)} alt="" /> : <Icono nombre="no_photography" tamano={18} />}</span>
+                <span className="resultado-nombre">{info[pid]?.nombre ?? `Producto ${pid}`}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="enlace texto-chico" onClick={() => setEligiendo(false)}>Cancelar</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PanelUna({ form, info, set, elegir, forma }: { form: Form; info: Info; set: (r: Ruta, v: unknown) => void; elegir: (r: Ruta, pid: number) => Promise<void>; forma: string | null }) {
+  const it = productoUna(form.estilo, form.datos) ?? productoVacio()
+  const p = it.id != null ? info[it.id] : undefined
+  const ruta: Ruta = form.estilo === 'hojas' ? ['placas', 0, 'productos', 0] : form.estilo === 'nutriofertas' ? ['productos', 0] : ['una', 'producto']
+  const titulo = (form.datos as DatosHojas).una?.titulo ?? null
+  const auto = tituloUnaAuto(form.estilo, forma, form.datos, p)
+  const ayudaTitulo = form.estilo === 'hojas'
+    ? '3 renglones con «/»: el del medio va enorme y en naranja.'
+    : form.estilo === 'nutriofertas' && forma === 'fiesta' ? 'Dos renglones con «/»: el primero en cursiva y el segundo en mayúscula.'
+      : form.estilo === 'nutriofertas' ? 'El primer renglón va en cursiva naranja.' : 'El último renglón va en cursiva verde.'
+  return (
+    <>
+      <Campo rotulo="Título" valor={titulo} placeholder={auto} alCambiar={(v) => set(['una', 'titulo'], v || null)} max={60}
+        ayuda={`${ayudaTitulo} Vacío: sale solo (con oferta, la oferta; si no, la frase de la categoría).`}
+        ia={{ campo: form.estilo === 'hojas' ? 'fraseGrande' : 'titulo', contexto: `imagen de un solo producto (${p?.nombre ?? ''})${form.estilo === 'hojas' ? ' con títulos enormes' : ''}` }} />
+      <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir([...ruta, 'id'], pid)} />
+      <Campo rotulo="Nombre" valor={it.nombre} placeholder={p ? nombreCorto(p) : ''} alCambiar={(v) => set([...ruta, 'nombre'], v || null)} ayuda="Vacío: sale solo del nombre para piezas." max={60} />
+      <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set([...ruta, 'linea'], v || null)} max={50} />
+      {muestraPrecio(form.estilo, form.datos) ? <PrecioProducto it={it} p={p} ruta={ruta} set={set} /> : <p className="texto-chico">Sin precio: {form.estilo === 'hojas' ? 'prendé «Con precio» a la izquierda' : 'tildá «Con precio» a la izquierda'} para mostrarlo (con la oferta del ERP si tiene).</p>}
+      <p className="texto-chico">Abajo van siempre la tienda (o el link de la oferta), el WhatsApp y el Instagram.</p>
     </>
   )
 }

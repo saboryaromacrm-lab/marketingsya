@@ -12,11 +12,11 @@ import { azar, cabeza, cierre, final, foto, lineasTitulo, pie, prod, ramas, TIT,
 import { renglonDetalle } from './mecanica'
 
 // El fondo de esta forma (durazno, de la perilla «Fondo» de Hojas): fondo y ramas
-const [FONDO, HOJAS] = FONDOS.hojas.durazno.colores
-const CURSIVA = 'font-family: Fraunces, Georgia, serif; font-style: italic; font-weight: 800;'
+export const [FONDO, HOJAS] = FONDOS.hojas.durazno.colores
+export const CURSIVA = 'font-family: Fraunces, Georgia, serif; font-style: italic; font-weight: 800;'
 
 /** Pastilla naranja con el precio en letra angosta, y el «antes» tachado arriba (o al lado). */
-function precioGrande(precio: PrecioPieza, tam: number, T: Tema, antesArriba = true, alinear: 'flex-start' | 'center' | 'flex-end' = 'flex-start'): string {
+export function precioGrande(precio: PrecioPieza, tam: number, T: Tema, antesArriba = true, alinear: 'flex-start' | 'center' | 'flex-end' = 'flex-start'): string {
   if (!precio) return `<span style="${TIT} display: inline-block; padding: 12px 34px 8px; border-radius: 999px; background: ${V.naranja}; color: #fff; font-size: ${T.p(Math.round(tam * 0.6))}px; line-height: 1;">Consultá</span>`
   const unidad = precio.unidad && precio.unidad !== 'c/u' ? `<small style="font-size: 0.42em; margin-left: 10px;">${e(precio.unidad)}</small>` : ''
   const pastilla = `<span class="una" ${aj(Math.round(tam * 0.45))} style="${TIT} display: inline-block; max-width: 100%; padding: ${Math.round(tam * 0.1)}px ${Math.round(tam * 0.3)}px ${Math.round(tam * 0.06)}px; border-radius: 999px; background: ${V.naranja}; color: #fff; font-size: ${T.p(tam)}px; line-height: 1;">${e(precio.texto)}${unidad}</span>`
@@ -28,22 +28,22 @@ function precioGrande(precio: PrecioPieza, tam: number, T: Tema, antesArriba = t
 }
 
 /** Sello redondo (el descuento o el texto «Oferta»). */
-function sello(T: Tema, interior: string, lugar: string, tam: number, giro: number, color = V.naranja): string {
+export function sello(T: Tema, interior: string, lugar: string, tam: number, giro: number, color = V.naranja): string {
   if (!T.adorno('sello')) return ''
   return `<div style="position: absolute; ${lugar} width: ${tam}px; height: ${tam}px; border-radius: 50%; background: ${color}; display: grid; place-items: center; transform: rotate(${giro}deg); box-shadow: 0 0 0 10px rgba(255,255,255,0.65); z-index: 3;">
     <div style="width: ${tam - 30}px; height: ${tam - 30}px; border-radius: 50%; border: 3px dashed rgba(255,255,255,0.85); display: grid; place-items: center; text-align: center; color: #fff; padding: 10px;">${interior}</div>
   </div>`
 }
 const pct = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',')
-const interiorDescuento = (n: number, tam: number) => `<div style="${TIT} font-size: ${Math.round(tam * 0.4)}px; line-height: 0.85; white-space: nowrap;">-${pct(n)}%<div style="font-size: 0.42em;">off</div></div>`
+export const interiorDescuento = (n: number, tam: number) => `<div style="${TIT} font-size: ${Math.round(tam * 0.4)}px; line-height: 0.85; white-space: nowrap;">-${pct(n)}%<div style="font-size: 0.42em;">off</div></div>`
 /** La mecánica en el sello («6 x / $ 12.000», «3x2», «2.ª al / 50 %»): cuanto más corta, más grande. */
-function interiorMecanica(t: string, tam: number): string {
+export function interiorMecanica(t: string, tam: number): string {
   const r = renglones(t, 2)
   const largo = Math.max(...r.map((x) => x.length))
   const f = largo <= 3 ? 0.42 : largo <= 6 ? 0.3 : 0.22
   return `<div ${aj(20, 2)} style="${TIT} font-size: ${Math.round(tam * f)}px; line-height: 0.92; max-width: 100%; white-space: nowrap;">${r.map(e).join('<br>')}</div>`
 }
-const interiorTexto = (t: string, tam: number) => `<div ${aj(20, 3)} style="${TIT} font-size: ${Math.round(tam * (renglones(t).length > 1 ? 0.2 : 0.26))}px; line-height: 0.95; max-width: 100%;">${renglones(t).map(e).join('<br>')}</div>`
+export const interiorTexto = (t: string, tam: number) => `<div ${aj(20, 3)} style="${TIT} font-size: ${Math.round(tam * (renglones(t).length > 1 ? 0.2 : 0.26))}px; line-height: 0.95; max-width: 100%;">${renglones(t).map(e).join('<br>')}</div>`
 
 function portada(ctx: ContextoPlaca, d: DatosNutriofertas, r: () => number): string {
   const T = ctx.tema

@@ -20,6 +20,8 @@ type Props = {
   // Los elegidos de arriba: marcan las casillas (si se sacan arriba, se destildan acá sin pedir la lista de nuevo)
   elegidosIds: number[]
   tope: number | null
+  // Una sola imagen: un producto (tocar otro lo reemplaza)
+  una?: boolean
   listaNombre: string
   avisoInicial: string | null
   // Si no se pudieron leer las ofertas del ERP, por qué
@@ -54,7 +56,7 @@ function ElegirMarca({ valor, opciones, alCambiar }: { valor: FiltrosLista['marc
   )
 }
 
-export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, elegidosIds, tope, listaNombre, alCambiar, avisoInicial, ofertasError }: Props) {
+export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, elegidosIds, tope, una = false, listaNombre, alCambiar, avisoInicial, ofertasError }: Props) {
   const [f, setF] = useState(filtrosIniciales)
   const [res, setRes] = useState(inicial)
   const [cargando, setCargando] = useState(false)
@@ -123,10 +125,12 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
 
   function alternar(id: number, ahora: boolean) {
     setError(null)
-    if (!ahora && lleno) return setError(`Ya elegiste ${tope}: es lo que entra en esta pieza. Sacá uno para sumar otro.`)
-    setMarcados((m) => ({ ...m, [id]: !ahora }))
+    // Con un solo producto (Producto destacado o una sola imagen), tocar otro lo reemplaza
+    const reemplazar = tope === 1
+    if (!ahora && lleno && !reemplazar) return setError(`Ya elegiste ${tope}: es lo que entra en esta pieza. Sacá uno para sumar otro.`)
+    setMarcados((m) => ({ ...(reemplazar && !ahora ? Object.fromEntries(elegidosIds.map((x) => [x, false])) : m), [id]: !ahora }))
     empezar(async () => {
-      const r = await accionMarcarParaPieza(id, !ahora, tipo)
+      const r = await accionMarcarParaPieza(id, !ahora, tipo, una)
       if ('error' in r) { setError(r.error); setMarcados((m) => ({ ...m, [id]: ahora })); return }
       alCambiar(r.elegidos)
       setMarcados((m) => { const x = { ...m }; delete x[id]; return x })
@@ -185,7 +189,7 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
         <div className={`lp-grilla ${cargando ? 'lp-cargando' : ''}`}>
           {res.productos.map((p) => {
             const si = elegido(p.id)
-            const bloqueado = !si && lleno
+            const bloqueado = !si && lleno && tope !== 1
             const o = p.oferta
             return (
               <label key={p.id} className={`lp-p ${si ? 'lp-p-elegido' : ''} ${bloqueado ? 'lp-p-bloqueado' : ''}`} title={bloqueado ? `Ya elegiste ${tope}` : undefined}>
