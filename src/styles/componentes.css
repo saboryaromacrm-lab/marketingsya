@@ -506,6 +506,9 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .area { height: auto; min-height: 64px; padding: 8px 12px; resize: vertical; font: inherit; line-height: 1.4; }
 .producto-placa { display: grid; gap: 8px; }
 .slot-producto { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.lista-una { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.boton-una { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.boton-una:hover { border-color: var(--verde); }
 .slot-producto .miniatura { width: 48px; height: 48px; flex: none; }
 .slot-falta { border-color: var(--rojo); }
 .lista-placa { display: grid; gap: 10px; }

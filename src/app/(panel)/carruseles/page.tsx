@@ -3,7 +3,7 @@ import { Cabecera } from '@/components/Cabecera'
 import { Icono } from '@/components/Icono'
 import { cuando, plural } from '@/lib/formato'
 import { urlMedia } from '@/lib/media'
-import { ESTILOS, idsDe, limpiarDatos, placasDe } from '@/lib/carruseles/tipos'
+import { esUna, ESTILOS, idsDe, limpiarDatos, placasDe } from '@/lib/carruseles/tipos'
 import { idsPublicados } from '@/lib/creacion/borrar'
 import { BorrarEnLista, BotonBorrar, CasillaBorrar } from '../creacion/BorrarEnLista'
 import { duplicarCarrusel, listarCarruseles } from './acciones'
@@ -42,7 +42,7 @@ export default async function Carruseles() {
                   <tr key={c.id}>
                     <td className="celda-casilla"><CasillaBorrar id={c.id} titulo={c.titulo} /></td>
                     <td><Link prefetch={false} href={`/carruseles/${c.id}`} className="fila-enlace">{c.titulo}</Link><div className="texto-chico">N.º {c.id} · {plural(idsDe(c.estilo, d).length, 'producto', 'productos')}</div></td>
-                    <td>{ESTILOS[c.estilo].nombre}</td>
+                    <td>{ESTILOS[c.estilo].nombre}{esUna(c.estilo, d) ? <div className="texto-chico">una sola imagen</div> : null}</td>
                     <td className="num">{placasDe(c.estilo, d, formaDe(c.estilo, c.disenoId)).length}</td>
                     <td><span className={`chip ${exportado ? 'chip-ok' : 'chip-en_cola'}`}>{exportado ? 'EXPORTADO' : 'BORRADOR'}</span></td>
                     <td>{cuando(c.actualizadoEn)}</td>

@@ -1,7 +1,7 @@
 import 'server-only'
 import { cargarCarrusel, precioNutri, type CarruselCargado } from '@/lib/carruseles/datos'
 import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente } from '@/lib/carruseles/textos'
-import { MAX, repartoParejo, tandas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { esUna, MAX, repartoParejo, tandas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { bloque, cargarPromo, type PromoCargada } from '@/lib/promos/datos'
 import { textoVigencia } from '@/lib/promos/fechas'
 import { partirEnDos } from '@/lib/carruseles/textos'
@@ -108,6 +108,7 @@ export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCarga
     const { c } = pieza
     // «Hojas y letra grande» no lleva videos (decisión de Lucas, 02/12/2026)
     if (c.carrusel.estilo === 'hojas') throw new Error('El estilo «Hojas y letra grande» no tiene videos.')
+    if (esUna(c.carrusel.estilo, c.datos)) throw new Error('La pieza de una sola imagen no tiene videos: pasala a carrusel para armarlos.')
     tema = c.carrusel.estilo
     diseno = c.tema
     escenas = escenasCarrusel(c)

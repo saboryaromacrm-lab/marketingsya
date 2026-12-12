@@ -25,7 +25,7 @@ type Props = {
 const TIPOS: { clave: TipoNueva; nombre: string; icono: string; detalle: string; principal?: boolean }[] = [
   { clave: 'hojas', nombre: 'Destacados', icono: 'format_size', detalle: 'Varios productos con letra grande y hojas. Precio opcional. Sin videos.', principal: true },
   { clave: 'lanzamiento', nombre: 'Lanzamiento', icono: 'eco', detalle: 'Productos nuevos o destacados. Papel y ramita, sin precio.', principal: true },
-  { clave: 'destacado', nombre: 'Producto destacado', icono: 'star', detalle: 'Un solo producto, grande, con su precio. Estilo Hojas, sin videos.' },
+  { clave: 'destacado', nombre: 'Producto destacado', icono: 'star', detalle: 'Una sola imagen de un producto, grande, con su precio u oferta. Estilo Hojas.' },
   { clave: 'nutriofertas', nombre: 'NutriOfertas', icono: 'local_offer', detalle: 'Productos con precio rebajado. Como Hojas, en durazno.' },
   { clave: 'receta', nombre: 'Receta', icono: 'restaurant', detalle: 'Ingredientes del catálogo y pasos. Como Lanzamiento, sin precio.' },
   { clave: 'promo', nombre: 'Promo (flyer)', icono: 'sell', detalle: 'Lista de precios con %, cantidades y vigencia.' },
@@ -41,6 +41,8 @@ const FORMATOS_CARRUSEL: Formato[] = [
   { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'Animado 4:5', icono: 'smart_display', ancho: 64 },
 ]
 const VIDEOS = ['reel', 'historiaVideo', 'videoFeed']
+// Tipos que se pueden hacer de una sola imagen (Producto destacado lo es siempre; Receta y Promo no)
+const CON_UNA: TipoNueva[] = ['hojas', 'lanzamiento', 'nutriofertas', 'fecha']
 const FORMATOS_PROMO: Formato[] = [
   { clave: 'historia', nombre: 'Historia', detalle: 'Flyer 1080×1920', icono: 'image', ancho: 45 },
   { clave: 'feed', nombre: 'Feed', detalle: 'Flyer 1080×1350', icono: 'view_carousel', ancho: 64 },
@@ -61,10 +63,17 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
   const [pendiente, empezar] = useTransition()
   const [pensando, empezarIA] = useTransition()
   const esPromo = tipo === 'promo'
+  // Una sola imagen: se prende sola con 1 producto elegido y se puede cambiar a mano (null = automático)
+  const [unaManual, setUnaManual] = useState<boolean | null>(null)
+  const una = tipo === 'destacado' || (CON_UNA.includes(tipo) && (unaManual ?? elegidos.length === 1))
+  // Elegida a mano (o Producto destacado): un solo producto, y tocar otro lo cambia. En automático se pueden seguir sumando.
+  const soloUno = tipo === 'destacado' || (CON_UNA.includes(tipo) && unaManual === true)
   // «Destacados» y «Producto destacado» (Hojas y letra grande) no llevan videos
   // También los tipos cuyo diseño de entrada no los lleva (como «Ahorrá y festejá»)
-  const sinVideos = tipo === 'hojas' || tipo === 'destacado' || sinVideo.includes(tipo)
+  const sinVideos = una || tipo === 'hojas' || sinVideo.includes(tipo)
   const lista = (esPromo ? FORMATOS_PROMO : FORMATOS_CARRUSEL).filter((f) => !sinVideos || !VIDEOS.includes(f.clave))
+    // Con una sola imagen, el feed es una foto suelta (no un carrusel)
+    .map((f) => (una && f.clave === 'carrusel' ? { ...f, nombre: 'Foto de feed', detalle: 'Una imagen 1080×1350', icono: 'image' } : f))
   const valores = esPromo ? fp : fc
   const setValor = (k: string, v: boolean) => (esPromo ? setFp((x) => ({ ...x, [k]: v })) : setFc((x) => ({ ...x, [k]: v })))
   const marcados = lista.filter((f) => valores[f.clave])
@@ -89,6 +98,17 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           ))}
         </div>
       </section>
+
+      {CON_UNA.includes(tipo) && (
+        <section className="tarjeta asistente-paso">
+          <div className="paso-titulo"><span className="paso-num"><Icono nombre="image" tamano={18} /></span><h2 className="titulo-seccion">¿Cuántas imágenes?</h2></div>
+          <div className="segmentado" role="radiogroup" aria-label="Carrusel o una sola imagen">
+            <button type="button" role="radio" aria-checked={!una} className={!una ? 'segmentado-activo' : ''} onClick={() => setUnaManual(false)}>Carrusel</button>
+            <button type="button" role="radio" aria-checked={una} className={una ? 'segmentado-activo' : ''} onClick={() => setUnaManual(true)}>Una sola imagen</button>
+          </div>
+          <p className="texto-chico">{una ? 'Un solo producto en una imagen bien armada, sin portada ni cierre. Sin videos.' : 'Varias placas: portada, productos y cierre con QR.'}{unaManual == null ? ' Con un solo producto elegido se pasa sola a una imagen; si sumás otro, vuelve a carrusel.' : ''}</p>
+        </section>
+      )}
 
       <section className="tarjeta asistente-paso">
         <div className="paso-titulo"><span className="paso-num">2</span><h2 className="titulo-seccion">¿Dónde sale? Elegí uno o varios: se arman todos con el mismo contenido</h2></div>
@@ -123,14 +143,14 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           <Link prefetch={false} className="btn btn-chico" href="/catalogo"><Icono nombre="inventory_2" tamano={16} />Elegir en el catálogo</Link>
           <button type="button" className="btn btn-chico boton-ia" disabled={!ia.disponible || pensando} title={ia.motivo ?? ''} onClick={() => empezarIA(async () => {
             setError(null)
-            const r = await elegirConIA(tipo === 'destacado' ? 1 : tipo === 'hojas' ? 6 : 4)
+            const r = await elegirConIA(una ? 1 : tipo === 'hojas' ? 6 : 4)
             if ('error' in r) setError(r.error)
             else setElegidos(r.elegidos)
           })}>
             <Icono nombre={pensando ? 'sync' : 'auto_awesome'} tamano={16} className={pensando ? 'girando' : ''} />{pensando ? 'Pensando…' : 'Que la IA elija'}
             {!pensando && ia.disponible && <small className="costo-ia">{ia.costo}</small>}
           </button>
-          {tipo === 'destacado' && elegidos.length > 1 && <span className="texto-chico">Se usa el primero: {elegidos[0].nombre}.</span>}
+          {una && elegidos.length > 1 && <span className="texto-chico">Es una sola imagen: se usa el primero ({elegidos[0].nombre}). Tocá otro en la lista para cambiarlo.</span>}
         </div>
         <ListaProductos
           tipo={tipo}
@@ -138,7 +158,8 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           inicial={listaProductos.inicial}
           opciones={listaProductos.opciones}
           elegidosIds={elegidos.map((e) => e.id)}
-          tope={TOPE_POR_TIPO[tipo]}
+          tope={soloUno ? 1 : TOPE_POR_TIPO[tipo]}
+          una={soloUno}
           listaNombre={listaProductos.listaNombre}
           avisoInicial={listaProductos.aviso}
           ofertasError={listaProductos.ofertasError}
@@ -147,7 +168,7 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
         <button type="button" className="btn btn-pri boton-izquierda" disabled={pendiente || !marcados.length || (!elegidos.length && !esPromo)} onClick={() => empezar(async () => {
           setError(null)
           // Las ofertas de vencimiento pasan a la pieza solo si se estaban mostrando (la casilla queda en la dirección)
-          const r = await crearDesdeAsistente(tipo, Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, v && (!sinVideos || !VIDEOS.includes(k))])), new URLSearchParams(window.location.search).get('venc') === '1')
+          const r = await crearDesdeAsistente(tipo, Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, v && (!sinVideos || !VIDEOS.includes(k))])), new URLSearchParams(window.location.search).get('venc') === '1', una)
           if (r && 'error' in r) setError(r.error)
         })}><Icono nombre={pendiente ? 'sync' : 'arrow_forward'} className={pendiente ? 'girando' : ''} />{pendiente ? 'Creando…' : textoCrear}</button>
         {error && <span className="texto-error" role="alert">{error}</span>}

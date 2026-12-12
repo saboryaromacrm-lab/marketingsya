@@ -1,9 +1,24 @@
 // Texto del posteo automático de un carrusel. Puro: lo usan el editor y la pantalla «Publicar» (mismo texto en las dos).
-import { enUnaLinea, nombreCorto, textoPosteo, type ContactoTexto, type ProductoTexto } from './textos'
-import type { DatosCarrusel, DatosHojas, DatosLanzamiento, DatosNutriofertas, DatosRecetas, Id } from './tipos'
+import { enUnaLinea, nombreCorto, textoPosteo, textoPosteoUna, type ContactoTexto, type ProductoTexto } from './textos'
+import { esUna, productoUna, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id } from './tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
+import { conOferta, muestraPrecio, tituloUna } from './una'
+import type { PrecioPieza } from './plantillas'
 
-export function posteoCarrusel(estilo: EstiloCarrusel, datos: DatosCarrusel, info: Record<number, ProductoTexto | undefined>, contacto: ContactoTexto, hashtags: string[]): string {
+type ProductoPosteo = ProductoTexto & { fraseGrande?: string | null }
+
+/**
+ * `una`: para la pieza de una sola imagen, la forma del diseño (para el título) y el precio que sale en la imagen
+ * (lo calcula quien llama: el servidor con el catálogo, el editor con los precios de lista que ya tiene).
+ */
+export function posteoCarrusel(estilo: EstiloCarrusel, datos: DatosCarrusel, info: Record<number, ProductoPosteo | undefined>, contacto: ContactoTexto, hashtags: string[], una?: { forma?: string | null; precio?: PrecioPieza }): string {
+  if (esUna(estilo, datos)) {
+    const it = productoUna(estilo, datos)
+    const p = it?.id != null ? info[it.id] : undefined
+    const nombre = enUnaLinea(it?.nombre) || (p ? nombreCorto(p) : 'este producto')
+    const precio = muestraPrecio(estilo, datos) ? una?.precio ?? null : null
+    return textoPosteoUna({ titulo: enUnaLinea(tituloUna(estilo, una?.forma, datos, p)), nombre: nombre.toLowerCase(), precio, oferta: !!precio && conOferta(it), contacto, hashtags })
+  }
   const nombre = (id: Id) => (id != null && info[id] ? nombreCorto(info[id]!) : null)
   const lista = (ids: Id[]) => [...new Set(ids.map(nombre).filter((x): x is string => !!x))]
   if (estilo === 'nutriofertas') {

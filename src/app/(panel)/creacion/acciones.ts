@@ -58,7 +58,7 @@ async function ofertasDeElegidos(ids: number[], listaId: number, conVencimiento:
 const idsDeOfertas = (m: Map<number, ConOferta>) => [...new Set([...m.values()].map((x) => x.oferta.oferta.id))]
 
 /** Pieza nueva desde el asistente: el tipo, los formatos y los productos elegidos (la oferta del ERP de cada uno pasa sola). */
-export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<string, boolean>, conVencimiento = false): Promise<{ error: string } | void> {
+export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<string, boolean>, conVencimiento = false, unaImagen = false): Promise<{ error: string } | void> {
   const config = await leerConfig()
   const elegidos = (await db.select({ id: seleccion.productoId }).from(seleccion).orderBy(asc(seleccion.agregadoEn))).map((e) => e.id)
   if (!elegidos.length && tipo !== 'promo') return { error: 'Elegí al menos un producto en el catálogo (o que la IA los elija).' }
@@ -104,10 +104,13 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
     }
     destino = `/promos/${id}`
   } else {
-    // Producto destacado: una placa «uno» de Hojas con su precio (desde el 04/12/2026)
+    // Producto destacado: una sola imagen de Hojas con su precio (desde el 12/12/2026; antes una placa «uno» con portada y cierre)
     const estilo: EstiloCarrusel = tipo === 'receta' ? 'recetas' : tipo === 'lanzamiento' || tipo === 'fecha' ? 'lanzamiento' : tipo === 'hojas' || tipo === 'destacado' ? 'hojas' : 'nutriofertas'
-    const ids = tipo === 'destacado' ? elegidos.slice(0, 1) : elegidos
+    // Una sola imagen (12/12/2026): Producto destacado siempre; Destacados, Lanzamiento, NutriOfertas y Fecha especial si se eligió
+    const una = tipo === 'destacado' || (unaImagen && estilo !== 'recetas')
+    const ids = una ? elegidos.slice(0, 1) : elegidos
     const datos = datosIniciales(estilo, ids)
+    if (una) (datos as DatosHojas).una = { ...(datos as DatosHojas).una, activa: true }
     let titulo = `${ESTILOS[estilo].nombre} ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
     if (tipo === 'hojas') titulo = `Destacados ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
     if (tipo === 'destacado') titulo = `Destacado ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
@@ -126,22 +129,29 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
       d.conPrecio = true
       d.portada = { numero: false, titulo: 'Producto / destacado / de la semana' }
     }
+    // El nombre (solo para Lucas) dice que es de una imagen: «NutriOfertas · imagen 12/12»
+    if (una && tipo !== 'destacado') titulo = `${titulo.replace(/ \d\d\/\d\d$/, '')} · imagen ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
     // NutriOfertas y Producto destacado: la oferta del ERP de cada producto pasa sola (%, precio especial, 3×2 en la línea chica)
     const conOfertaErp = <T extends ProductoNutri>(lista: T[], conOferta: Awaited<ReturnType<typeof ofertasDeElegidos>>) =>
       lista.map((it) => { const x = it.id != null ? conOferta.get(it.id) : undefined; return x ? { ...it, ...nutriDesdeOferta(x.oferta, x.erp) } : it })
     // Las ofertas del ERP de los elegidos: en NutriOfertas, Producto destacado y Destacados (en este, solo para el link)
-    const conOferta = estilo === 'nutriofertas' || estilo === 'hojas' ? await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento) : new Map<number, ConOferta>()
+    // (y en una sola imagen de Lanzamiento, por si se prende «Con precio»)
+    const conOferta = estilo === 'nutriofertas' || estilo === 'hojas' || (una && estilo === 'lanzamiento') ? await ofertasDeElegidos(ids, config.piezas.listaId, conVencimiento) : new Map<number, ConOferta>()
     if (estilo === 'nutriofertas') {
       const d = datos as DatosNutriofertas
       d.productos = conOfertaErp(d.productos, conOferta)
     }
-    if (tipo === 'destacado') {
+    if (tipo === 'destacado' || (una && estilo === 'hojas')) {
       const d = datos as DatosHojas
       d.placas = d.placas.map((p) => ({ ...p, productos: conOfertaErp(p.productos, conOferta) }))
     }
+    if (una && estilo === 'lanzamiento') {
+      const d = datos as DatosLanzamiento
+      d.una = { ...d.una, producto: conOfertaErp([d.una.producto], conOferta)[0] }
+    }
     // El diseño de entrada: con «Ahorrá y festejá», NutriOfertas lleva su título y no tiene videos
     const diseno = await disenoParaNueva(estilo)
-    const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo, diseno.forma)
+    const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, estilo, diseno.forma, una)
     const [{ id }] = await db.insert(carruseles).values({ estilo, disenoId: diseno.id, titulo: titulo.slice(0, 80), listaId: config.piezas.listaId, datos: datosParaForma(estilo, datos, diseno.forma) as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
     await enlaceDeNueva('carrusel', id, idsDeOfertas(conOferta))
     destino = `/carruseles/${id}`
@@ -195,9 +205,11 @@ export async function accionListaPiezas(f: FiltrosLista) {
 }
 
 /** Marcar o desmarcar un producto desde la lista, sin pasarse del tope del tipo de pieza. */
-export async function accionMarcarParaPieza(id: number, marcar: boolean, tipo: string): Promise<{ ok: true; elegidos: ElegidoVista[] } | { error: string }> {
+export async function accionMarcarParaPieza(id: number, marcar: boolean, tipo: string, una = false): Promise<{ ok: true; elegidos: ElegidoVista[] } | { error: string }> {
   if (marcar) {
-    const tope = TOPE_POR_TIPO[tipoDe(tipo)]
+    const tope = una ? 1 : TOPE_POR_TIPO[tipoDe(tipo)]
+    // Con un solo producto, el nuevo reemplaza al que estaba
+    if (tope === 1) await db.delete(seleccion)
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(seleccion)
     if (tope != null && n >= tope) return { error: `Ya elegiste ${tope}: es lo que entra en esta pieza. Sacá uno para sumar otro.` }
   }

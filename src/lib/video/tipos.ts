@@ -35,13 +35,14 @@ export function limpiarAnimacion(v: unknown, base: AnimacionPieza = ANIMACION_IN
 }
 
 /** Estilos de carrusel que no llevan videos (solo carrusel e historia en imagen), o con un diseño sin videos («Ahorrá y festejá»). */
-export const sinVideos = (estilo: EstiloCarrusel | null | undefined, forma?: string | null) => estilo === 'hojas' || formaSinVideo(forma)
+// La pieza de una sola imagen tampoco lleva videos (12/12/2026)
+export const sinVideos = (estilo: EstiloCarrusel | null | undefined, forma?: string | null, una = false) => una || estilo === 'hojas' || formaSinVideo(forma)
 
-export function limpiarFormatosCarrusel(v: unknown, base: FormatosCarrusel = FORMATOS_CARRUSEL_INICIAL, estilo?: EstiloCarrusel, forma?: string | null): FormatosCarrusel {
+export function limpiarFormatosCarrusel(v: unknown, base: FormatosCarrusel = FORMATOS_CARRUSEL_INICIAL, estilo?: EstiloCarrusel, forma?: string | null, una = false): FormatosCarrusel {
   const f = obj(v)
   const b = (k: keyof FormatosCarrusel) => (typeof f[k] === 'boolean' ? (f[k] as boolean) : base[k])
   const r = { carrusel: b('carrusel'), historia: b('historia'), reel: b('reel'), historiaVideo: b('historiaVideo'), videoFeed: b('videoFeed') }
-  if (!sinVideos(estilo, forma)) return r
+  if (!sinVideos(estilo, forma, una)) return r
   // Sin videos: si solo tenía videos, queda el carrusel
   return { ...r, reel: false, historiaVideo: false, videoFeed: false, carrusel: r.carrusel || !r.historia }
 }

@@ -1,8 +1,8 @@
 import 'server-only'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
-import { cargarCarrusel, htmlDePlaca, placasExportar } from '@/lib/carruseles/datos'
-import { idsDe } from '@/lib/carruseles/tipos'
+import { cargarCarrusel, htmlDePlaca, placasExportar, posteoUnaDe } from '@/lib/carruseles/datos'
+import { esUna, idsDe } from '@/lib/carruseles/tipos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
 import { textoPosteo } from '@/lib/carruseles/textos'
 import { cargarPromo, planDePlacas as placasPromo, rutaPlaca as rutaPromo } from '@/lib/promos/datos'
@@ -48,11 +48,11 @@ export async function cargarPieza(tipo: TipoPieza, id: number): Promise<PiezaPub
     return {
       tipo, id,
       titulo: c.carrusel.titulo,
-      subtitulo: `Carrusel · ${plan.filter((p) => p.grupo === 'feed').length} placas${plan.some((p) => p.grupo === 'historia') ? ' + historias' : ''}`,
+      subtitulo: esUna(c.carrusel.estilo, c.datos) ? `Una sola imagen${plan.some((p) => p.grupo === 'historia') ? ' + historia' : ''}` : `Carrusel · ${plan.filter((p) => p.grupo === 'feed').length} placas${plan.some((p) => p.grupo === 'historia') ? ' + historias' : ''}`,
       editar: `/carruseles/${id}`,
       placas: plan.map((p, i) => ({ indice: i, ruta: p.ruta, grupo: p.grupo, formato: p.grupo === 'historia' ? 'historia' : 'carrusel', etiqueta: p.grupo === 'historia' ? `Historia ${p.numero}` : `${p.numero}` })),
       huella: huellaDe(plan.map((p) => htmlDePlaca(c, p.numero, p.grupo === 'historia') ?? '')),
-      texto: c.carrusel.textoPosteo ?? posteoCarrusel(c.carrusel.estilo, c.datos, info, c.contacto, config.ia.hashtags),
+      texto: c.carrusel.textoPosteo ?? posteoCarrusel(c.carrusel.estilo, c.datos, info, c.contacto, config.ia.hashtags, posteoUnaDe(c)),
       nombres: [...new Set(prods.map((p) => p.nombre))],
       productos: [...new Set(ids)],
       sinFoto: [...new Set(prods.filter((p) => !p.foto).map((p) => p.nombre))],
