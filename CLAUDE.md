@@ -838,3 +838,10 @@ Poner contador visible y corte automático al llegar al tope.
 - [x] DNS: registro A `marketing` creado; la plataforma ya anda en `marketing.saboryaroma.com`
 - [ ] ¿Qué servicio de IA de imágenes?
 - [x] Credenciales de Meta: token del usuario del sistema cargado en Configuración › Meta el 20/11/2026, con publicación y anuncios (guía en `docs/INSTALACION.md`, pasos 6 y 7)
+- **Cambiar de estilo sin perder el precio, arreglado el 15/12/2026** (Lucas: «al cambiar diseños y estilos me elimina los precios
+  de ofertas»): cambiar de **diseño** nunca tocó los datos; el problema era cambiar de **estilo** en el editor del carrusel, que armaba
+  todo de nuevo y solo guardaba los productos. Ahora cada producto lleva al estilo nuevo su oferta, medio de pago, precio especial,
+  descuento, fraccionado, nombre y línea chica (`detallesDe` / `conDetalles` / `muestraPrecios` / `tieneOfertas` en `tipos.ts`, con
+  pruebas en `cambiar-estilo.test.ts`). Si venía con precio, «Con precio» se prende solo en Hojas y en la imagen de Lanzamiento.
+  El editor guarda en memoria lo de todos los estilos por los que pasó: pasar a Recetas (sin precios) avisa antes, y si se vuelve a
+  otro estilo sin salir del editor, la oferta vuelve. Los títulos sí vuelven a los del estilo nuevo.
