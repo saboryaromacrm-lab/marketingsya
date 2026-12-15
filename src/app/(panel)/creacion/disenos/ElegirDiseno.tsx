@@ -21,7 +21,7 @@ export function ElegirDiseno({ tipo, piezaId, base, inicial, guardado, alCambiar
   inicial: DisenoDePieza | null
   guardado: number // sube con cada guardado de la pieza: si cambió el estilo, se vuelve a leer
   alCambiar: () => void // para que el editor recargue la vista previa
-  alForma?: (forma: string | null) => void // la forma del diseño elegido (con «Ahorrá y festejá» cambian las placas y no hay videos)
+  alForma?: (forma: string | null) => void // la forma del diseño elegido
 }) {
   const [d, setD] = useState(inicial)
   const forma = formaElegida(d)

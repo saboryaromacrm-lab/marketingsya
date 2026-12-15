@@ -17,7 +17,7 @@ import { textoPosteo, type ContactoTexto } from '@/lib/carruseles/textos'
 import { accionMejorarTexto } from '../../asesor/acciones'
 import { imagenMini } from '@/lib/miniaturas'
 import { ElegirDiseno, formaElegida } from '../../creacion/disenos/ElegirDiseno'
-import { formaSinVideo, TITULO_FIESTA } from '@/lib/disenos/reglas'
+import { formaSinVideo } from '@/lib/disenos/reglas'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
 import { CuadroEnlace } from '@/app/(panel)/creacion/enlace/CuadroEnlace'
 import type { VistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
@@ -95,9 +95,8 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
   const [placas, setPlacas] = useState(placasIniciales)
   const [elegida, setElegida] = useState(0)
   const [version, setVersion] = useState(0)
-  // La forma del diseño elegido: «Ahorrá y festejá» lleva su título de dos renglones y no tiene videos
+  // La forma del diseño elegido (si no lleva videos, se sacan)
   const [forma, setForma] = useState(formaElegida(diseno))
-  const fiesta = forma === 'fiesta'
   useEffect(() => {
     setDatos((d) => {
       let g = d
@@ -105,9 +104,6 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
         const sinVideo = { ...g.formatos, reel: false, historiaVideo: false, videoFeed: false }
         g = { ...g, formatos: sinVideo.historia || sinVideo.feed || sinVideo.uno ? sinVideo : { ...sinVideo, historia: true, feed: true } }
       }
-      // El título: el suyo si quedaba el de entrada (y al revés)
-      const t = forma === 'fiesta' && (!g.titulo || g.titulo === 'PROMOCIONES') ? TITULO_FIESTA : forma !== 'fiesta' && g.titulo === TITULO_FIESTA ? 'PROMOCIONES' : null
-      if (t) g = { ...g, titulo: t }
       return g
     })
   }, [forma])
@@ -247,8 +243,8 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
         <section className="tarjeta editor-ajustes" aria-label="Ajustes de la promo">
           <label className="campo">
             <span className="rotulo-columna">Título</span>
-            <input className="input" value={datos.titulo} maxLength={24} onChange={(e) => cambiar({ titulo: fiesta ? e.target.value : e.target.value.toUpperCase() })} placeholder={fiesta ? TITULO_FIESTA : 'PROMOCIONES'} />
-            <span className="texto-chico">{fiesta ? 'Dos renglones: la barra «/» corta (el primero va en cursiva y el segundo en mayúscula). Hasta 24 letras.' : 'Hasta 24 letras: si es largo, se achica solo para entrar.'}</span>
+            <input className="input" value={datos.titulo} maxLength={24} onChange={(e) => cambiar({ titulo: e.target.value.toUpperCase() })} placeholder="PROMOCIONES" />
+            <span className="texto-chico">Hasta 24 letras: si es largo, se achica solo para entrar.</span>
           </label>
           <div className="campo">
             <span className="rotulo-columna">Vigencia</span>

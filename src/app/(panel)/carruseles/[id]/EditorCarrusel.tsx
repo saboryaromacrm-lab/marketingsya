@@ -12,7 +12,6 @@ import { accionMejorarTexto, accionSugerirCampo } from '../../asesor/acciones'
 import type { AnimacionPieza, EstiloCarrusel, FormatosCarrusel } from '@/lib/db/esquema'
 import { CasillasFormatos, PanelVideo, type Tema } from '@/components/piezas/Formatos'
 import { ElegirDiseno, formaElegida } from '../../creacion/disenos/ElegirDiseno'
-import { TITULO_FIESTA } from '@/lib/disenos/reglas'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
 import { FORMATOS_VIDEO, sinVideos, videosDe, type FormatoVideo } from '@/lib/video/tipos'
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
@@ -22,7 +21,7 @@ import { cambiarUna, conDetalles, detallesDe, esUna, muestraPrecios, productosPa
 import { muestraPrecio, tituloUnaAuto } from '@/lib/carruseles/una'
 import { precioDesdeBase } from '@/lib/carruseles/mecanica'
 import { CATALOGO, entranEnCatalogo, MODELOS, nombreDeMarca, placasCatalogo, MAS, TITULO_MAS, SIN_CATEGORIA, type ModeloPortada } from '@/lib/carruseles/catalogo'
-import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, POR_PLACA_FIESTA, repartoNutriDe, sinPortada, tandas, TITULO_NUTRI, type DatosCarrusel, type DatosCatalogo, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, repartoNutri, tandas, type DatosCarrusel, type DatosCatalogo, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
 import { imagenMini } from '@/lib/miniaturas'
@@ -81,7 +80,7 @@ function revisar(f: Form, info: Info, forma: string | null): { bloquean: string[
     if (d.placas.comoComprar) falta(d.comoComprar.foto, '«Cómo comprar»')
   } else if (f.estilo === 'nutriofertas') {
     const d = f.datos as DatosNutriofertas
-    if (d.extremos?.portada !== false && !sinPortada(f.estilo, forma)) falta(d.portada.producto, 'la portada')
+    if (d.extremos?.portada !== false) falta(d.portada.producto, 'la portada')
     d.productos.forEach((it, i) => {
       falta(it.id, `el producto ${i + 1}`)
       if (it.id != null && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
@@ -116,19 +115,13 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
   const [placas, setPlacas] = useState(placasIniciales)
   const [elegida, setElegida] = useState(0)
   const [version, setVersion] = useState(0)
-  // La forma del diseño elegido: con «Ahorrá y festejá», NutriOfertas va de a 4, sin portada y sin videos
+  // La forma del diseño elegido: si no lleva videos, se sacan
   const [forma, setForma] = useState(formaElegida(diseno))
   useEffect(() => {
     setForm((f) => {
       let g = f
       if (sinVideos(g.estilo, forma) && (g.formatos.reel || g.formatos.historiaVideo || g.formatos.videoFeed)) {
         g = { ...g, formatos: { ...g.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: g.formatos.carrusel || !g.formatos.historia } }
-      }
-      // El título de arriba: el de «Ahorrá y festejá» si quedaba el de entrada de NutriOfertas (y al revés)
-      if (g.estilo === 'nutriofertas') {
-        const d = g.datos as DatosNutriofertas
-        const t = forma === 'fiesta' && d.portada.titulo === TITULO_NUTRI ? TITULO_FIESTA : forma !== 'fiesta' && d.portada.titulo === TITULO_FIESTA ? TITULO_NUTRI : null
-        if (t) g = { ...g, datos: { ...d, portada: { ...d.portada, titulo: t } } }
       }
       return g
     })
@@ -421,8 +414,7 @@ function AjustesPlacas({ form, set, forma }: { form: Form; set: (r: Ruta, v: unk
   )
   // Portada y cierre se pueden sacar en todos los estilos: lo sacado no se exporta ni se publica
   const ex = form.datos.extremos ?? { portada: true, cierre: true }
-  // «Ahorrá y festejá» no tiene portada: el título va arriba de cada placa
-  const portadaOpcion = sinPortada(form.estilo, forma) ? null : opcion('Portada', ['extremos', 'portada'], ex.portada)
+  const portadaOpcion = opcion('Portada', ['extremos', 'portada'], ex.portada)
   const cierreOpcion = (
     <>
       {opcion('Cierre (tienda y QR)', ['extremos', 'cierre'], ex.cierre)}
@@ -655,12 +647,11 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice, forma }: { fo
     if (clave === 'portada') return portada(['portada'], d.portada)
     if (clave === 'cierre') return cierre(d.cierre)
     const placa = Number(clave.split('-')[1])
-    const fiesta = forma === 'fiesta'
-    const reparto = tandas(repartoNutriDe(d.productos.length, forma))
+    const reparto = tandas(repartoNutri(d.productos.length))
     const { desde, cuantos } = reparto[placa] ?? reparto[reparto.length - 1]
-    // La placa donde queda el producto de esa posición (con la cantidad que haya); sin portada, la primera es la 0
-    const corrimiento = sinPortada(form.estilo, forma) ? 0 : 1
-    const placaDe = (pos: number, total: number) => { const t = tandas(repartoNutriDe(total, forma)); return Math.max(0, t.findIndex((x) => pos >= x.desde && pos < x.desde + x.cuantos)) }
+    // La placa donde queda el producto de esa posición (con la cantidad que haya); la 0 es la portada
+    const corrimiento = 1
+    const placaDe = (pos: number, total: number) => { const t = tandas(repartoNutri(total)); return Math.max(0, t.findIndex((x) => pos >= x.desde && pos < x.desde + x.cuantos)) }
     const mover = (k: number, a: number) => { const c = [...d.productos]; const [x] = c.splice(k, 1); c.splice(a, 0, x); set(['productos'], c); irA(placaDe(a, c.length) + corrimiento) }
     const sumar = (k: number) => { const c = [...d.productos]; c.splice(k + 1, 0, productoVacio()); set(['productos'], c); irA(placaDe(k + 1, c.length) + corrimiento) }
     const sacar = (k: number) => { const c = d.productos.filter((_, x) => x !== k); set(['productos'], c); irA(placaDe(Math.min(k, c.length - 1), c.length) + corrimiento) }
@@ -672,29 +663,6 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice, forma }: { fo
         <button className="btn btn-chico" disabled={d.productos.length <= 1} onClick={() => sacar(k)}><Icono nombre="delete" tamano={16} />{textoSacar}</button>
       </div>
     )
-    // «Ahorrá y festejá»: el título de arriba (el mismo en todas las placas) y hasta 4 productos por placa
-    if (fiesta) {
-      const items = d.productos.slice(desde, desde + cuantos)
-      return (
-        <>
-          <Campo rotulo="Título de arriba" valor={d.portada.titulo} alCambiar={(v) => set(['portada', 'titulo'], v)} ayuda={`${corte} Va igual en todas las placas: el primer renglón en cursiva y el segundo en mayúscula.`} max={40} />
-          <p className="texto-chico">Hasta {POR_PLACA_FIESTA} productos por placa; con más, se reparten parejos. Con «Antes» y «Después» elegís el orden.</p>
-          {items.map((it, i) => {
-            const k = desde + i
-            const p = prod(it.id)
-            return (
-              <div key={k} className="item-placa">
-                <b>Producto {k + 1}</b>
-                <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir(['productos', k, 'id'], pid)} />
-                <Campo rotulo="Nombre" valor={it.nombre} placeholder={p?.nombre ?? ''} alCambiar={(v) => set(['productos', k, 'nombre'], v || null)} ayuda="Vacío: el nombre para piezas completo, con la medida." max={60} />
-                <PrecioProducto it={it} p={p} ruta={['productos', k]} set={set} />
-                {botones(k, 'Sacar')}
-              </div>
-            )
-          })}
-        </>
-      )
-    }
     if (cuantos > 1) {
       const items = d.productos.slice(desde, desde + cuantos)
       const grupo = d.grupos[placa] ?? { titulo: null, linea: null }
@@ -960,8 +928,7 @@ function PanelUna({ form, info, set, elegir, forma }: { form: Form; info: Info; 
   const auto = tituloUnaAuto(form.estilo, forma, form.datos, p)
   const ayudaTitulo = form.estilo === 'hojas'
     ? '3 renglones con «/»: el del medio va enorme y en naranja.'
-    : form.estilo === 'nutriofertas' && forma === 'fiesta' ? 'Dos renglones con «/»: el primero en cursiva y el segundo en mayúscula.'
-      : form.estilo === 'nutriofertas' ? 'El primer renglón va en cursiva naranja.' : 'El último renglón va en cursiva verde.'
+    : form.estilo === 'nutriofertas' ? 'El primer renglón va en cursiva naranja.' : 'El último renglón va en cursiva verde.'
   return (
     <>
       <Campo rotulo="Título" valor={titulo} placeholder={auto} alCambiar={(v) => set(['una', 'titulo'], v || null)} max={60}

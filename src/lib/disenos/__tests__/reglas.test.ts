@@ -1,12 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { ajustesIniciales, aplicarTema, BASES_DISENO, cssTitulos, DEF_BASES, describirCambios, esBaseDiseno, limpiarAjustes, reemplazosDe, temaDe, tipoDeBase } from '../reglas'
+import { ajustesIniciales, aplicarTema, cambiarLetras, BASES_DISENO, cssTitulos, DEF_BASES, describirCambios, esBaseDiseno, limpiarAjustes, reemplazosDe, temaDe, tipoDeBase } from '../reglas'
 
 describe('ajustes', () => {
   it('los iniciales de cada base no cambian nada', () => {
     for (const b of BASES_DISENO) {
       expect(reemplazosDe(temaDe(b))).toEqual([])
-      expect(limpiarAjustes(b, {})).toEqual(ajustesIniciales(b))
+      expect(limpiarAjustes(b, ajustesIniciales(b))).toEqual(ajustesIniciales(b))
     }
+  })
+  it('letra de la marca (15/12/2026): lo nuevo sale con Anton y Roboto Condensed; lo guardado de antes no cambia', () => {
+    for (const b of BASES_DISENO) {
+      expect(ajustesIniciales(b)).toMatchObject({ letra: 'anton', letraTextos: 'roboto' })
+      const viejo = limpiarAjustes(b, {})
+      expect(viejo.letraTextos).toBe('nunito')
+      expect(viejo.letra).toBe(DEF_BASES[b].letra)
+    }
+    const html = `<html><head><style>
+@font-face { font-family: Nunito; src: url('/fuentes/nunito-latin.woff2') format('woff2'); font-weight: 200 1000; font-style: normal; }
+@font-face { font-family: Nunito; src: url('/fuentes/nunito-latin-italica.woff2') format('woff2'); font-style: italic; }
+@font-face { font-family: Fraunces; src: url('/fuentes/fraunces-latin.woff2') format('woff2'); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: Fraunces; src: url('/fuentes/fraunces-latin-italica.woff2') format('woff2'); font-style: italic; }
+@font-face { font-family: "Barlow Condensed"; src: url('/fuentes/barlow-condensed-800.woff2') format('woff2'); }
+</style></head><body></body></html>`
+    expect(cambiarLetras(html, { letra: 'fraunces', letraTextos: 'nunito' })).toBe(html)
+    const r = cambiarLetras(html, { letra: 'anton', letraTextos: 'roboto' })
+    expect(r).toContain("font-family: Nunito; src: url('/fuentes/roboto-condensed-latin.woff2')")
+    expect(r).toContain("font-family: Nunito; src: url('/fuentes/roboto-condensed-latin-italica.woff2')")
+    expect(r).toContain("font-family: Fraunces; src: url('/fuentes/anton-latin.woff2')")
+    expect(r).toContain("font-family: Fraunces; src: url('/fuentes/fraunces-latin-italica.woff2')") // la cursiva de los detalles queda
+    expect(r).toContain(`font-family: "Barlow Condensed"; src: url('/fuentes/anton-latin.woff2')`)
+    expect(r).toContain('size-adjust: 84%')
+    expect(r).toMatch(/\.precio b, \.pastilla b \{ font-family: Titulos/)
+    expect(cssTitulos(temaDe('hojas', ajustesIniciales('hojas')))).toContain("url('/fuentes/anton-latin.woff2')")
   })
   it('descarta lo que no es de la marca o está fuera de rango', () => {
     const a = limpiarAjustes('nutriofertas', { destacado: 'fucsia', principal: 'oliva', fondo: 'rojo', letra: 'comic', escalaTitulo: 9, escalaPrecio: 0.1, adornos: { hojas: false, otro: false }, textos: { kicker: '  Súper   oferta ', nada: 'x' } })

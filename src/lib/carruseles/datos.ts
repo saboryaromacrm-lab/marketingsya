@@ -20,7 +20,6 @@ import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { envolverHistoria } from './historia'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { aplicarTema, formaDe } from '@/lib/disenos/reglas'
-import { nutriFiesta } from './plantilla-nutri-fiesta'
 import { lugarDePlaca } from '@/lib/disenos/adornos-reglas'
 import { htmlCatalogo, type MarcaPieza } from './plantilla-catalogo'
 
@@ -145,8 +144,6 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
   // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba)
   // (esa historia no lleva los adornos de la biblioteca: no tiene la placa adentro)
   if (historia && !plantilla && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) return aplicarTema(historiaHojas(ctx), c.tema)
-  // «Ahorrá y festejá» se dibuja directo en 1920 (la cabeza ya está en la placa: la envoltura la repetiría)
-  if (historia && c.carrusel.estilo === 'nutriofertas' && formaDe(c.tema) === 'fiesta') return aplicarTema(nutriFiesta(ctx, 1920), c.tema)
   const html = plantilla ? hojasIA(ctx, plantilla) : htmlPlaca(ctx)
   // Los adornos de la biblioteca: los del tipo de placa (en la historia, adentro de la placa del medio)
   const tipoHojas = c.carrusel.estilo === 'hojas' ? (c.datos as DatosHojas).placas[Number(placa.clave.split('-')[1])]?.tipo : undefined

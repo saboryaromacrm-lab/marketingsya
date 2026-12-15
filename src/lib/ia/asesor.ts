@@ -5,7 +5,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { leerConfig } from '@/lib/configuracion'
 import { DIAS, NOMBRE_DIA, TIPOS_IDEA, type Config, type TipoIdea } from '@/lib/configuracion-tipos'
-import { datosIniciales, datosParaForma, MAX, type DatosHojas, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { datosIniciales, MAX, type DatosHojas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { ErrorIA, llamarClaude } from './claude'
 import { disenoParaNueva } from '@/lib/disenos/datos'
@@ -118,7 +118,7 @@ export async function armarBorrador(lunes: string, indice: number): Promise<Borr
     borrador = { tipo: 'carrusel', id: await crearDestacados(c, idea) }
   } else if (idea.tipo === 'nutriofertas' || idea.tipo === 'lanzamiento') {
     const diseno = await disenoParaNueva(idea.tipo)
-    const datos = datosParaForma(idea.tipo, datosIniciales(idea.tipo, idea.productos), diseno.forma)
+    const datos = datosIniciales(idea.tipo, idea.productos)
     const [{ id }] = await db.insert(carruseles).values({ estilo: idea.tipo, disenoId: diseno.id, titulo: idea.titulo.slice(0, 80), listaId: c.piezas.listaId, datos: datos as unknown as Record<string, unknown>, formatos: limpiarFormatosCarrusel(c.creacion.formatos, undefined, idea.tipo, diseno.forma), animacion: { ...ANIMACION_INICIAL, ...c.creacion.animacion } }).returning({ id: carruseles.id })
     borrador = { tipo: 'carrusel', id }
   } else {

@@ -22,7 +22,7 @@ export function muestraPrecio(estilo: EstiloCarrusel, d: DatosCarrusel): boolean
 /**
  * El título automático de la imagen (los renglones van separados por «/»):
  * - Hojas: la frase de la placa; si no, con oferta «La / oferta / de la semana» y sin oferta la frase grande de la categoría.
- * - NutriOfertas con «Ahorrá y festejá»: el título de arriba del diseño; con otro diseño, «NutriOferta / de la semana».
+ * - NutriOfertas: «NutriOferta / de la semana».
  * - Lanzamiento: el título de la portada si se cambió (Fecha especial); si no, «¡Llegó a / la tienda!» (o «en oferta» con precio y oferta).
  */
 export function tituloUnaAuto(estilo: EstiloCarrusel, forma: string | null | undefined, d: DatosCarrusel, p: { fraseGrande?: string | null; categoria?: string | null } | undefined, kicker = 'NutriOferta'): string {
@@ -33,7 +33,7 @@ export function tituloUnaAuto(estilo: EstiloCarrusel, forma: string | null | und
     if (h.conPrecio && conOferta(it)) return TITULO_OFERTA_HOJAS
     return p?.fraseGrande || fraseGrande(p?.categoria)
   }
-  if (estilo === 'nutriofertas') return forma === 'fiesta' ? (d as DatosNutriofertas).portada.titulo : `${kicker} / de la semana`
+  if (estilo === 'nutriofertas') return `${kicker} / de la semana`
   const l = d as DatosLanzamiento
   if (l.portada.titulo && l.portada.titulo !== TITULO_LANZAMIENTO) return l.portada.titulo
   return l.una.conPrecio && conOferta(l.una.producto) ? '¡Llegó / en oferta!' : '¡Llegó a / la tienda!'
