@@ -19,9 +19,10 @@ export async function asegurarMiniaturas(lista: DisenoLista[]) {
     .select({ ref: exportaciones.referenciaId, huella: exportaciones.huella, estado: exportaciones.estado, terminadoEn: exportaciones.terminadoEn })
     .from(exportaciones)
     .where(and(eq(exportaciones.tipo, 'diseno'), inArray(exportaciones.referenciaId, faltan.map((d) => d.id))))
-  const ids = await productosDePrueba()
+  const comunes = await productosDePrueba()
   let n = 0
   for (const d of faltan) {
+    const ids = d.base === 'catalogo' ? await productosDePrueba('catalogo') : comunes
     const huella = huellaMiniatura(d.version)
     const fallo = previas.find((p) => p.ref === d.id && p.huella === huella && p.estado === 'error' && p.terminadoEn && Date.now() - p.terminadoEn.getTime() < 10 * 60_000)
     if (fallo) continue

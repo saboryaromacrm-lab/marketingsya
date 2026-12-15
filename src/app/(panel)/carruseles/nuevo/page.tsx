@@ -21,7 +21,7 @@ export default async function NuevoCarrusel() {
         </Aviso>
       )}
       <div className="elegir-estilo">
-        {(Object.keys(ESTILOS) as EstiloCarrusel[]).map((e) => (
+        {(Object.keys(ESTILOS) as EstiloCarrusel[]).filter((e) => e !== 'catalogo').map((e) => (
           <form key={e} action={crearCarrusel.bind(null, e)} className="tarjeta opcion-estilo">
             <img src={`/interfaz/carrusel-${e}.jpg?v=20261204`} alt="" />
             <b>{ESTILOS[e].nombre}{ESTILOS[e].principal ? <> <span className="chip chip-ok">PRINCIPAL</span></> : null}</b>

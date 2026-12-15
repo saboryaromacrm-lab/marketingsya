@@ -14,6 +14,7 @@ import { nutriFiesta } from './plantilla-nutri-fiesta'
 import { recetasPapel } from './plantilla-recetas-papel'
 import { claveBase, MAX, numeroTanda, repartoNutri, repartoParejo, tandas, type DatosCarrusel, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaCarrusel, type ProductoNutri } from './tipos'
 import { renglonDetalle } from './mecanica'
+import type { MarcaPieza } from './plantilla-catalogo'
 
 export type ProductoPieza = {
   id: number
@@ -41,6 +42,7 @@ export type ContextoPlaca = {
   contacto: ContactoPieza // de Configuración › General (con el link de la oferta, si la pieza lo tiene)
   qr: string // QR (data URI): al link de la oferta si hay, si no a la tienda de Configuración
   tema: Tema // diseño elegido (Creación › Diseños): letra, tamaños, adornos y textos fijos; los colores se cambian al final
+  marca?: MarcaPieza | null // solo el catálogo de marca: nombre y logo (el propio si Lucas lo subió, si no el del ERP)
 }
 
 export const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00', gris: '#3e564c' }

@@ -761,6 +761,20 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .asistente-formato input { accent-color: var(--verde); width: 18px; height: 18px; }
 .asistente-caja { height: 80px; background: var(--superficie-sutil); border: 1px dashed #b9c9bd; border-radius: 6px; display: grid; place-items: center; color: var(--texto-suave); }
 .asistente-elegidos { display: flex; flex-wrap: wrap; gap: 8px; }
+.mc { display: flex; flex-direction: column; gap: 10px; }
+.mc-grilla { width: 100%; }
+.mc-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.mc-marca { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 8px; display: grid; gap: 4px; justify-items: center; text-align: center; background: var(--superficie); cursor: pointer; font: inherit; color: inherit; }
+.mc-marca:disabled { cursor: progress; }
+.mc-marca-activa { border-color: var(--verde); background: #eef6f0; box-shadow: inset 0 0 0 1px var(--verde); }
+.mc-logo { width: 96px; height: 56px; display: grid; place-items: center; }
+.mc-logo img { max-width: 96px; max-height: 56px; object-fit: contain; }
+.mc-logo b { width: 48px; height: 48px; border-radius: 50%; background: var(--superficie-sutil); color: var(--verde); display: grid; place-items: center; font-size: 17px; }
+.mc-nombre { font-weight: 700; font-size: 13.5px; line-height: 1.2; }
+.mc-marca small { color: var(--texto-suave); font-size: 12px; }
+.mc-sin-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mc-sin-logo span { flex: 1; min-width: 200px; }
+@media (max-width: 900px) { .mc-grilla { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .mc-logo { width: 80px; height: 48px; } .mc-logo img { max-width: 80px; max-height: 48px; } }
 .chip-producto { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; }
 .chip-producto img { width: 26px; height: 26px; object-fit: cover; border-radius: 50%; background: #fff; }
 .chip-producto button { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; display: inline-flex; }

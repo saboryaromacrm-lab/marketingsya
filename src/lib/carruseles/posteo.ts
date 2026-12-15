@@ -1,8 +1,9 @@
 // Texto del posteo automático de un carrusel. Puro: lo usan el editor y la pantalla «Publicar» (mismo texto en las dos).
-import { enUnaLinea, nombreCorto, textoPosteo, textoPosteoUna, type ContactoTexto, type ProductoTexto } from './textos'
-import { esUna, productoUna, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id } from './tipos'
+import { enUnaLinea, nombreCorto, textoPosteo, textoPosteoCatalogo, textoPosteoUna, type ContactoTexto, type ProductoTexto } from './textos'
+import { esUna, productoUna, type DatosCarrusel, type DatosCatalogo, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id } from './tipos'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { conOferta, muestraPrecio, tituloUna } from './una'
+import { chipsPortada, nombreDeMarca } from './catalogo'
 import type { PrecioPieza } from './plantillas'
 
 type ProductoPosteo = ProductoTexto & { fraseGrande?: string | null }
@@ -12,6 +13,12 @@ type ProductoPosteo = ProductoTexto & { fraseGrande?: string | null }
  * (lo calcula quien llama: el servidor con el catálogo, el editor con los precios de lista que ya tiene).
  */
 export function posteoCarrusel(estilo: EstiloCarrusel, datos: DatosCarrusel, info: Record<number, ProductoPosteo | undefined>, contacto: ContactoTexto, hashtags: string[], una?: { forma?: string | null; precio?: PrecioPieza }): string {
+  if (estilo === 'catalogo') {
+    const d = datos as DatosCatalogo
+    const ids = d.productos.map((p) => p.id).filter((x): x is number => x != null)
+    const marca = d.nombreMarca?.trim() || nombreDeMarca(ids.map((x) => info[x]?.marca).find((m) => !!m) ?? null)
+    return textoPosteoCatalogo({ marca, modelo: d.portada.modelo, categorias: chipsPortada(d.productos, d.titulos).filter((c) => c !== 'y mucho más'), cantidad: ids.length, contacto, hashtags })
+  }
   if (esUna(estilo, datos)) {
     const it = productoUna(estilo, datos)
     const p = it?.id != null ? info[it.id] : undefined

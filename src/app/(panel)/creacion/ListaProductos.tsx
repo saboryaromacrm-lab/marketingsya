@@ -26,6 +26,8 @@ type Props = {
   avisoInicial: string | null
   // Si no se pudieron leer las ofertas del ERP, por qué
   ofertasError: string | null
+  // Catálogo de marca: la marca elegida arriba filtra la lista (undefined = no manda)
+  marcaForzada?: number | null
   // Después de marcar o desmarcar: los elegidos como quedaron (se muestran arriba sin recargar la página)
   alCambiar: (elegidos: ElegidoVista[]) => void
 }
@@ -56,7 +58,7 @@ function ElegirMarca({ valor, opciones, alCambiar }: { valor: FiltrosLista['marc
   )
 }
 
-export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, elegidosIds, tope, una = false, listaNombre, alCambiar, avisoInicial, ofertasError }: Props) {
+export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, elegidosIds, tope, una = false, listaNombre, alCambiar, avisoInicial, ofertasError, marcaForzada }: Props) {
   const [f, setF] = useState(filtrosIniciales)
   const [res, setRes] = useState(inicial)
   const [cargando, setCargando] = useState(false)
@@ -79,8 +81,17 @@ export function ListaProductos({ tipo, filtrosIniciales, inicial, opciones, eleg
     nuevosAutomatico.current = tipo === 'lanzamiento' || tipo === 'fecha'
     ofertaAutomatico.current = TIPOS_CON_OFERTA.includes(tipo)
     setAviso(null)
-    setF(filtrosDeTipo(tipo))
+    setF({ ...filtrosDeTipo(tipo), ...(marcaForzada != null ? { marca: marcaForzada } : {}) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tipo])
+
+  // Al elegir otra marca para el catálogo, la lista muestra solo esa (con lo tildado arriba)
+  const marcaPrevia = useRef(marcaForzada)
+  useEffect(() => {
+    if (marcaPrevia.current === marcaForzada) return
+    marcaPrevia.current = marcaForzada
+    if (marcaForzada != null) setF((x) => ({ ...x, marca: marcaForzada, q: '', pagina: 1 }))
+  }, [marcaForzada])
 
   // Cada cambio de filtros: se pide la página y se guarda en la dirección (si salís y volvés, siguen puestos)
   useEffect(() => {

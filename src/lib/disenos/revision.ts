@@ -71,7 +71,7 @@ export async function ejecutarRevision(t: TrabajoRevision) {
   const inicio: RevisionDiseno = { estado: 'corriendo', pedido: ahora(), hechas: 0, total: 0, placas: [], generales: [], productos: [] }
   if (!d) return
   try {
-    const ids = t.largos ? await nombresMasLargos(20) : await productosDePrueba()
+    const ids = t.largos ? await nombresMasLargos(20) : await productosDePrueba(d.base)
     // Con los nombres largos, de a 5: cada tanda arma todas las placas con esos productos
     const t0 = await temaDeDiseno(d.id, t.numero)
     const forma = t0 ? formaDe(t0.tema) : null

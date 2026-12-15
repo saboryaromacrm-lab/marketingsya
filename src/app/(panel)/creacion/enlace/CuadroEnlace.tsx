@@ -47,7 +47,7 @@ export function CuadroEnlace({ tipo, id, inicial, productoIds, antes, alCambiar 
     setCopiado(true)
     setTimeout(() => setCopiado(false), 1500)
   }
-  const opciones = (conOfertas ? ['oferta', 'tienda', 'producto'] : ['tienda', 'producto']) as DestinoEnlace[]
+  const opciones = [...(conOfertas ? ['oferta'] : []), ...(v.enlace?.marcaId ? ['marca'] : []), 'tienda', 'producto'] as DestinoEnlace[]
 
   return (
     <div className="tarjeta panel-enlace">
@@ -74,6 +74,7 @@ export function CuadroEnlace({ tipo, id, inicial, productoIds, antes, alCambiar 
       ) : (
         <p className="texto-chico">Sin link propio: el QR y las placas llevan a la tienda, como siempre.</p>
       )}
+      {destino === 'marca' && <p className="texto-chico">Lleva a la tienda con todos los productos de la marca (la página de la marca en la tienda online).</p>}
       {destino === 'oferta' && v.ofertas.length > 0 && (
         <p className="texto-chico">
           Lleva a la tienda con solo {v.ofertas.length === 1 ? 'la oferta' : 'las ofertas'} de esta pieza:{' '}

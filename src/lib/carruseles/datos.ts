@@ -3,6 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { urlMedia } from '@/lib/media'
+import { logoRecortado } from '@/lib/catalogo/logos'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { detalleBase } from '@/lib/promos/calculo'
 import { historiaHojas, tieneHistoriaPropia } from './plantilla-hojas'
@@ -14,13 +15,14 @@ import { htmlPlaca, type ContextoPlaca, type PrecioPieza, type ProductoPieza } f
 import { leerConfig } from '@/lib/configuracion'
 import { qrContacto } from '@/lib/piezas/qr'
 import { conEnlace, limpiarEnlace } from '@/lib/enlaces/reglas'
-import { esUna, idsDe, productoUna, limpiarDatos, placasDe, type DatosCarrusel, type DatosHojas, type ProductoNutri } from './tipos'
+import { esUna, idsDe, productoUna, limpiarDatos, placasDe, type DatosCarrusel, type DatosCatalogo, type DatosHojas, type ProductoNutri } from './tipos'
 import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { envolverHistoria } from './historia'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { aplicarTema, formaDe } from '@/lib/disenos/reglas'
 import { nutriFiesta } from './plantilla-nutri-fiesta'
 import { lugarDePlaca } from '@/lib/disenos/adornos-reglas'
+import { htmlCatalogo, type MarcaPieza } from './plantilla-catalogo'
 
 const { carruseles, productos, marcas } = esquema
 
@@ -55,12 +57,25 @@ export async function productosPieza(ids: number[]): Promise<Map<number, Product
   )
 }
 
+/** La marca de un catálogo: nombre y logo (el que subió Lucas gana sobre el del ERP). */
+export async function marcaPieza(marcaId: number | null | undefined): Promise<MarcaPieza | null> {
+  if (marcaId == null) return null
+  const [m] = await db.select({ id: marcas.id, nombre: marcas.nombre, propio: marcas.logoPropio, erp: marcas.logoArchivo }).from(marcas).where(eq(marcas.id, marcaId))
+  if (!m) return null
+  // El propio ya se guarda recortado; el del ERP se recorta la primera vez (algunos vienen chicos en un lienzo grande)
+  const logo = m.propio ?? (m.erp ? await logoRecortado(m.erp) : null)
+  return { id: m.id, nombre: m.nombre, logo: logo ? urlMedia(logo) : null }
+}
+
 export async function cargarCarrusel(id: number) {
   const [c] = await db.select().from(carruseles).where(eq(carruseles.id, id))
   if (!c) return null
   const datos = limpiarDatos(c.estilo, c.datos)
-  const [prods, config, diseno] = await Promise.all([productosPieza(idsDe(c.estilo, datos)), leerConfig(), temaDePieza(c.estilo, c.disenoId, c.disenoVersion)])
-  return { carrusel: c, datos, productos: prods, contacto: conEnlace(config.contacto, limpiarEnlace(c.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version }
+  const [prods, config, diseno, marca] = await Promise.all([
+    productosPieza(idsDe(c.estilo, datos)), leerConfig(), temaDePieza(c.estilo, c.disenoId, c.disenoVersion),
+    c.estilo === 'catalogo' ? marcaPieza((datos as DatosCatalogo).marcaId) : null,
+  ])
+  return { carrusel: c, datos, productos: prods, contacto: conEnlace(config.contacto, limpiarEnlace(c.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, marca }
 }
 export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrusel>>>
 
@@ -116,6 +131,12 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     contacto: c.datos.extremos?.cierre === false && (c.contacto as ContactoPieza).enlace ? { ...c.contacto, web: (c.contacto as ContactoPieza).enlace! } : c.contacto,
     qr: qrContacto(c.contacto),
     tema: c.tema,
+    marca: c.marca ?? null,
+  }
+  // Catálogo de marca: su propio dibujo en el feed y en la historia (los adornos de las placas de productos van también en la imagen sola)
+  if (c.carrusel.estilo === 'catalogo') {
+    const lugar = placa.clave === 'una' ? 'producto' : lugarDePlaca('catalogo', placa.clave)
+    return aplicarTema(htmlCatalogo(ctx, historia ? 1920 : 1350), c.tema, lugar)
   }
   // Una sola imagen: su propio dibujo en el feed y en la historia (sin envoltura, sin adornos de la biblioteca)
   if (placa.clave === 'una') return aplicarTema(htmlUna({ ...ctx, contacto: c.contacto }, historia ? 1920 : 1350), c.tema)

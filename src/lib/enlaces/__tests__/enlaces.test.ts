@@ -22,6 +22,14 @@ describe('a dónde lleva', () => {
     expect(rutaDestino('tienda', [25], null)).toBe('/')
     expect(rutaDestino('oferta', [], null)).toBe('/')
   })
+  it('la marca (catálogo de marca): la tienda con solo esa marca', () => {
+    expect(rutaDestino('marca', [], null, 138)).toBe('/tienda?marca=138')
+    expect(rutaDestino('marca', [], null, null)).toBe('/')
+    const e = enlaceNuevo('marca', [], null, 138)
+    expect(e.ruta).toBe('/tienda?marca=138')
+    expect(limpiarEnlace(e)).toEqual(e)
+    expect(limpiarEnlace({ ...e, marcaId: -3 })!.marcaId).toBeNull()
+  })
   it('lo que viene de la base siempre queda dentro de lo permitido', () => {
     expect(limpiarEnlace(null)).toBeNull()
     const e = limpiarEnlace({ destino: 'x', ofertas: [3, 'a', -1, 3], ruta: '//afuera.com', codigo: 'NO VALE', productoId: 2.5 })!

@@ -55,6 +55,7 @@ export const LUGARES: Record<BaseDiseno, { clave: string; nombre: string }[]> = 
     { clave: 'porQue', nombre: '¿Por qué Sabor y Aroma?' }, { clave: 'cierre', nombre: 'Cierre' },
   ],
   hojas: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'uno', nombre: 'Placas de un producto' }, { clave: 'trio', nombre: 'Placas de tres productos' }, { clave: 'cierre', nombre: 'Cierre' }],
+  catalogo: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'producto', nombre: 'Placas de productos (y la imagen sola)' }, { clave: 'cierre', nombre: 'Cierre' }],
   promo: [{ clave: 'historia', nombre: 'Historia (1080×1920)' }, { clave: 'feed', nombre: 'Feed' }, { clave: 'uno', nombre: 'Uno por producto' }],
 }
 

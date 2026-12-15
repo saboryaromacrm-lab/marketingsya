@@ -41,6 +41,8 @@ export type InfoCarrusel = Awaited<ReturnType<typeof infoProductosCarrusel>>[num
 /** Carrusel nuevo con el estilo elegido y los productos marcados en el catálogo. */
 export async function crearCarrusel(estilo: string) {
   if (!esEstilo(estilo)) return
+  // El catálogo de marca se arma desde Nueva pieza (ahí se elige la marca)
+  if (estilo === 'catalogo') redirect('/creacion?tipo=catalogo')
   const elegidos = await db.select({ id: seleccion.productoId }).from(seleccion).orderBy(asc(seleccion.agregadoEn))
   const ids = elegidos.map((e) => e.id)
   const hoy = hoyFormosa()
@@ -72,6 +74,8 @@ export async function guardarCarrusel(id: number, g: Guardar): Promise<Resultado
   const textoPosteo = typeof g.textoPosteo === 'string' && g.textoPosteo.trim() ? g.textoPosteo.slice(0, 2200) : null
   // Si cambió el estilo, el diseño pasa a ser uno de ese estilo
   const [antes] = await db.select({ estilo: carruseles.estilo, datos: carruseles.datos }).from(carruseles).where(eq(carruseles.id, id))
+  // El catálogo de marca no se pasa a otro estilo (ni al revés): tiene su marca y sus categorías
+  if (antes && (antes.estilo === 'catalogo') !== (g.estilo === 'catalogo')) return { error: 'El catálogo de marca no se puede pasar a otro estilo: armá uno nuevo.' }
   // «Una sola imagen» se prende o se apaga solo mientras es borrador: lo exportado o publicado no cambia
   if (antes && esUna(antes.estilo, antes.datos) !== esUna(g.estilo, limpio)) {
     const [hecha] = await db.select({ id: exportaciones.id }).from(exportaciones).where(and(eq(exportaciones.tipo, 'carrusel'), eq(exportaciones.referenciaId, id), eq(exportaciones.estado, 'ok'))).limit(1)

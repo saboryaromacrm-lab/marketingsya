@@ -26,10 +26,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const v = Number(q.get('v')) || null
   const d = Number.isInteger(id) && id > 0 ? await temaDeDiseno(id, v, ajustes, leerBorrador(q.get('pl'))) : null
   if (!d) return new Response('No existe ese diseño', { status: 404 })
-  const ids = await productosPedidos(q.get('productos'))
+  const ids = await productosPedidos(q.get('productos'), d.base)
   const video = q.get('video')
   if (video) {
-    if (!esFormatoVideo(video) || d.base === 'hojas' || formaSinVideo(formaDe(d.tema))) return new Response('No existe ese video', { status: 404 })
+    if (!esFormatoVideo(video) || d.base === 'hojas' || d.base === 'catalogo' || formaSinVideo(formaDe(d.tema))) return new Response('No existe ese video', { status: 404 })
     const r = await videoMuestra(d.base, d.variante, d.tema, ids, video, q.get('vista') === '1')
     return respuestaHtml(r.html)
   }

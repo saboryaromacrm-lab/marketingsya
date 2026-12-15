@@ -36,7 +36,7 @@ export function limpiarAnimacion(v: unknown, base: AnimacionPieza = ANIMACION_IN
 
 /** Estilos de carrusel que no llevan videos (solo carrusel e historia en imagen), o con un diseño sin videos («Ahorrá y festejá»). */
 // La pieza de una sola imagen tampoco lleva videos (12/12/2026)
-export const sinVideos = (estilo: EstiloCarrusel | null | undefined, forma?: string | null, una = false) => una || estilo === 'hojas' || formaSinVideo(forma)
+export const sinVideos = (estilo: EstiloCarrusel | null | undefined, forma?: string | null, una = false) => una || estilo === 'hojas' || estilo === 'catalogo' || formaSinVideo(forma)
 
 export function limpiarFormatosCarrusel(v: unknown, base: FormatosCarrusel = FORMATOS_CARRUSEL_INICIAL, estilo?: EstiloCarrusel, forma?: string | null, una = false): FormatosCarrusel {
   const f = obj(v)

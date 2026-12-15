@@ -786,6 +786,31 @@ Poner contador visible y corte automático al llegar al tope.
   - Pruebas: 11 de reglas y una de punta a punta (39 de 39): asistente, Producto destacado, Lanzamiento con precio, pasar un carrusel de 3 a una
     imagen, título propio, desbordes, exportar (feed 1080×1350 e historia 1080×1920), Publicar, Mis piezas y celular.
 
+- **Catálogo de marca, hecho el 15/12/2026** (pedido de Lucas: «Somos distribuidores de CACHAFAZ, con todos los productos de esa marca
+  bien acomodados, sin precio, solo con los nombres»; aprobó las respuestas y el borrador 2, sin fondo blanco detrás de los productos):
+  - **Estilo nuevo** `catalogo` (carrusel o una imagen, sin videos; también base de Diseños: «Catálogo de marca», migración 0026, de entrada).
+    Reglas puras en `src/lib/carruseles/catalogo.ts` (con pruebas): por categoría (las de más productos primero, «Otros» al final), placas
+    parejas de 1 a 6 (1–3 en fila, 4 en 2×2, 5–6 en 3×2; 7 → 4 y 3), título por categoría y «(sigue)», hasta 8 placas de productos; si no
+    entran, las categorías chicas se juntan en «Y mucho más» (la más grande nunca), y lo que igual no entra queda afuera (`entranEnCatalogo`).
+    Hasta 6 productos sale **una sola imagen** (se cambia a mano). Tope 48 productos: los de más stock.
+  - **Dibujo** (`plantilla-catalogo.ts`): papel crema, letra angosta, fotos fundidas con el papel (multiply) con sombra de piso, nombre sin la
+    marca y la medida abajo. Portada con dos modelos («Somos distribuidores de» / «Encontrá toda la línea»), frase y título editables
+    (`{marca}` pone el nombre), el logo, cantidad y categorías. Cierre con dos tarjetas iguales: «Comprá online» (QR y link a la tienda con
+    solo esa marca, sin mínimo) y «Mayoristas, consultá precios por WhatsApp»; abajo «Somos distribuidores de [logo] · @saboryaroma__».
+    Historias propias en 1080×1920.
+  - **Logo de la marca:** el propio (se sube desde el paso de la marca en Nueva pieza, `POST /api/marcas/N/logo`, PNG/SVG/WebP hasta 5 MB,
+    se guarda en PNG recortado, columna `marcas.logo_propio`, la sincronización no lo pisa) o el del ERP **recortado** la primera vez
+    (`src/lib/catalogo/logos.ts`, `MEDIA_DIR/recortes/`: varios vienen chicos en un lienzo grande). Sin logo, el nombre en letra grande.
+  - **Dónde:** Nueva pieza › «Catálogo de marca» (paso «¿Qué marca?» con buscador, logo o iniciales y cuántos productos con foto; al elegirla
+    se tildan sus productos y avisa cuántos quedaron afuera) y botón «Armar catálogo» en el Catálogo al filtrar por marca
+    (`/creacion?tipo=catalogo&marca=N&armar=1`). Solo entran los de la marca más repetida entre los elegidos.
+  - **Link:** destino nuevo `marca` (`/tienda?marca=N`, medible del ERP como los demás). La tienda y el ERP ya lo aceptaban: no se tocaron.
+  - **Editor:** sin selector de estilo (no se pasa a otro ni al revés, también en el servidor); paneles de portada (modelo, frase, título,
+    nombre de la marca, categorías sí/no), de cada placa (título de la categoría, nombres, sacar y sumar productos) y del cierre. Avisa si
+    hay productos que no entran. Mis piezas tiene la pestaña «Catálogos». Posteo automático con una categoría por renglón y los mayoristas.
+  - Pruebas: 9 de reglas (`catalogo.test.ts`), la del link a la marca y una de punta a punta (19 de 19): desde el Catálogo, Cachafaz en
+    carrusel, editar, exportar, Publicar, La Serenísima (87 productos, sin logo, subir logo), Lilen en una imagen, Mis piezas y celular.
+
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
 - 2.184 productos, 260 marcas (77 con logo), 27 categorías; 26 productos sin categoría.

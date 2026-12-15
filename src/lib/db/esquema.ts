@@ -45,6 +45,8 @@ export const marcas = pgTable('marcas', {
   logoErpVersion: text('logo_erp_version'),
   // Ruta dentro de MEDIA_DIR del logo copiado a nuestro servidor
   logoArchivo: text('logo_archivo'),
+  // Logo que sube Lucas para las marcas sin logo en el ERP (o para reemplazarlo): gana sobre el del ERP (15/12/2026)
+  logoPropio: text('logo_propio'),
   cantidadProductos: integer('cantidad_productos').notNull().default(0),
   huella: text('huella').notNull(),
   dadaDeBaja: boolean('dada_de_baja').notNull().default(false),
@@ -359,7 +361,7 @@ export const promoFilas = pgTable(
 // Carruseles (etapa 2): los 3 estilos aprobados y «Hojas y letra grande» (Diseños, parte 3). El contenido de cada estilo va en `datos`
 // (ver src/lib/carruseles/tipos.ts); los productos se guardan por id y se leen del catálogo al dibujar.
 // ---------------------------------------------------------------------------
-export type EstiloCarrusel = 'lanzamiento' | 'nutriofertas' | 'recetas' | 'hojas'
+export type EstiloCarrusel = 'lanzamiento' | 'nutriofertas' | 'recetas' | 'hojas' | 'catalogo'
 export type FormatosCarrusel = { carrusel: boolean; historia: boolean; reel: boolean; historiaVideo: boolean; videoFeed: boolean }
 export const carruseles = pgTable('carruseles', {
   id: serial('id').primaryKey(),
