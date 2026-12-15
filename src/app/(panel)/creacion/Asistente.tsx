@@ -4,7 +4,9 @@ import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Icono } from '@/components/Icono'
 import type { DisponibilidadIA } from '@/lib/ia/disponibilidad'
-import { crearDesdeAsistente, elegirConIA, sacarElegido, type TipoNueva } from './acciones'
+import { crearDesdeAsistente, elegirConIA, sacarElegido, type MarcaCatalogo as Marca, type TipoNueva } from './acciones'
+import { MarcaCatalogo } from './MarcaCatalogo'
+import { CATALOGO } from '@/lib/carruseles/catalogo'
 import { ListaProductos } from './ListaProductos'
 import type { ListaPiezas, OpcionesListaPiezas } from '@/lib/catalogo/lista-piezas'
 import { TOPE_POR_TIPO, type FiltrosLista } from '@/lib/catalogo/lista-piezas-reglas'
@@ -18,6 +20,11 @@ type Props = {
   tipoInicial: TipoNueva
   /** Tipos cuyo diseño de entrada no lleva videos (como «Ahorrá y festejá»). */
   sinVideo: string[]
+  /** Catálogo de marca: las marcas con productos para piezas y la elegida (desde el Catálogo, «Armar catálogo»). */
+  marcas: Marca[]
+  marcaInicial: number | null
+  /** Venir del Catálogo con «Armar catálogo»: se tildan solos los productos de la marca. */
+  armarMarca: boolean
   listaProductos: { filtros: FiltrosLista; inicial: ListaPiezas; opciones: OpcionesListaPiezas; listaNombre: string; aviso: string | null; ofertasError: string | null }
 }
 
@@ -30,6 +37,7 @@ const TIPOS: { clave: TipoNueva; nombre: string; icono: string; detalle: string;
   { clave: 'receta', nombre: 'Receta', icono: 'restaurant', detalle: 'Ingredientes del catálogo y pasos. Como Lanzamiento, sin precio.' },
   { clave: 'promo', nombre: 'Promo (flyer)', icono: 'sell', detalle: 'Lista de precios con %, cantidades y vigencia.' },
   { clave: 'fecha', nombre: 'Fecha especial', icono: 'celebration', detalle: 'Para la próxima fecha especial de Argentina.' },
+  { clave: 'catalogo', nombre: 'Catálogo de marca', icono: 'storefront', detalle: 'Todos los productos de una marca, por categoría, sin precio. Imagen o carrusel.' },
 ]
 
 type Formato = { clave: string; nombre: string; detalle: string; icono: string; ancho: number }
@@ -41,6 +49,8 @@ const FORMATOS_CARRUSEL: Formato[] = [
   { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'Animado 4:5', icono: 'smart_display', ancho: 64 },
 ]
 const VIDEOS = ['reel', 'historiaVideo', 'videoFeed']
+// Con muchos elegidos (el catálogo de marca llega a 48) se muestran los primeros y «y N más»
+const CHIPS = 16
 // Tipos que se pueden hacer de una sola imagen (Producto destacado lo es siempre; Receta y Promo no)
 const CON_UNA: TipoNueva[] = ['hojas', 'lanzamiento', 'nutriofertas', 'fecha']
 const FORMATOS_PROMO: Formato[] = [
@@ -52,7 +62,7 @@ const FORMATOS_PROMO: Formato[] = [
   { clave: 'videoFeed', nombre: 'Video de feed', detalle: 'Animado 4:5', icono: 'smart_display', ancho: 64 },
 ]
 
-export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, tipoInicial, sinVideo, listaProductos }: Props) {
+export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, tipoInicial, sinVideo, marcas, marcaInicial, armarMarca, listaProductos }: Props) {
   // Los elegidos se actualizan con lo que devuelven las acciones (sin recargar la página ni invalidar la app)
   const [elegidos, setElegidos] = useState(elegidosIniciales)
   useEffect(() => setElegidos(elegidosIniciales), [elegidosIniciales])
@@ -60,17 +70,23 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
   const [fc, setFc] = useState<Record<string, boolean>>({ ...formatos })
   const [fp, setFp] = useState<Record<string, boolean>>({ historia: true, feed: true, uno: false, reel: formatos.reel, historiaVideo: formatos.historiaVideo, videoFeed: formatos.videoFeed })
   const [error, setError] = useState<string | null>(null)
+  const [verTodos, setVerTodos] = useState(false)
   const [pendiente, empezar] = useTransition()
   const [pensando, empezarIA] = useTransition()
   const esPromo = tipo === 'promo'
+  const esCatalogo = tipo === 'catalogo'
+  // La marca del catálogo: al elegirla se tildan sus productos y la lista de abajo se filtra por ella
+  const [marca, setMarca] = useState<number | null>(marcaInicial)
   // Una sola imagen: se prende sola con 1 producto elegido y se puede cambiar a mano (null = automático)
   const [unaManual, setUnaManual] = useState<boolean | null>(null)
-  const una = tipo === 'destacado' || (CON_UNA.includes(tipo) && (unaManual ?? elegidos.length === 1))
+  // En el catálogo de marca, hasta 6 productos entran en una imagen (y se pueden seguir sumando)
+  const una = tipo === 'destacado' || (esCatalogo && (unaManual ?? elegidos.length <= CATALOGO.una)) || (CON_UNA.includes(tipo) && (unaManual ?? elegidos.length === 1))
   // Elegida a mano (o Producto destacado): un solo producto, y tocar otro lo cambia. En automático se pueden seguir sumando.
   const soloUno = tipo === 'destacado' || (CON_UNA.includes(tipo) && unaManual === true)
   // «Destacados» y «Producto destacado» (Hojas y letra grande) no llevan videos
   // También los tipos cuyo diseño de entrada no los lleva (como «Ahorrá y festejá»)
-  const sinVideos = una || tipo === 'hojas' || sinVideo.includes(tipo)
+  // El catálogo de marca tampoco
+  const sinVideos = una || tipo === 'hojas' || esCatalogo || sinVideo.includes(tipo)
   const lista = (esPromo ? FORMATOS_PROMO : FORMATOS_CARRUSEL).filter((f) => !sinVideos || !VIDEOS.includes(f.clave))
     // Con una sola imagen, el feed es una foto suelta (no un carrusel)
     .map((f) => (una && f.clave === 'carrusel' ? { ...f, nombre: 'Foto de feed', detalle: 'Una imagen 1080×1350', icono: 'image' } : f))
@@ -99,14 +115,26 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
         </div>
       </section>
 
-      {CON_UNA.includes(tipo) && (
+      {esCatalogo && (
+        <section className="tarjeta asistente-paso">
+          <div className="paso-titulo"><span className="paso-num"><Icono nombre="storefront" tamano={18} /></span><h2 className="titulo-seccion">¿Qué marca?</h2></div>
+          <p className="texto-chico">Elegí la marca y tildamos todos sus productos con foto, ordenados por categoría. Abajo podés sacar o sumar. Solo entran los de esa marca.</p>
+          <MarcaCatalogo marcas={marcas} elegida={marca} elegirAlEntrar={armarMarca} alElegir={(id, e) => { setMarca(id); setElegidos(e); setUnaManual(null) }} />
+        </section>
+      )}
+
+      {(CON_UNA.includes(tipo) || esCatalogo) && (
         <section className="tarjeta asistente-paso">
           <div className="paso-titulo"><span className="paso-num"><Icono nombre="image" tamano={18} /></span><h2 className="titulo-seccion">¿Cuántas imágenes?</h2></div>
           <div className="segmentado" role="radiogroup" aria-label="Carrusel o una sola imagen">
             <button type="button" role="radio" aria-checked={!una} className={!una ? 'segmentado-activo' : ''} onClick={() => setUnaManual(false)}>Carrusel</button>
             <button type="button" role="radio" aria-checked={una} className={una ? 'segmentado-activo' : ''} onClick={() => setUnaManual(true)}>Una sola imagen</button>
           </div>
-          <p className="texto-chico">{una ? 'Un solo producto en una imagen bien armada, sin portada ni cierre. Sin videos.' : 'Varias placas: portada, productos y cierre con QR.'}{unaManual == null ? ' Con un solo producto elegido se pasa sola a una imagen; si sumás otro, vuelve a carrusel.' : ''}</p>
+          {esCatalogo ? (
+            <p className="texto-chico">{una ? `Hasta ${CATALOGO.una} productos en una imagen, con el logo arriba y el contacto abajo.` : 'Portada con el logo, una placa por categoría (hasta 6 productos cada una) y cierre con QR y WhatsApp.'}{unaManual == null ? ` Se elige sola: hasta ${CATALOGO.una} productos, una imagen; con más, carrusel.` : ''}{una && elegidos.length > CATALOGO.una ? ` Elegiste ${elegidos.length}: en la imagen entran los primeros ${CATALOGO.una}.` : ''}</p>
+          ) : (
+            <p className="texto-chico">{una ? 'Un solo producto en una imagen bien armada, sin portada ni cierre. Sin videos.' : 'Varias placas: portada, productos y cierre con QR.'}{unaManual == null ? ' Con un solo producto elegido se pasa sola a una imagen; si sumás otro, vuelve a carrusel.' : ''}</p>
+          )}
         </section>
       )}
 
@@ -128,20 +156,21 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
         <div className="paso-titulo"><span className="paso-num">3</span><h2 className="titulo-seccion">¿Qué productos?</h2></div>
         {elegidos.length ? (
           <div className="asistente-elegidos">
-            {elegidos.map((e) => (
+            {(verTodos ? elegidos : elegidos.slice(0, CHIPS)).map((e) => (
               <span key={e.id} className="chip chip-producto">
                 {e.foto ? <img {...imagenMini(e.foto, 32)} alt="" /> : <Icono nombre="image_not_supported" tamano={16} />}
                 {e.nombre}
                 <button type="button" aria-label={`Sacar ${e.nombre}`} onClick={() => empezar(async () => setElegidos(await sacarElegido(e.id)))}><Icono nombre="close" tamano={14} /></button>
               </span>
             ))}
+            {elegidos.length > CHIPS && <button type="button" className="enlace texto-chico" onClick={() => setVerTodos((x) => !x)}>{verTodos ? 'Ver menos' : `y ${elegidos.length - CHIPS} más`}</button>}
           </div>
         ) : (
-          <p className="texto-suave">Todavía no elegiste productos. Marcalos en la lista de abajo, en el catálogo o pedile a la IA que elija.</p>
+          <p className="texto-suave">{esCatalogo ? 'Elegí la marca de arriba y se tildan solos sus productos.' : 'Todavía no elegiste productos. Marcalos en la lista de abajo, en el catálogo o pedile a la IA que elija.'}</p>
         )}
         <div className="fila-chips">
           <Link prefetch={false} className="btn btn-chico" href="/catalogo"><Icono nombre="inventory_2" tamano={16} />Elegir en el catálogo</Link>
-          <button type="button" className="btn btn-chico boton-ia" disabled={!ia.disponible || pensando} title={ia.motivo ?? ''} onClick={() => empezarIA(async () => {
+          {!esCatalogo && <button type="button" className="btn btn-chico boton-ia" disabled={!ia.disponible || pensando} title={ia.motivo ?? ''} onClick={() => empezarIA(async () => {
             setError(null)
             const r = await elegirConIA(una ? 1 : tipo === 'hojas' ? 6 : 4)
             if ('error' in r) setError(r.error)
@@ -149,8 +178,8 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           })}>
             <Icono nombre={pensando ? 'sync' : 'auto_awesome'} tamano={16} className={pensando ? 'girando' : ''} />{pensando ? 'Pensando…' : 'Que la IA elija'}
             {!pensando && ia.disponible && <small className="costo-ia">{ia.costo}</small>}
-          </button>
-          {una && elegidos.length > 1 && <span className="texto-chico">Es una sola imagen: se usa el primero ({elegidos[0].nombre}). Tocá otro en la lista para cambiarlo.</span>}
+          </button>}
+          {una && !esCatalogo && elegidos.length > 1 && <span className="texto-chico">Es una sola imagen: se usa el primero ({elegidos[0].nombre}). Tocá otro en la lista para cambiarlo.</span>}
         </div>
         <ListaProductos
           tipo={tipo}
@@ -163,6 +192,7 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
           listaNombre={listaProductos.listaNombre}
           avisoInicial={listaProductos.aviso}
           ofertasError={listaProductos.ofertasError}
+          marcaForzada={esCatalogo ? marca : undefined}
           alCambiar={setElegidos}
         />
         <button type="button" className="btn btn-pri boton-izquierda" disabled={pendiente || !marcados.length || (!elegidos.length && !esPromo)} onClick={() => empezar(async () => {

@@ -4,6 +4,7 @@
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { TITULO_FIESTA } from '@/lib/disenos/reglas'
 import { limpiarMecanica, limpiarPago, mecanicaDeLinea, pagoDeLinea, type MecanicaOferta } from './mecanica'
+import { CATALOGO, esModelo, placasCatalogo, type ModeloPortada, type ProductoCatalogo } from './catalogo'
 
 export type Id = number | null
 // Portada y cierre se pueden sacar (05/12/2026, pedido de Lucas: «solo quiero publicar la del producto»):
@@ -66,7 +67,21 @@ export type DatosHojas = {
   cierre: { titulo: string; bajada: string }
 }
 
-export type DatosCarrusel = DatosLanzamiento | DatosNutriofertas | DatosRecetas | DatosHojas
+// «Catálogo de marca» (15/12/2026): todos los productos de una marca agrupados por categoría, sin precio.
+// portada: modelo «Somos distribuidores de» o «Encontrá toda la línea»; kicker y título en null = los del modelo.
+// nombreMarca null = el de la marca escrito lindo («CACHAFAZ» → «Cachafaz»). titulos: el título propio de cada categoría.
+export type DatosCatalogo = {
+  extremos: Extremos
+  una: Una
+  marcaId: Id
+  nombreMarca: string | null
+  portada: { modelo: ModeloPortada; kicker: string | null; titulo: string | null; chips: boolean }
+  productos: ProductoCatalogo[]
+  titulos: { categoria: string; titulo: string }[]
+  cierre: { titulo: string | null }
+}
+
+export type DatosCarrusel = DatosLanzamiento | DatosNutriofertas | DatosRecetas | DatosHojas | DatosCatalogo
 
 // En este orden en los selectores: Hojas y Lanzamiento son los principales (pedido de Lucas, 04/12/2026)
 export const ESTILOS: Record<EstiloCarrusel, { nombre: string; descripcion: string; principal?: boolean }> = {
@@ -74,6 +89,7 @@ export const ESTILOS: Record<EstiloCarrusel, { nombre: string; descripcion: stri
   lanzamiento: { nombre: 'Lanzamiento', descripcion: 'Papel y ramita de olivo. Para novedades y la tienda. Hasta 20 productos, sin precio.', principal: true },
   nutriofertas: { nombre: 'NutriOfertas', descripcion: 'Como Hojas, en durazno: un producto por placa con su precio grande y el descuento.' },
   recetas: { nombre: 'Recetas', descripcion: 'Como Lanzamiento: papel y ramita, ingredientes del catálogo, pasos y por qué hace bien.' },
+  catalogo: { nombre: 'Catálogo de marca', descripcion: 'Todos los productos de una marca, por categoría y sin precio. «Somos distribuidores de…».' },
 }
 
 // Instagram, publicando por la API, acepta hasta 10 imágenes por carrusel: con la portada y el cierre quedan 8 placas
@@ -148,8 +164,25 @@ const tomar = (ids: number[], i: number): Id => ids[i] ?? null
 /** Título de entrada de la portada de NutriOfertas (con «Ahorrá y festejá» se cambia por el suyo). */
 export const TITULO_NUTRI = 'Nutri / Ofertas'
 
+/** Un catálogo de marca nuevo: los productos con su categoría (ya ordenados); hasta 6, una sola imagen. */
+export function datosCatalogo(marcaId: number | null, productos: { id: number; categoria: string | null }[]): DatosCatalogo {
+  const lista = productos.slice(0, CATALOGO.productos)
+  return {
+    extremos: { portada: true, cierre: true },
+    una: { activa: lista.length > 0 && lista.length <= CATALOGO.una, titulo: null },
+    marcaId,
+    nombreMarca: null,
+    portada: { modelo: 'distribuidores', kicker: null, titulo: null, chips: true },
+    productos: lista.length ? lista.map((p) => ({ id: p.id, nombre: null, categoria: p.categoria?.trim() ?? '' })) : [{ id: null, nombre: null, categoria: '' }],
+    titulos: [],
+    cierre: { titulo: null },
+  }
+}
+
 /** Contenido de entrada de un carrusel nuevo: los textos de los diseños aprobados y los productos elegidos. */
 export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarrusel {
+  // Sin la categoría a mano (la completa quien lo crea con datosCatalogo): todos en la misma
+  if (estilo === 'catalogo') return { ...datosCatalogo(null, ids.map((id) => ({ id, categoria: '' }))), una: { activa: false, titulo: null } }
   if (estilo === 'lanzamiento') {
     return {
       extremos: { portada: true, cierre: true },
@@ -224,7 +257,7 @@ export function datosIniciales(estilo: EstiloCarrusel, ids: number[]): DatosCarr
 // Limpieza de lo que llega del navegador: se arma desde los datos de entrada,
 // tomando solo campos conocidos, con el tipo y el largo correctos.
 // ---------------------------------------------------------------------------
-const NUMEROS = new Set(['id', 'foto', 'producto'])
+const NUMEROS = new Set(['id', 'foto', 'producto', 'marcaId'])
 const LARGO_TEXTO = 160
 
 function limpiarValor(molde: unknown, valor: unknown, clave: string, maximos: Record<string, number>, ruta: string): unknown {
@@ -248,6 +281,7 @@ function limpiarValor(molde: unknown, valor: unknown, clave: string, maximos: Re
   if (clave === 'descuento') return typeof valor === 'number' && valor >= 0 && valor <= 90 ? Math.round(valor * 100) / 100 : 0
   if (clave === 'variante') return valor === 'derecha' ? 'derecha' : 'auto'
   if (clave === 'tipo') return valor === 'trio' ? 'trio' : 'uno'
+  if (clave === 'modelo') return esModelo(valor) ? valor : 'distribuidores'
   // Textos: los que van en null (se arman solos) aceptan null; los demás, texto
   if (valor === null || valor === undefined) return molde === null ? null : ''
   if (typeof valor !== 'string') return molde
@@ -260,6 +294,7 @@ const MAXIMOS: Record<EstiloCarrusel, Record<string, number>> = {
   nutriofertas: { productos: MAX.nutriProductos, grupos: MAX.nutriPlacas },
   recetas: { 'ingredientes.items': MAX.ingredientes, 'preparacion.pasos': MAX.pasos, 'porQue.items': MAX.porQue },
   hojas: { placas: MAX.hojasPlacas, 'placas[].productos': MAX.hojasTrio },
+  catalogo: { productos: CATALOGO.productos, titulos: 40 },
 }
 
 // Moldes con un elemento de ejemplo por lista (los datos de entrada con un producto)
@@ -268,6 +303,7 @@ const MOLDES: Record<EstiloCarrusel, DatosCarrusel> = {
   nutriofertas: datosIniciales('nutriofertas', [1]),
   recetas: { ...(datosIniciales('recetas', [1]) as DatosRecetas), preparacion: { titulo: '', foto: null, pasos: [''] } },
   hojas: datosIniciales('hojas', [1]),
+  catalogo: { ...datosCatalogo(1, [{ id: 1, categoria: '' }]), titulos: [{ categoria: '', titulo: '' }] },
 }
 
 /**
@@ -311,6 +347,14 @@ export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarru
       p.productos = p.productos.map(conMecanica)
     }
   }
+  if (estilo === 'catalogo') {
+    const c = d as DatosCatalogo
+    // Sin repetir productos; nunca vacío; un título por categoría (el último que llegó)
+    const vistos = new Set<number>()
+    c.productos = c.productos.filter((p) => p.id == null || (!vistos.has(p.id) && !!vistos.add(p.id)))
+    if (!c.productos.length) c.productos = [{ id: null, nombre: null, categoria: '' }]
+    c.titulos = [...new Map(c.titulos.filter((t) => t.titulo).map((t) => [t.categoria, t])).values()]
+  }
   if (estilo === 'lanzamiento') {
     const l = d as DatosLanzamiento
     if (!l.productos.items.length) l.productos.items = [{ id: null, etiqueta: null }]
@@ -338,6 +382,8 @@ export function soloUno<T extends DatosCarrusel>(estilo: EstiloCarrusel, d: T): 
     n.productos = n.productos.slice(0, 1)
     n.grupos = n.grupos.slice(0, 1)
   }
+  // El catálogo en una imagen lleva hasta 6 productos
+  if (estilo === 'catalogo') (d as DatosCatalogo).productos = (d as DatosCatalogo).productos.slice(0, CATALOGO.una)
   return d
 }
 
@@ -346,6 +392,7 @@ export function productoUna(estilo: EstiloCarrusel, d: DatosCarrusel): ProductoN
   if (estilo === 'hojas') return (d as DatosHojas).placas[0]?.productos[0] ?? null
   if (estilo === 'nutriofertas') return (d as DatosNutriofertas).productos[0] ?? null
   if (estilo === 'lanzamiento') return (d as DatosLanzamiento).una.producto
+  // El catálogo en una imagen lleva varios productos (no uno con precio)
   return null
 }
 
@@ -358,7 +405,10 @@ export function cambiarUna<T extends DatosCarrusel>(estilo: EstiloCarrusel, d: T
   const r = structuredClone(d) as T & { una: Una }
   r.una = { ...r.una, activa }
   if (!activa) return r
-  if (estilo === 'hojas') {
+  if (estilo === 'catalogo') {
+    const c = r as unknown as DatosCatalogo
+    c.productos = c.productos.slice(0, CATALOGO.una)
+  } else if (estilo === 'hojas') {
     const h = r as unknown as DatosHojas
     const todos = h.placas.flatMap((p) => p.productos)
     const it = todos.find((x) => x.id === id) ?? todos[0] ?? productoVacio(null)
@@ -382,7 +432,7 @@ export function productosParaUna(estilo: EstiloCarrusel, d: DatosCarrusel): numb
     const l = d as DatosLanzamiento
     return [...new Set([...l.productos.items.map((x) => x.id), ...l.portada.productos].filter((x): x is number => x != null))]
   }
-  if (estilo === 'recetas') return []
+  if (estilo === 'recetas' || estilo === 'catalogo') return []
   return idsDe(estilo, d)
 }
 
@@ -405,6 +455,15 @@ export function placasDe(estilo: EstiloCarrusel, d: DatosCarrusel, forma?: strin
 
 /** Todas las placas posibles, con portada y cierre (placasDe saca las que Lucas apagó). */
 function todasLasPlacas(estilo: EstiloCarrusel, d: DatosCarrusel, forma?: string | null): PlacaCarrusel[] {
+  if (estilo === 'catalogo') {
+    const c = d as DatosCatalogo
+    const placas = placasCatalogo(c.productos, c.titulos)
+    return [
+      { clave: 'portada', nombre: 'Portada' },
+      ...placas.map((p, k) => ({ clave: `producto-${k}` as const, nombre: `${p.titulo}${p.partes > 1 ? ` ${p.parte}` : ''}` })),
+      { clave: 'cierre', nombre: 'Cierre' },
+    ]
+  }
   if (estilo === 'lanzamiento') {
     const l = d as DatosLanzamiento
     const tandasProductos = repartoParejo(l.productos.items.length, MAX.lanzamientoPorPlaca).length
@@ -445,6 +504,8 @@ export function idsDe(estilo: EstiloCarrusel, d: DatosCarrusel): number[] {
   if (estilo === 'lanzamiento') {
     const l = d as DatosLanzamiento
     ids.push(...l.portada.productos, ...l.productos.items.map((x) => x.id), l.comoComprar.foto, l.una?.producto.id ?? null)
+  } else if (estilo === 'catalogo') {
+    ids.push(...(d as DatosCatalogo).productos.map((x) => x.id))
   } else if (estilo === 'hojas') {
     ids.push(...(d as DatosHojas).placas.flatMap((p) => p.productos.map((x) => x.id)))
   } else if (estilo === 'nutriofertas') {

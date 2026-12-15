@@ -9,7 +9,7 @@ import { leerPlantilla, type PlantillaIA } from './plantilla-ia'
 import { cambiosAdornos, htmlColocados, insertarAdornos, limpiarColocados, type ColorAdorno, type Colocados } from './adornos-reglas'
 
 export type BaseDiseno = EstiloCarrusel | 'promo'
-export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'hojas', 'promo']
+export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'hojas', 'catalogo', 'promo']
 export const esBaseDiseno = (x: unknown): x is BaseDiseno => typeof x === 'string' && (BASES_DISENO as string[]).includes(x)
 export const tipoDeBase = (b: BaseDiseno): 'carrusel' | 'promo' => (b === 'promo' ? 'promo' : 'carrusel')
 
@@ -145,6 +145,25 @@ export const DEF_BASES: Record<BaseDiseno, DefBase> = {
       { clave: 'qrTitulo', nombre: 'Cierre: título junto al QR («/» corta el renglón)', defecto: 'Escaneá / y comprá', max: 40 },
       { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos. Envíos a todo Formosa Capital.', max: 90 },
       HISTORIA('Elegidos de la semana'),
+    ],
+  },
+  // Catálogo de marca (15/12/2026): papel crema, títulos en la letra angosta en mayúscula, sin precio
+  catalogo: {
+    nombre: 'Catálogo de marca',
+    grupoFondo: 'papel', fondo: 'crema', letra: 'barlow', mayusculas: true,
+    roles: { destacado: 'naranja', principal: 'verde' },
+    conPrecio: false,
+    adornos: [{ clave: 'ramas', nombre: 'Ramas de hojas' }, { clave: 'olivo', nombre: 'Ramitas de olivo junto al logo de la portada' }],
+    textos: [
+      { clave: 'catalogo', nombre: 'Placas de productos: antes del nombre de la marca', defecto: 'Catálogo', max: 24 },
+      { clave: 'publico', nombre: 'Portada: renglón de abajo', defecto: 'Minorista y mayorista · Formosa', max: 50 },
+      { clave: 'pieProductos', nombre: 'Placas de productos: al lado de la tienda', defecto: 'Minorista y mayorista', max: 30 },
+      { clave: 'online', nombre: 'Cierre: título de la tarjeta del QR', defecto: 'Comprá online', max: 24 },
+      { clave: 'sinMinimo', nombre: 'Cierre: abajo del QR', defecto: 'Sin mínimo de compra', max: 40 },
+      { clave: 'mayoristas', nombre: 'Cierre: título de la tarjeta naranja', defecto: 'Mayoristas', max: 24 },
+      { clave: 'consulta', nombre: 'Cierre: texto de la tarjeta naranja («/» corta el renglón)', defecto: 'consultá precios / por WhatsApp', max: 50 },
+      { clave: 'negocios', nombre: 'Cierre: abajo del WhatsApp', defecto: 'Pedidos para negocios, kioscos y dietéticas', max: 60 },
+      { clave: 'distribuidores', nombre: 'Cierre: renglón de abajo, antes del logo', defecto: 'Somos distribuidores de', max: 40 },
     ],
   },
   promo: {

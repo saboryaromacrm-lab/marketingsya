@@ -139,6 +139,14 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         <AccionMasiva consulta={new URLSearchParams(urlConFiltros(f).split('?')[1] ?? '').toString()} total={total} soloExcluidos={f.piezas === 'no'} />
       )}
 
+      {typeof f.marca === 'number' && total > 0 && (
+        <div className="aviso aviso-verde">
+          <Icono nombre="storefront" />
+          <span><b>¿Un catálogo de {opciones.marcas.find((m) => m.id === f.marca)?.nombre ?? 'esta marca'}?</b> Armamos un posteo con todos sus productos por categoría, sin precio, con el logo y el link a la tienda.</span>
+          <Link prefetch={false} className="btn btn-chico btn-pri" href={`/creacion?tipo=catalogo&marca=${f.marca}&armar=1`}>Armar catálogo</Link>
+        </div>
+      )}
+
       {aproximada && total > 0 && (
         <Aviso tono="ambar" dato={`No hay nada con «${f.q}» escrito así.`}>Te mostramos los productos con nombres parecidos.</Aviso>
       )}

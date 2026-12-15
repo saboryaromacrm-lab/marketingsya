@@ -2,11 +2,11 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, not, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import type { EstiloCarrusel, FormatosCarrusel } from '@/lib/db/esquema'
 import { leerConfig } from '@/lib/configuracion'
-import { datosIniciales, datosParaForma, ESTILOS, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { datosCatalogo, datosIniciales, datosParaForma, ESTILOS, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
 import { proximasFechas } from '@/lib/ia/fechas-especiales'
 import { inicioPromo, type FilaEditor } from '@/lib/promos/editor'
@@ -25,12 +25,13 @@ import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import { leerFiltrosLista, parametrosLista, tipoDe, TOPE_POR_TIPO, type FiltrosLista } from '@/lib/catalogo/lista-piezas-reglas'
 import { aplicarSeleccion } from '@/lib/seleccion'
 import { urlMedia } from '@/lib/media'
-import { enlaceDeNueva } from '@/lib/enlaces/piezas'
+import { enlaceDeMarca, enlaceDeNueva } from '@/lib/enlaces/piezas'
+import { elegirParaCatalogo, nombreDeMarca, ordenarCatalogo } from '@/lib/carruseles/catalogo'
 import { conEnlace } from '@/lib/enlaces/reglas'
 
-const { carruseles, promos, promoFilas, seleccion, productos } = esquema
+const { carruseles, promos, promoFilas, seleccion, productos, marcas } = esquema
 
-export type TipoNueva = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas'
+export type TipoNueva = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas' | 'catalogo'
 
 type ConOferta = { oferta: OfertaDeProducto; erp: ProductoNormalizado; granel: boolean; nombre: string }
 
@@ -66,7 +67,11 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
   const animacion = { ...ANIMACION_INICIAL, ...config.creacion.animacion }
   const f = formatosIn && typeof formatosIn === 'object' ? formatosIn : {}
   let destino: string
-  if (tipo === 'promo') {
+  if (tipo === 'catalogo') {
+    const r = await crearCatalogo(elegidos, f, unaImagen, config.piezas.listaId, animacion, hoy)
+    if (typeof r !== 'string') return r
+    destino = r
+  } else if (tipo === 'promo') {
     const erp = await filasDelErp()
     const enErp = new Set(erp.flatMap((x) => x.productos.map((p) => p.id)))
     const propios = elegidos.filter((id) => !enErp.has(id))
@@ -159,6 +164,60 @@ export async function crearDesdeAsistente(tipo: TipoNueva, formatosIn: Record<st
   await db.delete(seleccion)
   revalidatePath('/', 'layout')
   redirect(destino)
+}
+
+/**
+ * Catálogo de marca (15/12/2026): los elegidos agrupados por categoría (las de más productos primero), sin precio.
+ * La marca es la que más se repite entre los elegidos. Hasta 6 productos sale en una imagen (si no se eligió otra cosa).
+ * El link lleva a la tienda con solo esa marca.
+ */
+async function crearCatalogo(elegidos: number[], f: Record<string, boolean>, unaImagen: boolean, listaId: number, animacion: typeof ANIMACION_INICIAL, hoy: string): Promise<string | { error: string }> {
+  const todas = await db.select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})`, categoria: productos.categoria, marcaId: productos.marcaId }).from(productos).where(inArray(productos.id, elegidos))
+  const cuenta = new Map<number, number>()
+  for (const x of todas) if (x.marcaId != null) cuenta.set(x.marcaId, (cuenta.get(x.marcaId) ?? 0) + 1)
+  const marcaId = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+  if (marcaId == null) return { error: 'Elegí una marca: los productos a granel no tienen marca.' }
+  // Solo los de la marca (si quedó algún otro elegido de antes, no entra), en el orden en que se eligieron
+  const orden = new Map(elegidos.map((id, i) => [id, i]))
+  const filas = todas.filter((x) => x.marcaId === marcaId).sort((a, b) => (orden.get(a.id) ?? 0) - (orden.get(b.id) ?? 0))
+  const [m] = marcaId != null ? await db.select({ nombre: marcas.nombre }).from(marcas).where(eq(marcas.id, marcaId)) : []
+  const datos = datosCatalogo(marcaId, ordenarCatalogo(filas))
+  // Lo que se eligió en el asistente (de entrada, hasta 6 productos una imagen)
+  datos.una = { ...datos.una, activa: unaImagen }
+  const una = datos.una.activa
+  const diseno = await disenoParaNueva('catalogo')
+  const formatos: FormatosCarrusel = limpiarFormatosCarrusel(f, undefined, 'catalogo', diseno.forma, una)
+  const titulo = `Catálogo ${nombreDeMarca(m?.nombre ?? null)}${una ? ' · imagen' : ''} ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`
+  const [{ id }] = await db.insert(carruseles).values({ estilo: 'catalogo', disenoId: diseno.id, titulo: titulo.slice(0, 80), listaId, datos: datos as unknown as Record<string, unknown>, formatos, animacion }).returning({ id: carruseles.id })
+  await enlaceDeMarca('carrusel', id, marcaId)
+  return `/carruseles/${id}`
+}
+
+/** Las marcas para el catálogo: las que tienen productos que sirven para piezas, con su logo (el propio gana). */
+export async function marcasParaCatalogo() {
+  const filas = await db.select({ id: marcas.id, nombre: marcas.nombre, logo: sql<string | null>`coalesce(${marcas.logoPropio}, ${marcas.logoArchivo})`, n: sql<number>`count(${productos.id})::int` })
+    .from(marcas).innerJoin(productos, and(eq(productos.marcaId, marcas.id), not(productos.dadoDeBaja), not(productos.excluirDePiezas), isNotNull(fotoEfectiva)))
+    .where(not(marcas.dadaDeBaja)).groupBy(marcas.id).orderBy(desc(sql`count(${productos.id})`), asc(marcas.nombre))
+  return filas.map((m) => ({ ...m, nombre: nombreDeMarca(m.nombre), logo: m.logo ? urlMedia(m.logo) : null }))
+}
+export type MarcaCatalogo = Awaited<ReturnType<typeof marcasParaCatalogo>>[number]
+
+/**
+ * Elegir la marca del catálogo: se reemplaza lo elegido por todos sus productos que sirven para piezas, los de más
+ * stock primero hasta el tope (48). Devuelve los elegidos y cuántos quedaron afuera.
+ */
+export async function elegirMarcaCatalogo(marcaId: number): Promise<{ ok: true; elegidos: ElegidoVista[]; afuera: number; total: number } | { error: string }> {
+  const id = Number(marcaId)
+  if (!Number.isInteger(id) || id <= 0) return { error: 'Elegí una marca.' }
+  const lista = await db.select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})`, categoria: productos.categoria, stock: sql<number>`coalesce(${productos.stockTotal}, 0)::float` })
+    .from(productos).where(and(eq(productos.marcaId, id), not(productos.dadoDeBaja), not(productos.excluirDePiezas), isNotNull(fotoEfectiva)))
+  if (!lista.length) return { error: 'Esa marca no tiene productos con foto para usar en piezas.' }
+  const { elegidos, afuera } = elegirParaCatalogo(lista)
+  await db.delete(seleccion)
+  // En el orden del catálogo (por categoría), uno por uno para que la hora de elección respete ese orden
+  const base = Date.now()
+  await db.insert(seleccion).values(elegidos.map((p, i) => ({ productoId: p.id, agregadoEn: new Date(base + i) })))
+  return { ok: true, elegidos: await elegidosVista(), afuera, total: lista.length }
 }
 
 /** La IA elige productos para la pieza (sin repetir lo ya elegido) y los suma a la selección del catálogo. */

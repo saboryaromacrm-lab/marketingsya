@@ -13,6 +13,8 @@ const FONDO: Record<EstiloCarrusel, { fondo: string; color: string; pastilla: st
   recetas: { fondo: 'background:#EAF3E1', color: '#6E9A35', pastilla: '#6E9A35' },
   hojas: { fondo: 'background:#DBE8C9', color: '#ff8f00', pastilla: '#0b3b2e' },
   lanzamiento: { fondo: "background-color:#F6EFDF;background-image:url('/piezas/papel.svg')", color: '#0b3b2e', pastilla: '#137a52' },
+  // El catálogo de marca tiene su propia historia (no usa la envoltura)
+  catalogo: { fondo: "background-color:#F6EFDF;background-image:url('/piezas/papel.svg')", color: '#0b3b2e', pastilla: '#137a52' },
 }
 
 // Con la forma nueva (04/12/2026): NutriOfertas como Hojas (durazno) y Recetas como Lanzamiento (papel)

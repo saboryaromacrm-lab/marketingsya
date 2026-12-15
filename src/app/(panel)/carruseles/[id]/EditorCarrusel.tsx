@@ -21,7 +21,8 @@ import { posteoCarrusel } from '@/lib/carruseles/posteo'
 import { cambiarUna, esUna, productosParaUna, productoUna } from '@/lib/carruseles/tipos'
 import { muestraPrecio, tituloUnaAuto } from '@/lib/carruseles/una'
 import { precioDesdeBase } from '@/lib/carruseles/mecanica'
-import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, POR_PLACA_FIESTA, repartoNutriDe, sinPortada, tandas, TITULO_NUTRI, type DatosCarrusel, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { CATALOGO, entranEnCatalogo, MODELOS, nombreDeMarca, placasCatalogo, MAS, TITULO_MAS, SIN_CATEGORIA, type ModeloPortada } from '@/lib/carruseles/catalogo'
+import { claveBase, datosIniciales, ESTILOS, idsDe, MAX, placasDe, POR_PLACA_FIESTA, repartoNutriDe, sinPortada, tandas, TITULO_NUTRI, type DatosCarrusel, type DatosCatalogo, type DatosHojas, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaHojas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { buscarParaPromo } from '../../promos/acciones'
 import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, infoProductosCarrusel, type InfoCarrusel } from '../acciones'
 import { imagenMini } from '@/lib/miniaturas'
@@ -55,11 +56,20 @@ function revisar(f: Form, info: Info, forma: string | null): { bloquean: string[
     else if (info[id] && !info[id].foto) bloquean.push(`«${info[id].nombre}» (${donde}) no tiene foto: cambialo o subile una.`)
   }
   // Una sola imagen: solo cuenta su producto
-  if (esUna(f.estilo, f.datos)) {
+  if (esUna(f.estilo, f.datos) && f.estilo !== 'catalogo') {
     const it = productoUna(f.estilo, f.datos)
     falta(it?.id ?? null, 'la imagen')
     if (it?.id != null && muestraPrecio(f.estilo, f.datos) && info[it.id] && !info[it.id].bases[it.presentacion ?? '']) avisos.push(`«${info[it.id].nombre}» no tiene precio en esta lista: sale «Consultá».`)
     if (!f.formatos.carrusel && !f.formatos.historia) bloquean.push('Elegí al menos un formato (foto de feed o historia).')
+    return { bloquean, avisos }
+  }
+  if (f.estilo === 'catalogo') {
+    const d = f.datos as DatosCatalogo
+    d.productos.forEach((it, i) => falta(it.id, `el producto ${i + 1}`))
+    const n = d.productos.filter((x) => x.id != null).length
+    const entran = esUna(f.estilo, d) ? Math.min(n, CATALOGO.una) : entranEnCatalogo(d.productos)
+    if (entran < n) avisos.push(`${n - entran} ${n - entran === 1 ? 'producto no entra' : 'productos no entran'} en las ${CATALOGO.placas} placas: sacá algunos de la categoría más grande.`)
+    if (!f.formatos.carrusel && !f.formatos.historia) bloquean.push('Elegí al menos un formato (feed o historia).')
     return { bloquean, avisos }
   }
   if (f.estilo === 'lanzamiento') {
@@ -237,17 +247,19 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
             <span className="rotulo-columna">Nombre (solo para vos)</span>
             <input className="input" value={form.titulo} maxLength={80} onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))} />
           </label>
-          <div className="campo">
+          {form.estilo === 'catalogo' ? (
+            <p className="texto-chico"><b>Catálogo de marca</b>: todos los productos de una marca, por categoría y sin precio. Para otra marca, armá uno nuevo desde Nueva pieza.</p>
+          ) : <div className="campo">
             <span className="rotulo-columna">Estilo</span>
             <div className="opciones-estilo" role="radiogroup" aria-label="Estilo">
-              {(Object.keys(ESTILOS) as EstiloCarrusel[]).map((e) => (
+              {(Object.keys(ESTILOS) as EstiloCarrusel[]).filter((e) => e !== 'catalogo').map((e) => (
                 <button key={e} role="radio" aria-checked={form.estilo === e} className={`opcion-diseno ${form.estilo === e ? 'opcion-diseno-activa' : ''}`} onClick={() => cambiarEstilo(e)}>
                   <img src={`/interfaz/carrusel-${e}.jpg?v=20261204`} alt="" />
                   <span>{ESTILOS[e].nombre}{ESTILOS[e].principal ? <> <span className="chip chip-ok">PRINCIPAL</span></> : null}</span>
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           {form.estilo !== 'recetas' && <ElegirUna form={form} info={info} bloqueado={exportado} alCambiar={(datos) => setForm((f) => ({ ...f, datos, formatos: esUna(f.estilo, datos) ? { ...f.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: f.formatos.carrusel || !f.formatos.historia } : f.formatos }))} alCambiarPlaca={() => setElegida(0)} />}
           <ElegirDiseno tipo="carrusel" piezaId={id} base={form.estilo} inicial={diseno} guardado={version} alCambiar={() => setVersion((v) => v + 1)} alForma={setForma} />
           <CasillasFormatos
@@ -409,6 +421,18 @@ function AjustesPlacas({ form, set, forma }: { form: Form; set: (r: Ruta, v: unk
       {!ex.cierre && <span className="texto-chico">Sin cierre, el pie de cada placa lleva el link de la oferta (si la pieza tiene) y el texto del posteo también.</span>}
     </>
   )
+  if (form.estilo === 'catalogo') {
+    const d = form.datos as DatosCatalogo
+    return (
+      <div className="campo">
+        <span className="rotulo-columna">Placas</span>
+        {portadaOpcion}
+        <div className="opcion-formato"><span>Productos (una placa por categoría, hasta {CATALOGO.porPlaca} cada una)</span><small>{d.productos.filter((x) => x.id != null).length} de {CATALOGO.productos}</small></div>
+        {cierreOpcion}
+        <span className="texto-chico">Si no entran en {CATALOGO.placas} placas, las categorías más chicas se juntan en «{TITULO_MAS}». Sumás, sacás o renombrás desde cada placa.</span>
+      </div>
+    )
+  }
   if (form.estilo === 'lanzamiento') {
     const d = form.datos as DatosLanzamiento
     return (
@@ -532,6 +556,7 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice, forma }: { fo
   const corte = 'La barra «/» corta el renglón.'
   const prod = (id: Id) => (id != null ? info[id] : undefined)
 
+  if (form.estilo === 'catalogo') return <PanelCatalogo form={form} info={info} clave={clave} set={set} elegir={elegir} />
   if (clave === 'una') return <PanelUna form={form} info={info} set={set} elegir={elegir} forma={forma} />
 
   if (form.estilo === 'lanzamiento') {
@@ -888,10 +913,19 @@ function ElegirUna({ form, info, bloqueado, alCambiar, alCambiarPlaca }: { form:
       <span className="rotulo-columna">Cuántas imágenes</span>
       <div className="segmentado" role="radiogroup" aria-label="Carrusel o una sola imagen">
         <button type="button" role="radio" aria-checked={!una} disabled={bloqueado} className={!una ? 'segmentado-activo' : ''} onClick={() => una && pasar(false)}>Carrusel</button>
-        <button type="button" role="radio" aria-checked={una} disabled={bloqueado} className={una ? 'segmentado-activo' : ''} onClick={() => { if (una) return; if (candidatos.length > 1) setEligiendo(true); else pasar(true, candidatos[0] ?? null) }}>Una sola imagen</button>
+        <button type="button" role="radio" aria-checked={una} disabled={bloqueado} className={una ? 'segmentado-activo' : ''} onClick={() => {
+          if (una) return
+          if (form.estilo === 'catalogo') {
+            const n = (form.datos as DatosCatalogo).productos.length
+            if (n > CATALOGO.una && !confirm(`En una imagen entran ${CATALOGO.una} productos: quedan los primeros ${CATALOGO.una} y se sacan los otros ${n - CATALOGO.una}. ¿Seguimos?`)) return
+            return pasar(true, null)
+          }
+          if (candidatos.length > 1) setEligiendo(true); else pasar(true, candidatos[0] ?? null)
+        }}>Una sola imagen</button>
       </div>
       {bloqueado && <span className="texto-chico">Ya se exportó: para cambiarlo, duplicá la pieza.</span>}
-      {!bloqueado && una && form.estilo !== 'lanzamiento' && <span className="texto-chico">Al volver a carrusel queda con este producto: sumá los demás desde la placa.</span>}
+      {!bloqueado && form.estilo === 'catalogo' && <span className="texto-chico">{una ? `Hasta ${CATALOGO.una} productos en una imagen. Con más, pasá a carrusel.` : `Una imagen lleva hasta ${CATALOGO.una} productos.`}</span>}
+      {!bloqueado && una && form.estilo !== 'lanzamiento' && form.estilo !== 'catalogo' && <span className="texto-chico">Al volver a carrusel queda con este producto: sumá los demás desde la placa.</span>}
       {eligiendo && (
         <div className="item-placa" role="dialog" aria-label="¿Qué producto queda?">
           <b>¿Qué producto queda en la imagen?</b>
@@ -930,6 +964,98 @@ function PanelUna({ form, info, set, elegir, forma }: { form: Form; info: Info; 
       <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set([...ruta, 'linea'], v || null)} max={50} />
       {muestraPrecio(form.estilo, form.datos) ? <PrecioProducto it={it} p={p} ruta={ruta} set={set} /> : <p className="texto-chico">Sin precio: {form.estilo === 'hojas' ? 'prendé «Con precio» a la izquierda' : 'tildá «Con precio» a la izquierda'} para mostrarlo (con la oferta del ERP si tiene).</p>}
       <p className="texto-chico">Abajo van siempre la tienda (o el link de la oferta), el WhatsApp y el Instagram.</p>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo de marca (15/12/2026): portada, placas por categoría, cierre y una sola imagen
+// ---------------------------------------------------------------------------
+function PanelCatalogo({ form, info, clave, set, elegir }: { form: Form; info: Info; clave: string; set: (r: Ruta, v: unknown) => void; elegir: (r: Ruta, pid: number) => Promise<void> }) {
+  const d = form.datos as DatosCatalogo
+  const marcaAuto = nombreDeMarca(d.productos.map((x) => (x.id != null ? info[x.id]?.marca : null)).find(Boolean) ?? null)
+  const marca = d.nombreMarca?.trim() || marcaAuto
+  const conMarca = (t: string) => t.replace(/\{marca\}/g, marca)
+  const modelo = MODELOS[d.portada.modelo]
+  const ayudaMarca = 'Escribí {marca} donde va el nombre. La barra «/» corta el renglón; el último va en naranja.'
+  const cabeza = (
+    <>
+      <div className="campo">
+        <span className="rotulo-columna">Modelo de portada</span>
+        <div className="segmentado" role="radiogroup" aria-label="Modelo de portada">
+          {(Object.keys(MODELOS) as ModeloPortada[]).map((m) => <button key={m} type="button" role="radio" aria-checked={d.portada.modelo === m} className={d.portada.modelo === m ? 'segmentado-activo' : ''} onClick={() => set(['portada', 'modelo'], m)}>{MODELOS[m].nombre}</button>)}
+        </div>
+      </div>
+      <Campo rotulo="Frase de arriba" valor={d.portada.kicker} placeholder={conMarca(modelo.kicker)} alCambiar={(v) => set(['portada', 'kicker'], v || null)} max={60} ayuda="En cursiva verde, arriba del logo." />
+    </>
+  )
+  const campoMarca = <Campo rotulo="Nombre de la marca" valor={d.nombreMarca} placeholder={marcaAuto} alCambiar={(v) => set(['nombreMarca'], v || null)} max={40} ayuda="Sale así en los textos. Si la marca no tiene logo, va en letra grande (el logo se sube desde Nueva pieza › Catálogo de marca)." />
+  // Sumar un producto: su categoría sale del catálogo (así cae en su placa)
+  const sumar = async (pid: number, categoria?: string) => {
+    const i = d.productos.length
+    const cat = categoria ?? (info[pid] ?? (await infoProductosCarrusel([pid], form.listaId))[pid])?.categoria?.trim() ?? ''
+    set(['productos'], [...d.productos, { id: null, nombre: null, categoria: cat }])
+    await elegir(['productos', i, 'id'], pid)
+  }
+  const lista = (ids: number[], categoria?: string, max: number = CATALOGO.productos) => (
+    <div className="campo">
+      <span className="rotulo-columna">Productos ({ids.length})</span>
+      {ids.map((pid) => {
+        const i = d.productos.findIndex((x) => x.id === pid)
+        const it = d.productos[i]
+        const p = info[pid]
+        return (
+          <div key={pid} className="item-placa">
+            <div className={`slot-producto ${p && !p.foto ? 'slot-falta' : ''}`}>
+              <span className="miniatura">{p?.foto ? <img {...imagenMini(p.foto, 64)} alt="" /> : <Icono nombre="no_photography" tamano={18} />}</span>
+              <input className="input" value={it?.nombre ?? ''} placeholder={p?.nombre ?? 'Cargando…'} maxLength={60} aria-label="Nombre en la placa" onChange={(e) => set(['productos', i, 'nombre'], e.target.value || null)} />
+              <button className="superior-boton" disabled={d.productos.length <= 1} onClick={() => set(['productos'], d.productos.filter((_, k) => k !== i))} aria-label={`Sacar ${p?.nombre ?? 'producto'}`}><Icono nombre="delete" tamano={16} /></button>
+            </div>
+          </div>
+        )
+      })}
+      {d.productos.length < max && (
+        <Buscador buscar={buscarParaPromo} listaId={form.listaId} presentes={new Set(d.productos.map((x) => x.id).filter((x): x is number => x != null))} textoBoton="Sumar" placeholder="Sumar otro producto de la marca…"
+          alSumar={async ([pid]) => { await sumar(pid, categoria) }} />
+      )}
+      <span className="texto-chico">Nombre vacío: sale el nombre para piezas, sin la marca y con la medida abajo.</span>
+    </div>
+  )
+
+  if (clave === 'una') return (
+    <>
+      {cabeza}
+      <Campo rotulo="Título" valor={d.una.titulo} placeholder={conMarca(d.portada.titulo || modelo.titulo)} alCambiar={(v) => set(['una', 'titulo'], v || null)} max={60} ayuda={ayudaMarca} />
+      {campoMarca}
+      {lista(d.productos.map((x) => x.id).filter((x): x is number => x != null), undefined, CATALOGO.una)}
+      <p className="texto-chico">Abajo van la tienda, el WhatsApp para mayoristas y el Instagram.</p>
+    </>
+  )
+  if (clave === 'portada') return (
+    <>
+      {cabeza}
+      <Campo rotulo="Título de la franja" valor={d.portada.titulo} placeholder={conMarca(modelo.titulo)} alCambiar={(v) => set(['portada', 'titulo'], v || null)} max={60} ayuda={ayudaMarca} />
+      {campoMarca}
+      <label className="opcion-formato"><input type="checkbox" checked={d.portada.chips} onChange={(e) => set(['portada', 'chips'], e.target.checked)} /><span>Mostrar las categorías</span><small>abajo del título</small></label>
+    </>
+  )
+  if (clave === 'cierre') return (
+    <>
+      <Campo rotulo="Título" valor={d.cierre.titulo} placeholder={conMarca('Toda la línea / {marca}')} alCambiar={(v) => set(['cierre', 'titulo'], v || null)} max={60} ayuda={ayudaMarca} />
+      <p className="texto-chico">Dos tarjetas: «Comprá online» con el QR y el link a la tienda con solo esta marca, y «Mayoristas» con el WhatsApp. Los textos fijos se cambian en Diseños.</p>
+    </>
+  )
+  const k = Number(clave.split('-')[1])
+  const placa = placasCatalogo(d.productos, d.titulos)[k]
+  if (!placa) return <p className="texto-chico">Esta placa ya no existe.</p>
+  const auto = placa.categoria === MAS ? TITULO_MAS : placa.categoria || SIN_CATEGORIA
+  const actual = d.titulos.find((t) => t.categoria === placa.categoria)?.titulo ?? null
+  return (
+    <>
+      <Campo rotulo={placa.categoria === MAS ? 'Título (categorías juntas)' : 'Título de la categoría'} valor={actual} placeholder={auto.charAt(0) + auto.slice(1).toLowerCase()}
+        alCambiar={(v) => set(['titulos'], [...d.titulos.filter((t) => t.categoria !== placa.categoria), ...(v ? [{ categoria: placa.categoria, titulo: v }] : [])])} max={40}
+        ayuda={placa.partes > 1 ? `Es la parte ${placa.parte} de ${placa.partes}: el título vale para todas («(sigue)» sale solo).` : 'Vale para todas las placas de esta categoría.'} />
+      {lista(placa.ids, placa.categoria === MAS ? undefined : placa.categoria)}
     </>
   )
 }

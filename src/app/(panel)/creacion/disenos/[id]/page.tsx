@@ -19,7 +19,7 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
   if (!Number.isInteger(id) || id <= 0) notFound()
   const d = await cargarDiseno(id)
   if (!d) notFound()
-  const ids = await productosDePrueba()
+  const ids = await productosDePrueba(d.diseno.base)
   // La versión actual se revisa sola si nunca se revisó (los originales y las copias de antes de esta prueba)
   const previa = await revisionesDe(id, d.diseno.version)
   if (!previa.revision || previa.revision.estado === 'en_cola' || previa.revision.estado === 'corriendo') {

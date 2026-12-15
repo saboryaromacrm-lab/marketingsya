@@ -71,7 +71,15 @@ export async function cambiarDestino(tipo: TipoEnlace, id: number, destino: Dest
     producto = p
   }
   if (destino === 'oferta' && !ofertas.length) return { error: 'Esta pieza no se armó con ofertas del ERP.' }
-  return guardarEnlace(tipo, id, enlaceNuevo(destino, ofertas, producto))
+  const marcaId = actual?.marcaId ?? null
+  if (destino === 'marca' && !marcaId) return { error: 'Esta pieza no es el catálogo de una marca.' }
+  return guardarEnlace(tipo, id, enlaceNuevo(destino, ofertas, producto, marcaId))
+}
+
+/** El link del catálogo de marca: a la tienda con solo esa marca (el ERP da el medible; si no, el directo). */
+export async function enlaceDeMarca(tipo: TipoEnlace, id: number, marcaId: number | null) {
+  if (!marcaId) return null
+  return guardarEnlace(tipo, id, enlaceNuevo('marca', [], null, marcaId))
 }
 
 /** El link de una pieza nueva desde Nueva pieza: a sus ofertas del ERP (si tiene). */

@@ -2,8 +2,9 @@
 // y las usa también la pantalla.
 
 import { MAX } from '@/lib/carruseles/tipos'
+import { CATALOGO } from '@/lib/carruseles/catalogo'
 
-export type TipoPieza = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas'
+export type TipoPieza = 'nutriofertas' | 'lanzamiento' | 'receta' | 'promo' | 'destacado' | 'fecha' | 'hojas' | 'catalogo'
 export type OrdenLista = 'stock' | 'nombre' | 'precio-asc' | 'precio-desc' | 'nuevos'
 export type FiltrosLista = {
   q: string
@@ -32,6 +33,8 @@ export const TOPE_POR_TIPO: Record<TipoPieza, number | null> = {
   nutriofertas: MAX.nutriProductos, lanzamiento: MAX.lanzamientoItems, receta: MAX.ingredientes, promo: null, destacado: 1, fecha: MAX.lanzamientoItems,
   // «Destacados» (Hojas y letra grande): hasta 20, como los demás (6 placas de 3 y 2 sueltas: 10 imágenes)
   hojas: 20,
+  // Catálogo de marca: hasta 48 (8 placas de 6)
+  catalogo: CATALOGO.productos,
 }
 
 export const FILTROS_VACIOS: FiltrosLista = { q: '', marca: null, categoria: null, tipo: 'todos', nuevos: false, bajaron: false, conStock: false, oferta: false, vencimiento: false, sucursal: null, orden: 'stock', pagina: 1 }

@@ -8,20 +8,22 @@
 // - Las piezas sin oferta siguen como siempre (la tienda, sin link propio).
 import type { ContactoPieza } from '@/lib/configuracion-tipos'
 
-export const DESTINOS = ['oferta', 'tienda', 'producto'] as const
+// «marca» (15/12/2026): el catálogo de marca lleva a la tienda con solo esa marca (`/tienda?marca=138`)
+export const DESTINOS = ['oferta', 'tienda', 'producto', 'marca'] as const
 export type DestinoEnlace = (typeof DESTINOS)[number]
 
 export type EnlacePieza = {
   destino: DestinoEnlace
   ofertas: number[] // ids de las ofertas del ERP de la pieza (se guardan aunque el destino cambie)
   productoId: number | null // para «producto»
+  marcaId: number | null // para «marca» (se guarda aunque el destino cambie, para poder volver)
   ruta: string // camino en la tienda: '/tienda?ofertas=25,31', '/producto/mani-pelado-123' o '/'
   codigo: string | null // link medible del ERP (`/l/<codigo>`), creado para esta ruta
   codigoDe: string | null // la ruta para la que se creó el código (si la ruta cambió, hace falta otro)
   error: string | null // por qué no se pudo crear el medible (se muestra en el editor)
 }
 
-export const NOMBRE_DESTINO: Record<DestinoEnlace, string> = { oferta: 'La oferta', tienda: 'Toda la tienda', producto: 'Un producto' }
+export const NOMBRE_DESTINO: Record<DestinoEnlace, string> = { oferta: 'La oferta', tienda: 'Toda la tienda', producto: 'Un producto', marca: 'La marca' }
 
 /** Hasta 8 ofertas por link: el QR tiene lugar y la página de la tienda no se vuelve un listado. */
 export const MAX_OFERTAS = 8
@@ -40,17 +42,18 @@ export function limpiarOfertas(v: unknown): number[] {
   return [...new Set(ids)].sort((a, b) => a - b).slice(0, MAX_OFERTAS)
 }
 
-/** El camino en la tienda según el destino. Sin ofertas ni producto, la portada. */
-export function rutaDestino(destino: DestinoEnlace, ofertas: number[], producto: { id: number; nombre: string } | null): string {
+/** El camino en la tienda según el destino. Sin ofertas, producto ni marca, la portada. */
+export function rutaDestino(destino: DestinoEnlace, ofertas: number[], producto: { id: number; nombre: string } | null, marcaId: number | null = null): string {
   if (destino === 'oferta' && ofertas.length) return `/tienda?ofertas=${ofertas.join(',')}`
+  if (destino === 'marca' && marcaId) return `/tienda?marca=${marcaId}`
   if (destino === 'producto' && producto) return rutaProducto(producto)
   return '/'
 }
 
 /** Un enlace nuevo (sin código: el medible se pide aparte, al ERP). */
-export function enlaceNuevo(destino: DestinoEnlace, ofertas: number[], producto: { id: number; nombre: string } | null): EnlacePieza {
+export function enlaceNuevo(destino: DestinoEnlace, ofertas: number[], producto: { id: number; nombre: string } | null, marcaId: number | null = null): EnlacePieza {
   const o = limpiarOfertas(ofertas)
-  return { destino, ofertas: o, productoId: producto?.id ?? null, ruta: rutaDestino(destino, o, producto), codigo: null, codigoDe: null, error: null }
+  return { destino, ofertas: o, productoId: producto?.id ?? null, marcaId, ruta: rutaDestino(destino, o, producto, marcaId), codigo: null, codigoDe: null, error: null }
 }
 
 /** Lo que viene de la base o de la pantalla, siempre dentro de lo permitido. null = la pieza no tiene link. */
@@ -64,6 +67,7 @@ export function limpiarEnlace(v: unknown): EnlacePieza | null {
     destino,
     ofertas: limpiarOfertas(x.ofertas),
     productoId: Number.isInteger(x.productoId) && (x.productoId as number) > 0 ? (x.productoId as number) : null,
+    marcaId: Number.isInteger(x.marcaId) && (x.marcaId as number) > 0 ? (x.marcaId as number) : null,
     ruta,
     codigo,
     codigoDe: codigo && typeof x.codigoDe === 'string' ? x.codigoDe : null,

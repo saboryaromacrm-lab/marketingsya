@@ -6,7 +6,7 @@ import { disponibilidad } from '@/lib/ia/disponibilidad'
 import { proximasFechas } from '@/lib/ia/fechas-especiales'
 import { hoyFormosa } from '@/lib/promos/fechas'
 import { urlMedia } from '@/lib/media'
-import { elegidosConFoto } from './acciones'
+import { elegidosConFoto, marcasParaCatalogo } from './acciones'
 import { MenuCreacion } from './MenuCreacion'
 import { Asistente } from './Asistente'
 import { contextoOfertas, listaParaPiezas, opcionesListaPiezas } from '@/lib/catalogo/lista-piezas'
@@ -29,8 +29,9 @@ export default async function NuevaPieza({ searchParams }: { searchParams: Promi
   const listaId = config.piezas.listaId
   // Las ofertas vigentes del ERP, leídas en vivo cada vez que se abre la pantalla
   const ofertas = await leerOfertasErp(true)
-  const [elegidos, ia, opciones, listas, ctx] = await Promise.all([
+  const [elegidos, ia, opciones, listas, ctx, marcas] = await Promise.all([
     elegidosConFoto(), estadoIA(config), opcionesListaPiezas(ofertas.ofertas, listaId), listasDisponibles(), contextoOfertas(ofertas.ofertas, listaId, filtros.vencimiento),
+    marcasParaCatalogo(),
   ])
   let inicial = await listaParaPiezas(filtros, listaId, ctx)
   // Los tipos cuyo diseño de entrada no lleva videos (como «Ahorrá y festejá»): el asistente no ofrece Reel ni videos
@@ -62,6 +63,9 @@ export default async function NuevaPieza({ searchParams }: { searchParams: Promi
             ia={disponibilidad(ia, aprox(costoEstimado(config.ia.modelo, 'sugerencias')))}
             tipoInicial={tipo}
             sinVideo={sinVideo}
+            marcas={marcas}
+            marcaInicial={tipo === 'catalogo' && typeof filtros.marca === 'number' ? filtros.marca : null}
+            armarMarca={tipo === 'catalogo' && q.armar === '1'}
             listaProductos={{ filtros, inicial, opciones, listaNombre: listas.find((l) => l.id === listaId)?.nombre ?? 'Minorista', aviso, ofertasError: ofertas.error }}
           />
         </div>

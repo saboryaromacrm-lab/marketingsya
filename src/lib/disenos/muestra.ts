@@ -4,8 +4,9 @@ import { db, esquema } from '@/lib/db'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { leerConfig } from '@/lib/configuracion'
 import { urlMedia } from '@/lib/media'
-import { htmlDePlaca, productosPieza, type CarruselCargado } from '@/lib/carruseles/datos'
-import { datosIniciales, datosParaForma, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { htmlDePlaca, marcaPieza, productosPieza, type CarruselCargado } from '@/lib/carruseles/datos'
+import { ordenarCatalogo } from '@/lib/carruseles/catalogo'
+import { datosCatalogo, datosIniciales, datosParaForma, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { planDePlacas, type FilaPromo, type PromoCargada, type ProductoPromo } from '@/lib/promos/datos'
 import { htmlFlyer } from '@/lib/promos/flyer'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
@@ -24,9 +25,19 @@ const nombre = sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombr
 const sirve = (listaId: number) => sql`not ${productos.dadoDeBaja} and not ${productos.excluirDePiezas} and ${fotoEfectiva} is not null and ${productos.preciosLista} ? ${String(listaId)}`
 
 /** Los productos de prueba de entrada: nombre largo, nombre corto, a granel (y los de más stock para completar). */
-export async function productosDePrueba(): Promise<number[]> {
+/** En el catálogo de marca: los de más stock de una marca con logo (la de más productos con foto, hasta 20). */
+export async function productosDePrueba(diseno?: BaseDiseno): Promise<number[]> {
   const { piezas } = await leerConfig()
   const base = sirve(piezas.listaId)
+  if (diseno === 'catalogo') {
+    const [m] = await db.select({ id: productos.marcaId }).from(productos).innerJoin(esquema.marcas, eq(esquema.marcas.id, productos.marcaId))
+      .where(and(base, sql`coalesce(${esquema.marcas.logoPropio}, ${esquema.marcas.logoArchivo}) is not null`))
+      .groupBy(productos.marcaId).having(sql`count(*) between 6 and 20`).orderBy(desc(sql`count(*)`), productos.marcaId).limit(1)
+    if (m?.id != null) {
+      const filas = await db.select({ id: productos.id }).from(productos).where(and(base, eq(productos.marcaId, m.id))).orderBy(desc(productos.stockTotal), productos.id).limit(6)
+      if (filas.length) return filas.map((x) => x.id)
+    }
+  }
   const [largo, corto, granel, stock] = await Promise.all([
     db.select({ id: productos.id }).from(productos).where(and(base, sql`${productos.tipo} <> 'granel'`)).orderBy(desc(sql`length(${nombre})`), desc(productos.stockTotal)).limit(1),
     db.select({ id: productos.id }).from(productos).where(and(base, sql`${productos.tipo} <> 'granel'`, sql`length(${nombre}) between 8 and 18`)).orderBy(desc(productos.stockTotal)).limit(1),
@@ -37,13 +48,13 @@ export async function productosDePrueba(): Promise<number[]> {
 }
 
 /** Ids que llegan de la dirección («12,40,7»): solo los que existen y sirven para piezas, en el orden pedido. */
-export async function productosPedidos(texto: string | null): Promise<number[]> {
+export async function productosPedidos(texto: string | null, diseno?: BaseDiseno): Promise<number[]> {
   const ids = [...new Set((texto ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 6)
-  if (!ids.length) return productosDePrueba()
+  if (!ids.length) return productosDePrueba(diseno)
   const { piezas } = await leerConfig()
   const ok = new Set((await db.select({ id: productos.id }).from(productos).where(and(inArray(productos.id, ids), sirve(piezas.listaId)))).map((x) => x.id))
   const validos = ids.filter((x) => ok.has(x))
-  return validos.length ? validos : productosDePrueba()
+  return validos.length ? validos : productosDePrueba(diseno)
 }
 
 /** Nombres y fotos de los productos de prueba (para mostrarlos en el editor del diseño). */
@@ -73,7 +84,17 @@ export async function temaDeDiseno(id: number, version: number | null, ajustes?:
 
 export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], tema: Tema): Promise<CarruselCargado> {
   const config = await leerConfig()
-  const datos = datosParaForma(estilo, datosIniciales(estilo, ids), formaDe(tema))
+  let datos = datosParaForma(estilo, datosIniciales(estilo, ids), formaDe(tema))
+  let marca: CarruselCargado['marca'] = null
+  if (estilo === 'catalogo' && ids.length) {
+    // La marca que más se repite entre los productos de prueba; las placas, por categoría como en una pieza
+    const filas = await db.select({ id: productos.id, marcaId: productos.marcaId, categoria: productos.categoria, nombre }).from(productos).where(inArray(productos.id, ids))
+    const cuenta = new Map<number, number>()
+    for (const f of filas) if (f.marcaId != null) cuenta.set(f.marcaId, (cuenta.get(f.marcaId) ?? 0) + 1)
+    const marcaId = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    datos = { ...datosCatalogo(marcaId, ordenarCatalogo(filas)), una: { activa: false, titulo: null } }
+    marca = await marcaPieza(marcaId)
+  }
   if (estilo === 'nutriofertas') {
     const d = datos as DatosNutriofertas
     // El primero con descuento (precio «antes» tachado y sello), el resto sin
@@ -103,7 +124,7 @@ export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], t
     formatos: { carrusel: true, historia: true }, animacion: ANIMACION_INICIAL, exportacionId: null, disenoId: null, disenoVersion: null,
     creadoEn: new Date(), actualizadoEn: new Date(),
   } as unknown as CarruselCargado['carrusel']
-  return { carrusel, datos: limpios, productos: prods, contacto: config.contacto, tema, diseno: null, disenoVersion: 1 }
+  return { carrusel, datos: limpios, productos: prods, contacto: config.contacto, tema, diseno: null, disenoVersion: 1, marca }
 }
 
 export async function promoDeMuestra(variante: string, ids: number[], tema: Tema): Promise<PromoCargada> {

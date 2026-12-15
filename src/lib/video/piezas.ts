@@ -108,6 +108,7 @@ export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCarga
     const { c } = pieza
     // «Hojas y letra grande» no lleva videos (decisión de Lucas, 02/12/2026)
     if (c.carrusel.estilo === 'hojas') throw new Error('El estilo «Hojas y letra grande» no tiene videos.')
+    if (c.carrusel.estilo === 'catalogo') throw new Error('El catálogo de marca no tiene videos.')
     if (esUna(c.carrusel.estilo, c.datos)) throw new Error('La pieza de una sola imagen no tiene videos: pasala a carrusel para armarlos.')
     tema = c.carrusel.estilo
     diseno = c.tema

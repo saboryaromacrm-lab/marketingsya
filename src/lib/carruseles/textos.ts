@@ -214,3 +214,19 @@ export function textoPosteoUna(d: {
   const tags = [...(d.hashtags ?? ['#SaborYAroma', '#Formosa', '#VidaSana']), d.oferta ? '#Ofertas' : '#VidaSaludable'].join(' ')
   return `${d.oferta ? '🧡' : '🌿'} ${cabeza}${precio}${pago}\n${cierre(d.contacto, false)}\n${tags}`
 }
+
+/**
+ * Texto del posteo del catálogo de marca (15/12/2026): quiénes somos de esa marca, las categorías, el link a la marca
+ * en la tienda (o la tienda), los mayoristas por WhatsApp y el hashtag de la marca.
+ */
+export function textoPosteoCatalogo(d: { marca: string; modelo: 'distribuidores' | 'encontra'; categorias: string[]; cantidad: number; contacto: ContactoTexto; hashtags?: string[] }): string {
+  const k = d.contacto
+  const cabeza = d.modelo === 'encontra' ? `🌿 Encontrá toda la línea ${d.marca} en Sabor y Aroma.` : `🌿 Somos distribuidores de ${d.marca}: toda la línea en Sabor y Aroma.`
+  // Una categoría por renglón (sus nombres ya llevan «y»: «Galletitas y tostadas»)
+  const cats = d.categorias.map((c) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase())
+  const lista = cats.length ? `\n${cats.map((c) => `✔️ ${c}`).join('\n')}${d.cantidad > 1 ? `\n${d.cantidad} productos para elegir.` : ''}` : ''
+  const enlace = k.enlace ? `👉 Mirá toda la línea acá: https://${k.enlace}\n` : ''
+  const tag = `#${d.marca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '')}`
+  const tags = [...(d.hashtags ?? ['#SaborYAroma', '#Formosa', '#VidaSana']), ...(tag.length > 1 ? [tag] : [])].join(' ')
+  return `${cabeza}${lista}\n${enlace}🛒 ${k.web} · Sin mínimo de compra\n🏪 Mayoristas: consultá precios por WhatsApp ${k.whatsapp}\n📲 ${k.instagram}\n${tags}`
+}

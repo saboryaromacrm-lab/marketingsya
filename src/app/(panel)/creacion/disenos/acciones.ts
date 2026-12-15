@@ -85,7 +85,7 @@ export async function accionUsarVersionNueva(tipo: TipoPiezaDiseno, piezaId: num
 /** Productos de prueba (los pedidos o, si no hay, los automáticos) y las placas que salen con ellos. */
 export async function accionMuestra(base: string, variante: string, ids: number[], forma: string | null = null) {
   if (!esBaseDiseno(base)) return { error: 'Diseño desconocido.' }
-  const validos = await productosPedidos((Array.isArray(ids) ? ids : []).filter((x) => Number.isInteger(x)).join(','))
+  const validos = await productosPedidos((Array.isArray(ids) ? ids : []).filter((x) => Number.isInteger(x)).join(','), base)
   const [productos, placas] = await Promise.all([infoPrueba(validos), placasDeMuestra(base, variante === '2' ? '2' : '1', validos, esForma(base, forma) ? forma : null)])
   return { ok: true as const, productos, placas }
 }
