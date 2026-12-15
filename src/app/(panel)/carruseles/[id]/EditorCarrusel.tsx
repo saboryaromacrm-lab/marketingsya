@@ -18,7 +18,7 @@ import { FORMATOS_VIDEO, sinVideos, videosDe, type FormatoVideo } from '@/lib/vi
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
 import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaChica, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, textosGrupo, tituloTrio } from '@/lib/carruseles/textos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
-import { cambiarUna, esUna, productosParaUna, productoUna } from '@/lib/carruseles/tipos'
+import { cambiarUna, conDetalles, detallesDe, esUna, muestraPrecios, productosParaUna, productoUna, tieneOfertas, type DetalleProducto } from '@/lib/carruseles/tipos'
 import { muestraPrecio, tituloUnaAuto } from '@/lib/carruseles/una'
 import { precioDesdeBase } from '@/lib/carruseles/mecanica'
 import { CATALOGO, entranEnCatalogo, MODELOS, nombreDeMarca, placasCatalogo, MAS, TITULO_MAS, SIN_CATEGORIA, type ModeloPortada } from '@/lib/carruseles/catalogo'
@@ -184,13 +184,21 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
     if (ruta[ruta.length - 1] === 'id') set([...ruta.slice(0, -1), 'precioFijo'], null)
   }
 
+  // Lo propio de cada producto (oferta, medio de pago, precio, nombre…) de todos los estilos por los que pasó la pieza
+  // en esta pantalla: así, si pasa por Recetas (sin precios) y vuelve, la oferta vuelve
+  const memoria = useRef<{ detalles: Map<number, DetalleProducto>; conPrecio: boolean }>({ detalles: new Map(), conPrecio: false })
   function cambiarEstilo(nuevo: EstiloCarrusel) {
     if (nuevo === form.estilo) return
-    if (!confirm(`¿Pasar este carrusel al estilo ${ESTILOS[nuevo].nombre}? Se mantienen los productos; los textos vuelven a los del estilo nuevo.`)) return
+    const m = memoria.current
+    for (const [k, v] of detallesDe(form.estilo, form.datos)) m.detalles.set(k, { ...m.detalles.get(k), ...v })
+    m.conPrecio = m.conPrecio || muestraPrecios(form.estilo, form.datos)
+    const sinPrecios = nuevo === 'recetas' && (m.conPrecio || tieneOfertas(m.detalles))
+      ? '\n\nRecetas no muestra precios: la oferta no va a salir. Si volvés a otro estilo sin salir de esta pantalla, vuelve.' : ''
+    if (!confirm(`¿Pasar este carrusel al estilo ${ESTILOS[nuevo].nombre}? Se mantienen los productos con su precio, oferta y medio de pago; los títulos vuelven a los del estilo nuevo.${sinPrecios}`)) return
     setForm((f) => ({
       ...f, estilo: nuevo, textoPosteo: null,
-      // Si era de una sola imagen, sigue siéndolo con el mismo producto (Recetas no tiene)
-      datos: esUna(f.estilo, f.datos) ? cambiarUna(nuevo, datosIniciales(nuevo, idsDe(f.estilo, f.datos)), true, productoUna(f.estilo, f.datos)?.id ?? null) : datosIniciales(nuevo, idsDe(f.estilo, f.datos)),
+      // Si era de una sola imagen, sigue siéndolo con el mismo producto (Recetas no tiene); cada producto lleva lo suyo
+      datos: conDetalles(nuevo, esUna(f.estilo, f.datos) ? cambiarUna(nuevo, datosIniciales(nuevo, idsDe(f.estilo, f.datos)), true, productoUna(f.estilo, f.datos)?.id ?? null) : datosIniciales(nuevo, idsDe(f.estilo, f.datos)), m.detalles, m.conPrecio),
       // «Hojas y letra grande» no lleva videos
       formatos: sinVideos(nuevo) ? { ...f.formatos, reel: false, historiaVideo: false, videoFeed: false, carrusel: f.formatos.carrusel || !f.formatos.historia } : f.formatos,
     }))

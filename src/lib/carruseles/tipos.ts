@@ -365,6 +365,65 @@ export function limpiarDatos(estilo: EstiloCarrusel, valor: unknown): DatosCarru
   return soloUno(estilo, d)
 }
 
+// ---------------------------------------------------------------------------
+// Cambiar de estilo sin perder el precio (16/12/2026, pedido de Lucas: «al cambiar de estilo me elimina los precios
+// de ofertas»). Cada producto lleva su oferta, medio de pago, precio especial, descuento, fraccionado, nombre y línea.
+// ---------------------------------------------------------------------------
+export type DetalleProducto = Partial<Pick<ProductoNutri, 'nombre' | 'linea' | 'descuento' | 'presentacion' | 'precioFijo' | 'oferta' | 'pago'>>
+const CAMPOS_DETALLE = ['nombre', 'linea', 'descuento', 'presentacion', 'precioFijo', 'oferta', 'pago'] as const
+
+/** Los productos con precio de la pieza (NutriOfertas, Hojas y la imagen de Lanzamiento). */
+function productosConDetalle(estilo: EstiloCarrusel, d: DatosCarrusel): ProductoNutri[] {
+  if (estilo === 'nutriofertas') return (d as DatosNutriofertas).productos
+  if (estilo === 'hojas') return (d as DatosHojas).placas.flatMap((p) => p.productos)
+  if (estilo === 'lanzamiento') return [(d as DatosLanzamiento).una.producto]
+  return []
+}
+
+/** Lo propio de cada producto (solo lo que tiene valor), por id. */
+export function detallesDe(estilo: EstiloCarrusel, d: DatosCarrusel): Map<number, DetalleProducto> {
+  const r = new Map<number, DetalleProducto>()
+  for (const p of productosConDetalle(estilo, d)) {
+    if (p?.id == null) continue
+    const x: DetalleProducto = {}
+    for (const k of CAMPOS_DETALLE) {
+      const v = p[k]
+      if (v != null && v !== '' && !(k === 'descuento' && v === 0)) (x as Record<string, unknown>)[k] = v
+    }
+    if (Object.keys(x).length) r.set(p.id, { ...r.get(p.id), ...x })
+  }
+  return r
+}
+
+/** ¿La pieza muestra precio? (NutriOfertas siempre; Hojas y la imagen de Lanzamiento si tienen «Con precio»). */
+export function muestraPrecios(estilo: EstiloCarrusel, d: DatosCarrusel): boolean {
+  if (estilo === 'nutriofertas') return true
+  if (estilo === 'hojas') return (d as DatosHojas).conPrecio
+  if (estilo === 'lanzamiento') return (d as DatosLanzamiento).una.activa && (d as DatosLanzamiento).una.conPrecio
+  return false
+}
+
+/** ¿Algún producto tiene oferta, precio especial, descuento o medio de pago? */
+export const tieneOfertas = (detalles: Map<number, DetalleProducto>) =>
+  [...detalles.values()].some((x) => x.oferta || x.precioFijo != null || (x.descuento ?? 0) > 0 || x.pago)
+
+/** Le pone a cada producto del estilo nuevo lo que tenía en el anterior; si venía con precio, «Con precio» se prende. */
+export function conDetalles<T extends DatosCarrusel>(estilo: EstiloCarrusel, d: T, detalles: Map<number, DetalleProducto>, conPrecio: boolean): T {
+  const r = structuredClone(d) as T
+  const poner = (p: ProductoNutri) => (p?.id != null && detalles.has(p.id) ? { ...p, ...detalles.get(p.id) } : p)
+  if (estilo === 'nutriofertas') (r as DatosNutriofertas).productos = (r as DatosNutriofertas).productos.map(poner)
+  if (estilo === 'hojas') {
+    const h = r as DatosHojas
+    h.placas = h.placas.map((pl) => ({ ...pl, productos: pl.productos.map(poner) }))
+    if (conPrecio) h.conPrecio = true
+  }
+  if (estilo === 'lanzamiento') {
+    const l = r as DatosLanzamiento
+    l.una = { ...l.una, producto: poner(l.una.producto), ...(conPrecio ? { conPrecio: true } : {}) }
+  }
+  return r
+}
+
 /** ¿Es una pieza de una sola imagen? (Recetas no tiene). */
 export const esUna = (estilo: EstiloCarrusel | null | undefined, d: unknown) =>
   estilo !== 'recetas' && !!d && typeof d === 'object' && (d as { una?: { activa?: unknown } }).una?.activa === true
