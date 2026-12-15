@@ -33,7 +33,7 @@ async function pieza(tipo: Exclude<TipoPieza, 'video'>, id: number): Promise<Pie
   }
   const d = await cargarPromo(id)
   if (!d) return null
-  // «Ahorrá y festejá» no lleva videos (aunque la promo los tuviera marcados de antes)
+  // Un diseño sin videos no los lleva (aunque la promo los tuviera marcados de antes)
   return { formatos: formaSinVideo(formaDe(d.tema)) ? [] : videosDe(d.promo.formatos), sinFoto: [...d.productos.values()].filter((p) => !p.foto).map((p) => p.nombre), animacion: limpiarAnimacion(d.promo.animacion, base) }
 }
 

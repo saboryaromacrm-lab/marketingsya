@@ -10,7 +10,7 @@ import { encolarExportacion } from '@/lib/piezas/exportar'
 import { cargarPieza } from '@/lib/publicaciones/piezas'
 import { ANIMACION_INICIAL, limpiarAnimacion, limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { cargarCarrusel, planDePlacas, placasExportar, precioNutri, productosPieza } from '@/lib/carruseles/datos'
-import { datosIniciales, datosParaForma, esUna, ESTILOS, idsDe, limpiarDatos, type DatosCarrusel, type DatosHojas, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
+import { datosIniciales, esUna, ESTILOS, idsDe, limpiarDatos, type DatosCarrusel, type DatosHojas, type DatosNutriofertas, type DatosRecetas } from '@/lib/carruseles/tipos'
 import { hoyFormosa } from '@/lib/promos/fechas'
 import { leerConfig } from '@/lib/configuracion'
 import { detalleBase } from '@/lib/promos/calculo'
@@ -50,7 +50,7 @@ export async function crearCarrusel(estilo: string) {
   const diseno = await disenoParaNueva(estilo)
   const [{ id }] = await db
     .insert(carruseles)
-    .values({ estilo, disenoId: diseno.id, listaId: config.piezas.listaId, titulo: `${ESTILOS[estilo].nombre} ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`, datos: datosParaForma(estilo, datosIniciales(estilo, ids), diseno.forma) as unknown as Record<string, unknown>, formatos: limpiarFormatosCarrusel(config.creacion.formatos, undefined, estilo, diseno.forma), animacion: { ...ANIMACION_INICIAL, ...config.creacion.animacion } })
+    .values({ estilo, disenoId: diseno.id, listaId: config.piezas.listaId, titulo: `${ESTILOS[estilo].nombre} ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}`, datos: datosIniciales(estilo, ids) as unknown as Record<string, unknown>, formatos: limpiarFormatosCarrusel(config.creacion.formatos, undefined, estilo, diseno.forma), animacion: { ...ANIMACION_INICIAL, ...config.creacion.animacion } })
     .returning({ id: carruseles.id })
   if (ids.length) {
     await db.delete(seleccion)

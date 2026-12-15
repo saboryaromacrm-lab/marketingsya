@@ -1,11 +1,10 @@
 // «Una sola imagen» (12/12/2026, borrador aprobado por Lucas): un producto en una placa bien armada, sin portada ni cierre.
 // Feed 1080×1350 e historia propia de 1080×1920 (sin la envoltura). Sin QR: la tienda (o el link de la oferta) en una
-// pastilla grande y abajo WhatsApp e Instagram. Cuatro dibujos: Hojas, «Ahorrá y festejá», NutriOfertas hojas y Lanzamiento.
+// pastilla grande y abajo WhatsApp e Instagram. Tres dibujos: Hojas, NutriOfertas hojas y Lanzamiento.
 // Colores de los diseños aprobados: el diseño elegido los cambia al final (aplicarTema).
 
 import { ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { enlaceResaltado } from '@/lib/piezas/enlace'
-import { htmlFiesta, type AltoFiesta } from '@/lib/piezas/fiesta'
 import { formaDe } from '@/lib/disenos/reglas'
 import { lineaChica, nombreCorto, renglones } from './textos'
 import { productoUna, type DatosLanzamiento, type ProductoNutri } from './tipos'
@@ -118,31 +117,6 @@ function nutriUna(ctx: ContextoPlaca, alto: AltoUna): string {
 </div>${final}`
 }
 
-// ---------------------------------------------------------------------------
-// NutriOfertas con «Ahorrá y festejá»: la misma cabeza, el panel crema y el producto grande con su sello
-// ---------------------------------------------------------------------------
-const pct = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',')
-function fiestaUna(ctx: ContextoPlaca, alto: AltoUna): string {
-  const T = ctx.tema
-  const it = productoUna('nutriofertas', ctx.datos)
-  const p = it?.id != null ? ctx.productos.get(it.id) : undefined
-  const precio = it ? ctx.precio(it) : null
-  const desc = it && !it.precioFijo && (it.descuento ?? 0) > 0 ? it.descuento! : 0
-  return htmlFiesta({
-    alto: alto as AltoFiesta,
-    titulo: tituloUna('nutriofertas', 'fiesta', ctx.datos, p),
-    tema: T,
-    contacto: ctx.contacto,
-    abajo: T.texto('agotar'),
-    grande: {
-      nombre: it?.nombre || p?.nombre || 'Producto',
-      foto: p?.foto ?? null,
-      falta: p ? 'Sin foto' : 'Elegí un producto',
-      precio: precio ? { texto: precio.texto, unidad: precio.unidad, antes: precio.antes, nota: precio.detalle ?? null, pago: precio.pago ?? null } : null,
-    },
-    sello: precio?.sello ?? (desc ? `-${pct(desc)}% / off` : null),
-  })
-}
 
 // ---------------------------------------------------------------------------
 // Lanzamiento: papel crema, acuarela, ramita, la foto en forma orgánica con la etiqueta washi y el nombre en Fraunces
@@ -184,6 +158,6 @@ function lanzamientoUna(ctx: ContextoPlaca, alto: AltoUna): string {
 export function htmlUna(ctx: ContextoPlaca, alto: AltoUna = 1350): string {
   const forma = formaDe(ctx.tema)
   if (ctx.estilo === 'lanzamiento') return lanzamientoUna(ctx, alto)
-  if (ctx.estilo === 'nutriofertas') return forma === 'fiesta' ? fiestaUna(ctx, alto) : nutriUna(ctx, alto)
+  if (ctx.estilo === 'nutriofertas') return nutriUna(ctx, alto)
   return hojasUna(ctx, alto)
 }

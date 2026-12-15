@@ -27,7 +27,7 @@ describe('pasar a una sola imagen', () => {
     expect(h.placas).toHaveLength(1)
     const n = cambiarUna('nutriofertas', datosIniciales('nutriofertas', [4, 5]), true) as DatosNutriofertas
     expect(n.productos.map((x) => x.id)).toEqual([4])
-    expect(placasDe('nutriofertas', n, 'fiesta')).toEqual([{ clave: 'una', nombre: 'Imagen' }])
+    expect(placasDe('nutriofertas', n, 'hojas')).toEqual([{ clave: 'una', nombre: 'Imagen' }])
   })
 
   it('limpiar una pieza de una imagen nunca deja más de un producto', () => {
@@ -77,8 +77,6 @@ describe('el título', () => {
 
   it('NutriOfertas según el diseño y Lanzamiento según precio y oferta', () => {
     const n = cambiarUna('nutriofertas', datosIniciales('nutriofertas', [1]), true) as DatosNutriofertas
-    n.portada.titulo = 'Ahorrá / y festejá'
-    expect(tituloUnaAuto('nutriofertas', 'fiesta', n, undefined)).toBe('Ahorrá / y festejá')
     expect(tituloUnaAuto('nutriofertas', 'hojas', n, undefined, 'NutriOferta')).toBe('NutriOferta / de la semana')
     const l = cambiarUna('lanzamiento', datosIniciales('lanzamiento', [1]), true) as DatosLanzamiento
     expect(tituloUnaAuto('lanzamiento', null, l, undefined)).toBe('¡Llegó a / la tienda!')

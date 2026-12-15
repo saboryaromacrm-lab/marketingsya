@@ -101,8 +101,8 @@ export async function videoDe(tipo: 'carrusel' | 'promo', id: number, formato: F
 export async function videoDeCargado(pieza: { tipo: 'carrusel'; c: CarruselCargado } | { tipo: 'promo'; d: PromoCargada }, formato: FormatoVideo, vista = false): Promise<VideoArmado> {
   const config = await leerConfig()
   const fv = FORMATOS_VIDEO[formato]
-  // «Ahorrá y festejá» no lleva videos (decisión de Lucas, 09/12/2026)
-  if (formaSinVideo(formaDe(pieza.tipo === 'carrusel' ? pieza.c.tema : pieza.d.tema))) throw new Error('El diseño «Ahorrá y festejá» no tiene videos: elegí otro diseño para armarlos.')
+  // Un diseño sin videos no los arma
+  if (formaSinVideo(formaDe(pieza.tipo === 'carrusel' ? pieza.c.tema : pieza.d.tema))) throw new Error('Ese diseño no tiene videos: elegí otro diseño para armarlos.')
   let tema: TemaVideo, diseno: Tema, escenas: EscenaVideo[], semilla: number, anim, contacto: ContactoPieza
   if (pieza.tipo === 'carrusel') {
     const { c } = pieza

@@ -58,9 +58,9 @@ generadas** (carruseles, promos, placas) usan la paleta de marca del manual. No 
 
 ## Marca (solo para las piezas generadas)
 
-**Resuelto (15/11/2026):** las piezas usan la **paleta de los carruseles aprobados** (columna derecha)
-y **las dos familias tipográficas**: Fraunces y Nunito ya, Utendo y Bluestars cuando Lucas pase los archivos
-(hay que confirmar que la licencia permita render en servidor). El fucsia **no** entra.
+**Resuelto (15/11/2026):** las piezas usan la **paleta de los carruseles aprobados** (columna derecha). El fucsia **no** entra.
+**Letra (15/12/2026):** Anton para títulos y precios, Roboto Condensed para textos y la cursiva Fraunces solo en los detalles
+(ver «Letra de la marca»). Utendo y Bluestars ya no se usan; la tabla de abajo queda como historia.
 
 | | Manual de identidad | Carruseles aprobados |
 | --- | --- | --- |
@@ -740,7 +740,7 @@ Poner contador visible y corte automático al llegar al tope.
   guardado una sola vez; se cambia en Configuración › Creación.
 - Pruebas de las dos: 8 de reglas en `oferta-grande.test.ts` y una de punta a punta (31 de 31): borrar uno, varios con uno publicado y uno
   programado (frenado con su motivo), promos, el campo en los dos editores, el flyer con filas iguales y distintas, y celular.
-- **Diseño «Ahorrá y festejá», hecho el 10/12/2026** (pedido de Lucas con un flyer de referencia de otra cadena: se tomó la idea,
+- **Diseño «Ahorrá y festejá», hecho el 10/12/2026 (borrado el 15/12/2026: ver más abajo)** (pedido de Lucas con un flyer de referencia de otra cadena: se tomó la idea,
   nunca su marca; aprobó el borrador «inversa»). Forma `fiesta` (`FORMAS` en `src/lib/disenos/reglas.ts`) en **Promos y NutriOfertas**:
   - **Dibujo** (`src/lib/piezas/fiesta.ts`, puro, compartido): fondo verde oscuro (degradé `#137a52` → `#0b3b2e`) con ramas de hojas en las
     esquinas y ramitas de olivo al lado del título; **título de dos renglones** partido por «/» (`renglonesFiesta`): el primero en Fraunces
@@ -811,6 +811,35 @@ Poner contador visible y corte automático al llegar al tope.
   - Pruebas: 9 de reglas (`catalogo.test.ts`), la del link a la marca y una de punta a punta (19 de 19): desde el Catálogo, Cachafaz en
     carrusel, editar, exportar, Publicar, La Serenísima (87 productos, sin logo, subir logo), Lilen en una imagen, Mis piezas y celular.
 
+- **Cambiar de estilo sin perder el precio, arreglado el 15/12/2026** (Lucas: «al cambiar diseños y estilos me elimina los precios
+  de ofertas»): cambiar de **diseño** nunca tocó los datos; el problema era cambiar de **estilo** en el editor del carrusel, que armaba
+  todo de nuevo y solo guardaba los productos. Ahora cada producto lleva al estilo nuevo su oferta, medio de pago, precio especial,
+  descuento, fraccionado, nombre y línea chica (`detallesDe` / `conDetalles` / `muestraPrecios` / `tieneOfertas` en `tipos.ts`, con
+  pruebas en `cambiar-estilo.test.ts`). Si venía con precio, «Con precio» se prende solo en Hojas y en la imagen de Lanzamiento.
+  El editor guarda en memoria lo de todos los estilos por los que pasó: pasar a Recetas (sin precios) avisa antes, y si se vuelve a
+  otro estilo sin salir del editor, la oferta vuelve. Los títulos sí vuelven a los del estilo nuevo.
+- **Letra de la marca, hecha el 15/12/2026** (pedido de Lucas con una captura; aprobó el borrador): en **las piezas** (no en la
+  interfaz, que sigue como el ERP) los títulos y precios van en **Anton** y los textos en **Roboto Condensed** (regular y negrita);
+  la **cursiva Fraunces** queda solo en los detalles («NutriOferta», «de la semana», «tienda online!», «Sabor y Aroma»). Las dos son
+  de Google Fonts con licencia OFL (sirven para el servidor y piezas comerciales), en `public/fuentes/` con su licencia; **reemplazan
+  a Utendo y Bluestars**, que ya no se esperan.
+  - **Cómo:** las plantillas siguen escribiendo Nunito, Fraunces y Barlow, y `cambiarLetras` (en `aplicarTema`, `disenos/reglas.ts`)
+    cambia de qué archivo sale cada una: Nunito → Roboto Condensed; Barlow y Fraunces derecha → la letra de títulos; la cursiva Fraunces
+    queda. Los precios grandes (`.precio b`, `.pastilla b`) van con la de títulos. Anton va al **84 %** (`size-adjust`): es más alta
+    que las otras (mayúscula 0,86 em contra 0,70) y así entra en las cajas para las que se armaron las plantillas, y un título con una
+    parte en cursiva no se achica de más. Los renglones recortados (`.una`) dejan ver la tilde de arriba («DÍA»).
+  - **Perilla:** «Letra de títulos» suma Anton (primera; las otras quedan para probar en una copia). Su cursiva es la de Fraunces.
+    La letra de los textos no es perilla: ajuste `letraTextos` (`roboto`; las versiones guardadas sin el campo son `nunito`).
+  - **Diseños:** la migración 0027 le suma a cada diseño (originales, copias y los de IA) una versión con Anton y Roboto Condensed.
+    Lo exportado o publicado queda en su versión (con la letra de antes); los borradores y las piezas nuevas toman la nueva.
+    Los diseños nuevos (duplicar, captura, IA) salen con la letra de la marca (`ajustesIniciales`).
+  - Pruebas: la de reglas (`reglas.test.ts`) y la prueba de desbordes de todos los diseños con la letra nueva.
+- **«Ahorrá y festejá» borrado del todo, el 15/12/2026** (Lucas: «esto es horrible, eliminalo»), en NutriOfertas y Promos: se borró
+  el código (`piezas/fiesta.ts`, `plantilla-nutri-fiesta.ts`, el flyer y la imagen sola de ese diseño) y la migración 0028 borra sus
+  diseños, pasa sus piezas a «NutriOfertas hojas» y «Promo hojas 1» (que vuelven a ser los de entrada) y cambia el título
+  «Ahorrá / y festejá» por el de siempre. Lo publicado sigue en Instagram y Facebook. Queda el mecanismo de formas sin videos
+  (`FORMAS_SIN_VIDEO`, hoy vacío). Las promos nuevas siguen sin alternar (salen con el de entrada).
+
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
 - 2.184 productos, 260 marcas (77 con logo), 27 categorías; 26 productos sin categoría.
@@ -831,17 +860,10 @@ Poner contador visible y corte automático al llegar al tope.
 ## Decisiones pendientes (bloquean el arranque)
 
 - [x] Paleta: la de los carruseles aprobados
-- [x] Tipografías: las dos familias (faltan los archivos de Utendo y Bluestars)
+- [x] Tipografías: desde el 15/12/2026 Anton + Roboto Condensed (con la cursiva Fraunces en los detalles); Utendo y Bluestars ya no van
 - [x] El fucsia no entra
 - [x] Los 3 HTML de los carruseles (recibidos el 19/11; los recursos los creamos nosotros)
 - [ ] Backup fuera del servidor: ¿el de Hostinger (24.799 ARS/mes) o uno gratuito hacia Google Drive? (la copia diaria local ya está)
 - [x] DNS: registro A `marketing` creado; la plataforma ya anda en `marketing.saboryaroma.com`
 - [ ] ¿Qué servicio de IA de imágenes?
 - [x] Credenciales de Meta: token del usuario del sistema cargado en Configuración › Meta el 20/11/2026, con publicación y anuncios (guía en `docs/INSTALACION.md`, pasos 6 y 7)
-- **Cambiar de estilo sin perder el precio, arreglado el 15/12/2026** (Lucas: «al cambiar diseños y estilos me elimina los precios
-  de ofertas»): cambiar de **diseño** nunca tocó los datos; el problema era cambiar de **estilo** en el editor del carrusel, que armaba
-  todo de nuevo y solo guardaba los productos. Ahora cada producto lleva al estilo nuevo su oferta, medio de pago, precio especial,
-  descuento, fraccionado, nombre y línea chica (`detallesDe` / `conDetalles` / `muestraPrecios` / `tieneOfertas` en `tipos.ts`, con
-  pruebas en `cambiar-estilo.test.ts`). Si venía con precio, «Con precio» se prende solo en Hojas y en la imagen de Lanzamiento.
-  El editor guarda en memoria lo de todos los estilos por los que pasó: pasar a Recetas (sin precios) avisa antes, y si se vuelve a
-  otro estilo sin salir del editor, la oferta vuelve. Los títulos sí vuelven a los del estilo nuevo.

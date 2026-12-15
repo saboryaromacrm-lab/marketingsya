@@ -16,7 +16,10 @@ describe('diseños del borrador cargados en la plataforma', () => {
       if (!x.ok) return
       expect(x.diseno.avisos).toEqual([])
       expect(x.diseno.nombre).toBe(r.nombre)
-      const json = JSON.stringify(x.diseno.ajustes).replace(/'/g, "''")
+      // La migración es de antes de la letra de la marca (15/12/2026): la 0027 le suma una versión con Roboto Condensed
+      const { letraTextos, ...ajustes } = x.diseno.ajustes
+      expect(letraTextos).toBe('roboto')
+      const json = JSON.stringify(ajustes).replace(/'/g, "''")
       expect(SQL).toContain(`'${json}'::jsonb`)
       expect(SQL).toContain(`'${r.nombre}', 'ia', false`) // visibles
     })

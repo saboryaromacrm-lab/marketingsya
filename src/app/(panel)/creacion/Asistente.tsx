@@ -18,7 +18,7 @@ type Props = {
   fecha: string | null
   ia: DisponibilidadIA
   tipoInicial: TipoNueva
-  /** Tipos cuyo diseño de entrada no lleva videos (como «Ahorrá y festejá»). */
+  /** Tipos cuyo diseño de entrada no lleva videos. */
   sinVideo: string[]
   /** Catálogo de marca: las marcas con productos para piezas y la elegida (desde el Catálogo, «Armar catálogo»). */
   marcas: Marca[]
@@ -84,7 +84,7 @@ export function Asistente({ elegidos: elegidosIniciales, formatos, fecha, ia, ti
   // Elegida a mano (o Producto destacado): un solo producto, y tocar otro lo cambia. En automático se pueden seguir sumando.
   const soloUno = tipo === 'destacado' || (CON_UNA.includes(tipo) && unaManual === true)
   // «Destacados» y «Producto destacado» (Hojas y letra grande) no llevan videos
-  // También los tipos cuyo diseño de entrada no los lleva (como «Ahorrá y festejá»)
+  // También los tipos cuyo diseño de entrada no los lleva
   // El catálogo de marca tampoco
   const sinVideos = una || tipo === 'hojas' || esCatalogo || sinVideo.includes(tipo)
   const lista = (esPromo ? FORMATOS_PROMO : FORMATOS_CARRUSEL).filter((f) => !sinVideos || !VIDEOS.includes(f.clave))

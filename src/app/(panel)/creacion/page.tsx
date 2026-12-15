@@ -34,7 +34,7 @@ export default async function NuevaPieza({ searchParams }: { searchParams: Promi
     marcasParaCatalogo(),
   ])
   let inicial = await listaParaPiezas(filtros, listaId, ctx)
-  // Los tipos cuyo diseño de entrada no lleva videos (como «Ahorrá y festejá»): el asistente no ofrece Reel ni videos
+  // Los tipos cuyo diseño de entrada no lleva videos: el asistente no ofrece Reel ni videos
   const TIPOS_DE_BASE = { nutriofertas: ['nutriofertas'], lanzamiento: ['lanzamiento', 'fecha'], recetas: ['receta'], promo: ['promo'] } as const
   const sinVideo = (await Promise.all(Object.entries(TIPOS_DE_BASE).map(async ([base, tipos]) => (formaSinVideo((await disenoParaNueva(base as keyof typeof TIPOS_DE_BASE)).forma) ? [...tipos] : []))) ).flat()
   // Lanzamiento sin productos nuevos, u ofertas sin ofertas: se muestran los de mayor stock y se avisa

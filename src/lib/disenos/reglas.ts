@@ -19,8 +19,12 @@ export type ColorMarca = keyof typeof COLORES
 export const NOMBRE_COLOR: Record<ColorMarca, string> = { naranja: 'Naranja', verde: 'Verde', oliva: 'Verde oliva', oscuro: 'Verde oscuro' }
 const esColor = (x: unknown): x is ColorMarca => typeof x === 'string' && x in COLORES
 
-export type Letra = 'fraunces' | 'barlow' | 'nunito'
-export const LETRAS: Record<Letra, { nombre: string; normal: string; italica: string; pesos: string }> = {
+export type Letra = 'anton' | 'fraunces' | 'barlow' | 'nunito'
+export const LETRAS: Record<Letra, { nombre: string; normal: string; italica: string; pesos: string; ajuste?: string }> = {
+  // Letra de la marca desde el 15/12/2026 (pedido de Lucas). Un solo grosor; la cursiva de los detalles sigue en Fraunces.
+  // Anton es más alta que las otras (mayúscula de 0,86 em contra 0,70): al 84 % queda del alto para el que se armaron
+  // las plantillas y su renglón se acomoda como el de la cursiva (si no, un título con una parte en cursiva no entra)
+  anton: { nombre: 'Anton', normal: '/fuentes/anton-latin.woff2', italica: '/fuentes/fraunces-latin-italica.woff2', pesos: '100 1000', ajuste: 'size-adjust: 84%;' },
   fraunces: { nombre: 'Fraunces', normal: '/fuentes/fraunces-latin.woff2', italica: '/fuentes/fraunces-latin-italica.woff2', pesos: '100 900' },
   // Un solo grosor (800), derecho también cuando se pide cursiva: no se inventa una cursiva deformada
   barlow: { nombre: 'Barlow Condensed', normal: '/fuentes/barlow-condensed-800.woff2', italica: '/fuentes/barlow-condensed-800.woff2', pesos: '100 1000' },
@@ -30,7 +34,7 @@ const esLetra = (x: unknown): x is Letra => typeof x === 'string' && x in LETRAS
 
 // Fondos: cada grupo reemplaza los colores de fondo de su base (en el mismo orden)
 type OpcionFondo = { nombre: string; colores: string[]; pincel?: 'verde' | 'lima' }
-type GrupoFondo = 'ondas' | 'papel' | 'liso' | 'hojas' | 'panel'
+type GrupoFondo = 'ondas' | 'papel' | 'liso' | 'hojas'
 export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
   // Ondas (NutriOfertas y Recetas): onda grande, onda chica y el fondo de la historia
   ondas: {
@@ -59,13 +63,6 @@ export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
     crema: { nombre: 'Crema', colores: ['#FBF4E6'] },
     verdeClaro: { nombre: 'Verde claro', colores: ['#EEF5E6'] },
     durazno: { nombre: 'Durazno', colores: ['#FFF3E3'] },
-  },
-  // «Ahorrá y festejá» (09/12/2026): el panel claro sobre el verde oscuro, donde van los productos
-  panel: {
-    crema: { nombre: 'Crema', colores: ['#FBF5E6'] },
-    blanco: { nombre: 'Blanco cálido', colores: ['#FFFDF7'] },
-    verdeClaro: { nombre: 'Verde claro', colores: ['#E8F0DC'] },
-    durazno: { nombre: 'Durazno', colores: ['#FCEBD5'] },
   },
 }
 
@@ -198,48 +195,18 @@ export function defDe(base: BaseDiseno, plantilla?: PlantillaIA | null, forma?: 
 // la de entrada de cada base es la que tenían los diseños aprobados (los diseños de antes no la guardan).
 // ---------------------------------------------------------------------------
 export const FORMAS: Partial<Record<BaseDiseno, { nombre: string; formas: Record<string, string> }>> = {
-  nutriofertas: { nombre: 'ondas', formas: { hojas: 'Hojas y letra grande', fiesta: 'Ahorrá y festejá' } },
+  nutriofertas: { nombre: 'ondas', formas: { hojas: 'Hojas y letra grande' } },
   recetas: { nombre: 'ondas', formas: { papel: 'Papel y ramita (como Lanzamiento)' } },
-  promo: { nombre: 'clásico', formas: { hojas: 'Hojas y letra grande', fiesta: 'Ahorrá y festejá' } },
+  promo: { nombre: 'clásico', formas: { hojas: 'Hojas y letra grande' } },
 }
-/** «Ahorrá y festejá» (09/12/2026): no tiene videos, ni en promos ni en NutriOfertas. */
-export const FORMAS_SIN_VIDEO = ['fiesta']
+/** Formas que no llevan videos («Ahorrá y festejá» no tenía; se borró el 15/12/2026). */
+export const FORMAS_SIN_VIDEO: string[] = []
 export const formaSinVideo = (forma: string | null | undefined) => !!forma && FORMAS_SIN_VIDEO.includes(forma)
-/** El título que lleva una pieza nueva con esa forma (la cabeza de cada placa; «/» corta el renglón). */
-export const TITULO_FIESTA = 'Ahorrá / y festejá'
 export const esForma = (base: BaseDiseno, x: unknown): x is string => typeof x === 'string' && !!FORMAS[base]?.formas[x]
 /** La forma del diseño, o null si es la de los diseños aprobados de la base. */
 export const formaDe = (t: Tema | Ajustes) => ('ajustes' in t ? t.ajustes.forma : t.forma) ?? null
 
-// «Ahorrá y festejá»: verde oscuro con ramas, título de dos renglones, panel claro con productos en zigzag
-const TEXTOS_FIESTA: DefTexto[] = [
-  { clave: 'subtitulo', nombre: 'Arriba de los productos («Sabor y Aroma» va resaltado)', defecto: 'Tu precio en Sabor y Aroma', max: 40 },
-  { clave: 'regular', nombre: 'Arriba del precio tachado', defecto: 'Precio regular', max: 20 },
-  { clave: 'agotar', nombre: 'Abajo, a la izquierda', defecto: 'Hasta agotar stock', max: 40 },
-]
-const ADORNOS_FIESTA = [{ clave: 'hojas', nombre: 'Ramas de hojas' }, { clave: 'ramitas', nombre: 'Ramitas junto al título' }]
-
 const DEF_FORMAS: Record<string, DefBase> = {
-  'nutriofertas:fiesta': {
-    nombre: 'NutriOfertas',
-    grupoFondo: 'panel', fondo: 'crema', letra: 'fraunces',
-    roles: { destacado: 'naranja', principal: 'oscuro' },
-    conPrecio: true,
-    adornos: ADORNOS_FIESTA,
-    textos: [
-      ...TEXTOS_FIESTA,
-      QR_TITULO,
-      { clave: 'qrTexto', nombre: 'Cierre: texto junto al QR', defecto: 'Pedís online y lo retirás o te lo llevamos.', max: 90 },
-    ],
-  },
-  'promo:fiesta': {
-    nombre: 'Promos',
-    grupoFondo: 'panel', fondo: 'crema', letra: 'fraunces',
-    roles: { destacado: 'naranja', principal: 'oscuro' },
-    conPrecio: true,
-    adornos: ADORNOS_FIESTA,
-    textos: TEXTOS_FIESTA,
-  },
   'nutriofertas:hojas': {
     nombre: 'NutriOfertas',
     grupoFondo: 'hojas', fondo: 'durazno', letra: 'barlow', mayusculas: true,
@@ -306,7 +273,10 @@ export type Ajustes = {
   colocados?: Colocados
   /** La distribución, si no es la de los diseños aprobados de la base (ver FORMAS). */
   forma?: string
+  /** Letra de los textos: Roboto Condensed desde el 15/12/2026; las versiones de antes siguen con Nunito (no es una perilla). */
+  letraTextos: LetraTextos
 }
+export type LetraTextos = 'roboto' | 'nunito'
 
 export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | null, forma?: string | null): Ajustes {
   const d = defDe(base, plantilla, forma)
@@ -314,7 +284,8 @@ export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | nul
     destacado: d.roles.destacado,
     principal: d.roles.principal,
     fondo: d.fondo,
-    letra: d.letra,
+    // Los diseños nuevos salen con la letra de la marca (15/12/2026); d.letra es la de los aprobados de antes
+    letra: 'anton',
     mayusculas: d.mayusculas ?? false,
     escalaTitulo: 1,
     escalaPrecio: 1,
@@ -322,6 +293,7 @@ export function ajustesIniciales(base: BaseDiseno, plantilla?: PlantillaIA | nul
     textos: Object.fromEntries(d.textos.map((t) => [t.clave, t.defecto])),
     ...(plantilla ? { plantilla } : {}),
     ...(forma && !plantilla ? { forma } : {}),
+    letraTextos: 'roboto',
   }
 }
 
@@ -341,7 +313,7 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
     destacado: esColor(v.destacado) ? v.destacado : ini.destacado,
     principal: esColor(v.principal) ? v.principal : ini.principal,
     fondo: typeof v.fondo === 'string' && v.fondo in FONDOS[d.grupoFondo] ? v.fondo : ini.fondo,
-    letra: esLetra(v.letra) ? v.letra : ini.letra,
+    letra: esLetra(v.letra) ? v.letra : d.letra,
     mayusculas: typeof v.mayusculas === 'boolean' ? v.mayusculas : ini.mayusculas,
     escalaTitulo: escala(v.escalaTitulo, ESCALA.titulo),
     escalaPrecio: d.conPrecio ? escala(v.escalaPrecio, ESCALA.precio) : 1,
@@ -353,6 +325,8 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
     ...(plantilla ? { plantilla } : {}),
     ...(forma ? { forma } : {}),
     ...conColocados(limpiarColocados(base, v.colocados)),
+    // Sin el campo es una versión de antes del 15/12/2026: queda con Nunito, como se exportó
+    letraTextos: v.letraTextos === 'roboto' ? 'roboto' : 'nunito',
   }
 }
 
@@ -402,7 +376,7 @@ function colorDeAdorno(c: ColorAdorno, a: Ajustes): string | null {
 /** La familia «Titulos» que usan todas las plantillas para los títulos, con la letra elegida. */
 export function cssTitulos(tema: Tema): string {
   const l = LETRAS[tema.ajustes.letra]
-  return `@font-face { font-family: Titulos; src: url('${l.normal}') format('woff2'); font-weight: ${l.pesos}; font-style: normal; }
+  return `@font-face { font-family: Titulos; src: url('${l.normal}') format('woff2'); font-weight: ${l.pesos}; font-style: normal; ${l.ajuste ?? ''} }
 @font-face { font-family: Titulos; src: url('${l.italica}') format('woff2'); font-weight: ${l.pesos}; font-style: italic; }`
 }
 
@@ -446,12 +420,39 @@ export function aplicarTema(html: string, tema: Tema, lugar?: string): string {
     const patron = new RegExp(pares.map(([de]) => (de.startsWith('#') ? `${escaparRegex(de)}(?![0-9a-f])` : escaparRegex(de))).join('|'), 'gi')
     r = r.replace(patron, (m) => mapa.get(m.toLowerCase()) ?? m)
   }
+  r = cambiarLetras(r, tema.ajustes)
   if (tema.ajustes.mayusculas) r = r.replace('</head>', `<style>${SELECTOR_TITULOS} { text-transform: uppercase; }</style></head>`)
   // Los adornos de la biblioteca van después del cambio de colores (ya traen el color elegido). Sin lugar
   // (videos, la historia propia de Destacados) no llevan.
   if (lugar) r = insertarAdornos(r, tema.adornosEn(lugar))
   return r
 }
+
+const ROBOTO = { normal: '/fuentes/roboto-condensed-latin.woff2', italica: '/fuentes/roboto-condensed-latin-italica.woff2' }
+
+/**
+ * Letra de la marca (15/12/2026): las plantillas siguen escribiendo Nunito, Fraunces y Barlow, y acá se cambia
+ * de qué archivo sale cada una. Nunito → Roboto Condensed (textos); Barlow y Fraunces derecha → la letra de títulos
+ * (Anton de entrada); la cursiva Fraunces queda (los detalles). Los precios van con la letra de títulos.
+ */
+export function cambiarLetras(html: string, a: Pick<Ajustes, 'letra' | 'letraTextos'>): string {
+  if (a.letraTextos !== 'roboto') return html
+  const l = LETRAS[a.letra]
+  const r = html.replace(/@font-face\s*\{[^}]*\}/g, (bloque) => {
+    const familia = /font-family\s*:\s*['"]?([^;'"}]+)/.exec(bloque)?.[1].trim().toLowerCase() ?? ''
+    const italica = /font-style\s*:\s*italic/.test(bloque)
+    const src = (url: string, ajuste = '') => bloque.replace(/url\(\s*['"]?[^)'"]+['"]?\s*\)/, `url('${url}')`).replace(/\}$/, `${ajuste} }`)
+    if (familia === 'nunito') return src(italica ? ROBOTO.italica : ROBOTO.normal)
+    if (familia === 'barlow' || familia === 'barlow condensed' || (familia === 'fraunces' && !italica)) return src(l.normal, l.ajuste)
+    return bloque
+  })
+  return r.includes('</head>') ? r.replace('</head>', `<style>${CSS_LETRAS}</style></head>`) : r
+}
+
+// Los precios grandes van con la letra de títulos. Los renglones de título que se recortan dejan ver la tilde
+// de arriba (Anton es alta: «DÍA» perdía la tilde).
+const CSS_LETRAS = `.precio b, .pastilla b { font-family: Titulos, Impact, sans-serif !important; font-style: normal !important; }
+.una { overflow-x: clip !important; overflow-y: visible !important; }`
 
 /** Renglón para el historial de versiones: qué cambió respecto de la anterior. */
 export function describirCambios(base: BaseDiseno, antes: Ajustes, despues: Ajustes): string {

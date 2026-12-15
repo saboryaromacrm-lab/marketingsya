@@ -1,6 +1,6 @@
 import 'server-only'
 import { disenoParaNueva } from '@/lib/disenos/datos'
-import { formaSinVideo, TITULO_FIESTA } from '@/lib/disenos/reglas'
+import { formaSinVideo } from '@/lib/disenos/reglas'
 import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
@@ -52,8 +52,8 @@ export async function disenoSiguiente(): Promise<{ diseno: DisenoPromo; disenoId
 }
 
 /**
- * Lo que una promo nueva toma de su diseño: el diseño y, con «Ahorrá y festejá», su título de dos renglones
- * (si no viene otro; `cede`: el título que viene es solo de entrada y con ese diseño va el suyo) y los formatos sin video.
+ * Lo que una promo nueva toma de su diseño: el diseño, el título que viene y, si el diseño
+ * no lleva videos, los formatos sin video.
  */
 export async function inicioPromo(formatos: FormatosPromo, titulo?: string, cede = false) {
   const d = await disenoParaNueva('promo')
@@ -63,7 +63,7 @@ export async function inicioPromo(formatos: FormatosPromo, titulo?: string, cede
     diseno: (d.variante === '2' ? '2' : '1') as DisenoPromo,
     disenoId: d.id,
     formatos: sinVideo && !f.historia && !f.feed && !f.uno ? { ...f, historia: true, feed: true } : f,
-    ...(d.forma === 'fiesta' && (!titulo || cede) ? { titulo: TITULO_FIESTA } : titulo ? { titulo } : {}),
+    ...(titulo ? { titulo } : {}),
   }
 }
 
