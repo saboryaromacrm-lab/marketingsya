@@ -136,7 +136,7 @@ function portada(ctx: ContextoPlaca, alto: AltoCatalogo): string {
   const olivos = !T.adorno('olivo') ? '' : `${olivo(`left: ${540 - tam / 2 - 260}px; top: ${tarjetaTop + tam * 0.35}px; width: 360px; transform: rotate(-24deg);`)}
   ${olivo(`left: ${540 + tam / 2 - 100}px; top: ${tarjetaTop + tam * 0.35}px; width: 360px; transform: scaleX(-1) rotate(-24deg);`)}`
   return `<img class="abs" src="/marca/horizontal-verde.svg" alt="Sabor y Aroma" style="left: 50%; transform: translateX(-50%); top: ${L ? 90 : 56}px; width: ${L ? 330 : 280}px;">
-  <div class="abs una" ${aj(36)} style="left: 60px; right: 60px; top: ${L ? 270 : 170}px; text-align: center; ${FR} font-style: italic; font-weight: 800; font-size: ${T.t(L ? 84 : 72)}px; color: ${C.verde};">${e(kicker)}</div>
+  <div class="abs una" ${aj(36)} data-cursiva style="left: 60px; right: 60px; top: ${L ? 270 : 170}px; text-align: center; ${FR} font-style: italic; font-weight: 800; font-size: ${T.t(L ? 84 : 72)}px; color: ${C.verde};">${e(kicker)}</div>
   <svg class="abs" aria-hidden="true" viewBox="0 0 1080 200" preserveAspectRatio="none" style="left: 0; top: ${yb - 120}px; width: 1080px; height: 200px;"><path d="M0 120 C 260 20 520 200 780 90 C 900 40 1000 60 1080 90 L1080 200 L0 200Z" fill="${C.oscuro}"/></svg>
   <div class="abs" style="left: 0; right: 0; top: ${yb + 60}px; bottom: 0; background: ${C.oscuro};"></div>
   ${olivos}

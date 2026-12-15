@@ -446,8 +446,13 @@ export function cambiarLetras(html: string, a: Pick<Ajustes, 'letra' | 'letraTex
     if (familia === 'barlow' || familia === 'barlow condensed' || (familia === 'fraunces' && !italica)) return src(l.normal, l.ajuste)
     return bloque
   })
-  return r.includes('</head>') ? r.replace('</head>', `<style>${CSS_LETRAS}</style></head>`) : r
+  // La derecha de Fraunces sale con la letra de títulos aunque la plantilla solo traiga la cursiva (la usa la regla de abajo)
+  const derecha = `@font-face { font-family: Fraunces; src: url('${l.normal}') format('woff2'); font-weight: 100 1000; font-style: normal; ${l.ajuste ?? ''} }`
+  return r.includes('</head>') ? r.replace('</head>', `<meta name="cursiva-max" content="${CURSIVA_MAX}"><style>${derecha}\n${CSS_LETRAS}</style></head>`) : r
 }
+
+/** La cursiva es para detalles chicos (15/12/2026): la que pasa de este tamaño (en px de la placa) va derecha. Lo hace AJUSTE. */
+export const CURSIVA_MAX = 64
 
 // Los precios grandes van con la letra de títulos. Los renglones de título que se recortan dejan ver la tilde
 // de arriba (Anton es alta: «DÍA» perdía la tilde).
