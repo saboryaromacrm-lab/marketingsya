@@ -834,6 +834,13 @@ Poner contador visible y corte automático al llegar al tope.
     Lo exportado o publicado queda en su versión (con la letra de antes); los borradores y las piezas nuevas toman la nueva.
     Los diseños nuevos (duplicar, captura, IA) salen con la letra de la marca (`ajustesIniciales`).
   - Pruebas: la de reglas (`reglas.test.ts`) y la prueba de desbordes de todos los diseños con la letra nueva.
+- **La cursiva solo en los detalles chicos (15/12/2026, pedido de Lucas: «la cursiva es para detalles mínimos, no como título
+  principal»):** con la letra de la marca, `cambiarLetras` agrega `<meta name="cursiva-max" content="64">` (`CURSIVA_MAX`) y el `AJUSTE`
+  (`src/lib/piezas/html.ts`), antes de acomodar los textos, pasa a derecha todo lo que va en cursiva y mide más de 64 px; la Fraunces
+  derecha sale de la letra de títulos (Anton), así el texto queda en Anton **con su color** («tienda online!», «saludable», «San Lucas»,
+  los títulos de los diseños de IA, el nombre de la historia de Hojas). Quedan en cursiva «NutriOferta» (52 px), «de la semana» (60),
+  fechas, «Para 1 bowl» y demás detalles, y lo marcado con `data-cursiva` aunque sea grande («Somos distribuidores de» del catálogo, que
+  Lucas pidió dejar). Vale para todos los diseños, también los de IA; lo exportado queda como estaba. Prueba de desbordes sin cambios.
 - **«Ahorrá y festejá» borrado del todo, el 15/12/2026** (Lucas: «esto es horrible, eliminalo»), en NutriOfertas y Promos: se borró
   el código (`piezas/fiesta.ts`, `plantilla-nutri-fiesta.ts`, el flyer y la imagen sola de ese diseño) y la migración 0028 borra sus
   diseños, pasa sus piezas a «NutriOfertas hojas» y «Promo hojas 1» (que vuelven a ser los de entrada) y cambia el título

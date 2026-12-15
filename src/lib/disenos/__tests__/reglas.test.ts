@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ajustesIniciales, aplicarTema, cambiarLetras, BASES_DISENO, cssTitulos, DEF_BASES, describirCambios, esBaseDiseno, limpiarAjustes, reemplazosDe, temaDe, tipoDeBase } from '../reglas'
+import { ajustesIniciales, aplicarTema, cambiarLetras, CURSIVA_MAX, BASES_DISENO, cssTitulos, DEF_BASES, describirCambios, esBaseDiseno, limpiarAjustes, reemplazosDe, temaDe, tipoDeBase } from '../reglas'
 
 describe('ajustes', () => {
   it('los iniciales de cada base no cambian nada', () => {
@@ -31,6 +31,11 @@ describe('ajustes', () => {
     expect(r).toContain(`font-family: "Barlow Condensed"; src: url('/fuentes/anton-latin.woff2')`)
     expect(r).toContain('size-adjust: 84%')
     expect(r).toMatch(/\.precio b, \.pastilla b \{ font-family: Titulos/)
+    // la cursiva es para detalles chicos: lo más grande que el tope pasa a derecha (el AJUSTE lo lee de este meta)
+    expect(r).toContain(`<meta name="cursiva-max" content="${CURSIVA_MAX}">`)
+    expect(CURSIVA_MAX).toBeGreaterThanOrEqual(60) // «NutriOferta» (52 px) y «de la semana» (60 px) quedan en cursiva
+    expect(r).toMatch(/font-family: Fraunces; src: url\('\/fuentes\/anton-latin\.woff2'\)[^}]*font-style: normal/)
+    expect(cambiarLetras(html, { letra: 'fraunces', letraTextos: 'nunito' })).not.toContain('cursiva-max')
     expect(cssTitulos(temaDe('hojas', ajustesIniciales('hojas')))).toContain("url('/fuentes/anton-latin.woff2')")
   })
   it('descarta lo que no es de la marca o está fuera de rango', () => {

@@ -28,6 +28,15 @@ function CSP_IA() {
 export const AJUSTE = `<script>(async () => {
   await document.fonts.ready
   await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))))
+  // Letra de la marca (15/12/2026): la cursiva es para detalles chicos. Lo que va en cursiva y es más grande que el
+  // tope (meta cursiva-max) pasa a derecha, con su color (salvo lo marcado con data-cursiva, que es detalle igual)
+  const tope = Number(document.querySelector('meta[name="cursiva-max"]')?.content || 0)
+  if (tope) {
+    const propio = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+    const grandes = [...document.querySelectorAll('body *')].filter((el) => propio(el) && !el.closest('[data-cursiva]') && getComputedStyle(el).fontStyle !== 'normal' && parseFloat(getComputedStyle(el).fontSize) > tope)
+    for (const el of grandes) el.style.fontStyle = 'normal'
+    if (grandes.length) { document.body.offsetHeight; await document.fonts.ready }
+  }
   // Adornos de la biblioteca (data-adorno): se espera su imagen y se acomodan en su capa.
   // «Detrás»: sobre el fondo, antes de lo primero que tiene foto, texto, logo o QR. «Adelante»: encima de la
   // foto, y los textos, el logo y el QR se suben por encima (los textos quedan siempre arriba de todo).
