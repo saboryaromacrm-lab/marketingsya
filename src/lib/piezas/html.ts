@@ -26,6 +26,39 @@ function CSP_IA() {
 
 /** Achica los textos que no entran y avisa al motor que la placa está lista (data-listo). */
 export const AJUSTE = `<script>(async () => {
+  // Editor a mano del diseño (libre-datos): partes de la plantilla duplicadas (cada copia va justo después de la
+  // original, con su propia marca) y alineación del texto adentro de su caja (en las cajas flexibles, sus hijos)
+  const libre = document.getElementById('libre-datos')
+  if (libre) {
+    let d = null
+    try { d = JSON.parse(libre.textContent) } catch (err) { d = null }
+    for (const c of (d && d.copias) || []) {
+      const o = document.querySelector('[data-el="' + c.de + '"]')
+      if (!o) continue
+      const k = o.cloneNode(true)
+      k.dataset.el = c.id
+      k.dataset.copiaDe = c.de
+      for (const x of [k, ...k.querySelectorAll('[id]')]) x.removeAttribute('id')
+      o.after(k)
+    }
+    for (const [clave, a] of Object.entries((d && d.alinear) || {})) {
+      const lado = { left: 'flex-start', center: 'center', right: 'flex-end' }[a]
+      for (const el of document.querySelectorAll('[data-el="' + clave + '"]')) {
+        for (const x of [el, ...el.querySelectorAll('*')]) {
+          const cs = getComputedStyle(x)
+          x.style.textAlign = a
+          if (/flex/.test(cs.display)) {
+            if (cs.flexDirection.startsWith('column')) x.style.alignItems = lado
+            else x.style.justifyContent = lado
+          }
+        }
+      }
+    }
+    // Lo que se mueve, agranda o gira y es de renglón (un <span>) pasa a caja: si no, el corrimiento no se aplica
+    for (const clave of (d && d.mover) || []) {
+      for (const el of document.querySelectorAll('[data-el="' + clave + '"]')) if (getComputedStyle(el).display === 'inline') el.style.display = 'inline-block'
+    }
+  }
   await document.fonts.ready
   await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))))
   // Letra de la marca (15/12/2026): la cursiva es para detalles chicos. Lo que va en cursiva y es más grande que el

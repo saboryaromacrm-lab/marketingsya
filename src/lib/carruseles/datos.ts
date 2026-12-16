@@ -22,6 +22,7 @@ import { temaDePieza } from '@/lib/disenos/datos'
 import { aplicarTema, formaDe } from '@/lib/disenos/reglas'
 import { lugarDePlaca } from '@/lib/disenos/adornos-reglas'
 import { htmlCatalogo, type MarcaPieza } from './plantilla-catalogo'
+import { conEntradas } from './entradas'
 
 const { carruseles, productos, marcas } = esquema
 
@@ -74,7 +75,8 @@ export async function cargarCarrusel(id: number) {
     productosPieza(idsDe(c.estilo, datos)), leerConfig(), temaDePieza(c.estilo, c.disenoId, c.disenoVersion),
     c.estilo === 'catalogo' ? marcaPieza((datos as DatosCatalogo).marcaId) : null,
   ])
-  return { carrusel: c, datos, productos: prods, contacto: conEnlace(config.contacto, limpiarEnlace(c.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, marca }
+  // Los títulos que la pieza no cambió salen con el texto de entrada del diseño (editor a mano)
+  return { carrusel: c, datos: conEntradas(c.estilo, datos, diseno.tema.ajustes.entradas), productos: prods, contacto: conEnlace(config.contacto, limpiarEnlace(c.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, marca }
 }
 export type CarruselCargado = NonNullable<Awaited<ReturnType<typeof cargarCarrusel>>>
 
@@ -114,7 +116,8 @@ export function placasExportar(c: CarruselCargado): { numero: number; nombre: st
 }
 
 /** El HTML final de una placa (o de su versión historia), con el diseño de la pieza aplicado. */
-export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>, numero: number, historia = false): string | null {
+export function htmlDePlaca(c0: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>, numero: number, historia = false): string | null {
+  const c = { ...c0, datos: conEntradas(c0.carrusel.estilo, c0.datos, c0.tema.ajustes.entradas) }
   const placas = placasDe(c.carrusel.estilo, c.datos, formaDe(c.tema))
   const placa = placas[numero - 1]
   if (!placa) return null
@@ -132,21 +135,25 @@ export function htmlDePlaca(c: Omit<CarruselCargado, 'diseno' | 'disenoVersion'>
     tema: c.tema,
     marca: c.marca ?? null,
   }
+  // Lo sumado a mano en el diseño (textos con {tienda}, {whatsapp}…, y el QR) usa el contacto y el QR de la pieza
+  const contexto = { ...(c.contacto as ContactoPieza), qr: ctx.qr }
   // Catálogo de marca: su propio dibujo en el feed y en la historia (los adornos de las placas de productos van también en la imagen sola)
   if (c.carrusel.estilo === 'catalogo') {
     const lugar = placa.clave === 'una' ? 'producto' : lugarDePlaca('catalogo', placa.clave)
-    return aplicarTema(htmlCatalogo(ctx, historia ? 1920 : 1350), c.tema, lugar)
+    return aplicarTema(htmlCatalogo(ctx, historia ? 1920 : 1350), c.tema, lugar, { contexto, historiaPropia: historia })
   }
-  // Una sola imagen: su propio dibujo en el feed y en la historia (sin envoltura, sin adornos de la biblioteca)
-  if (placa.clave === 'una') return aplicarTema(htmlUna({ ...ctx, contacto: c.contacto }, historia ? 1920 : 1350), c.tema)
+  // Una sola imagen: su propio dibujo en el feed y en la historia (sin envoltura)
+  if (placa.clave === 'una') return aplicarTema(htmlUna({ ...ctx, contacto: c.contacto }, historia ? 1920 : 1350), c.tema, 'una', { contexto, historiaPropia: historia })
   // Diseño nuevo con IA (Destacados con distribución propia): la historia es la envoltura de siempre
   const plantilla = c.carrusel.estilo === 'hojas' ? c.tema.ajustes.plantilla : undefined
-  // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba)
-  // (esa historia no lleva los adornos de la biblioteca: no tiene la placa adentro)
-  if (historia && !plantilla && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) return aplicarTema(historiaHojas(ctx), c.tema)
-  const html = plantilla ? hojasIA(ctx, plantilla) : htmlPlaca(ctx)
-  // Los adornos de la biblioteca: los del tipo de placa (en la historia, adentro de la placa del medio)
+  // Los adornos de la biblioteca y lo hecho a mano: los del tipo de placa (en la historia, adentro de la placa del medio)
   const tipoHojas = c.carrusel.estilo === 'hojas' ? (c.datos as DatosHojas).placas[Number(placa.clave.split('-')[1])]?.tipo : undefined
   const lugar = lugarDePlaca(c.carrusel.estilo, placa.clave, tipoHojas)
-  return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema, lugar)
+  // «Hojas y letra grande» tiene historia propia para las placas de producto (cartel arriba): no lleva los adornos
+  // de la biblioteca (no tiene la placa adentro), pero sí lo hecho a mano (en proporción)
+  if (historia && !plantilla && c.carrusel.estilo === 'hojas' && tieneHistoriaPropia(placa.clave)) {
+    return aplicarTema(historiaHojas(ctx), { ...c.tema, adornosEn: () => '' }, lugar, { contexto, historiaPropia: true })
+  }
+  const html = plantilla ? hojasIA(ctx, plantilla) : htmlPlaca(ctx)
+  return aplicarTema(historia ? envolverHistoria(html, c.carrusel.estilo, c.contacto, c.tema) : html, c.tema, lugar, { contexto })
 }

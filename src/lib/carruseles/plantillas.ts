@@ -13,6 +13,7 @@ import { nutriHojas } from './plantilla-nutri-hojas'
 import { recetasPapel } from './plantilla-recetas-papel'
 import { claveBase, MAX, numeroTanda, repartoNutri, repartoParejo, tandas, type DatosCarrusel, type DatosLanzamiento, type DatosNutriofertas, type DatosRecetas, type Id, type PlacaCarrusel, type ProductoNutri } from './tipos'
 import { renglonDetalle } from './mecanica'
+import { el } from '@/lib/disenos/libre-reglas'
 import type { MarcaPieza } from './plantilla-catalogo'
 
 export type ProductoPieza = {
@@ -91,10 +92,10 @@ export function webResaltada(web: string, color: string) {
 }
 // El WhatsApp y el Instagram en el cierre (la regla: siempre visibles en el feed, no solo en las historias)
 export const contactoCierre = (ctx: ContextoPlaca, lugar: string, color: string) =>
-  `<div class="una" ${aj(22)} style="position: absolute; left: 60px; width: 960px; text-align: center; font-size: 34px; font-weight: 800; color: ${color}; ${lugar}">WhatsApp ${e(ctx.contacto.whatsapp)} <span style="opacity: 0.5; padding: 0 10px;">·</span> ${e(ctx.contacto.instagram)}</div>`
-export const imgQR = (ctx: ContextoPlaca) => `<img src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}" style="flex-shrink: 0; width: 270px; height: 270px; display: block;">`
+  `<div class="una"${el('whatsapp')} ${aj(22)} style="position: absolute; left: 60px; width: 960px; text-align: center; font-size: 34px; font-weight: 800; color: ${color}; ${lugar}">WhatsApp ${e(ctx.contacto.whatsapp)} <span style="opacity: 0.5; padding: 0 10px;">·</span> ${e(ctx.contacto.instagram)}</div>`
+export const imgQR = (ctx: ContextoPlaca) => `<img${el('qr')} src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}" style="flex-shrink: 0; width: 270px; height: 270px; display: block;">`
 export const prod = (ctx: ContextoPlaca, id: Id) => (id != null ? ctx.productos.get(id) : undefined)
-export const logo = (estilo: string) => `<img src="/marca/circular-verde.svg" alt="Sabor y Aroma" style="position: absolute; ${estilo} object-fit: contain;">`
+export const logo = (estilo: string) => `<img${el('logo')} src="/marca/circular-verde.svg" alt="Sabor y Aroma" style="position: absolute; ${estilo} object-fit: contain;">`
 
 // ===========================================================================
 // Estilo 1 · Lanzamiento (papel crema, acuarelas y ramita de olivo panorámica)
@@ -123,35 +124,35 @@ function lanzamiento(ctx: ContextoPlaca): string {
   const r = azar(ctx.semilla)
   const T = ctx.tema
   const marcos = T.adorno('marcos')
-  const deco = !T.adorno('ramita') ? '' : `<img src="/piezas/deco-lanzamiento.svg" alt="" aria-hidden="true" style="position: absolute; left: ${-1080 * Math.min(ctx.indice, 4)}px; top: 0; width: 5400px; height: 1350px; max-width: none;">`
+  const deco = !T.adorno('ramita') ? '' : `<img${el('ramita')} src="/piezas/deco-lanzamiento.svg" alt="" aria-hidden="true" style="position: absolute; left: ${-1080 * Math.min(ctx.indice, 4)}px; top: 0; width: 5400px; height: 1350px; max-width: none;">`
   const h = (t: string, top: number, ancho: number, tam: number, alinear = 'left') =>
-    `<h2 class="una" ${aj(56)} style="position: absolute; left: ${alinear === 'center' ? 60 : 80}px; top: ${top}px; margin: 0; width: ${ancho}px; text-align: ${alinear}; ${FRAUNCES} font-weight: 900; font-size: ${T.t(tam)}px; line-height: 1.02; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(t, V.verde)}</h2>`
+    `<h2 class="una"${el('titulo')} ${aj(56)} style="position: absolute; left: ${alinear === 'center' ? 60 : 80}px; top: ${top}px; margin: 0; width: ${ancho}px; text-align: ${alinear}; ${FRAUNCES} font-weight: 900; font-size: ${T.t(tam)}px; line-height: 1.02; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(t, V.verde)}</h2>`
   let cuerpo = ''
   switch (claveBase(ctx.placa.clave)) {
     case 'portada': {
       const [a, b] = d.portada.productos.map((id) => prod(ctx, id))
       cuerpo = `${logo('left: 80px; top: 64px; width: 150px; height: 128px;')}
-  <div style="position: absolute; left: 80px; top: 238px; display: flex; align-items: center; gap: 14px; transform: rotate(-3deg); transform-origin: left center;">
+  <div${el('kicker')} style="position: absolute; left: 80px; top: 238px; display: flex; align-items: center; gap: 14px; transform: rotate(-3deg); transform-origin: left center;">
     <span class="una" style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 46px; color: ${V.naranja};">${e(d.portada.kicker)}</span>
     <svg aria-hidden="true" width="120" height="30" viewBox="0 0 120 30"><path d="M3 18 C 25 6, 45 26, 65 14 S 100 6, 117 16" fill="none" stroke="${V.naranja}" stroke-width="4" stroke-linecap="round"/></svg>
   </div>
-  <h1 class="una" ${aj(60)} style="position: absolute; left: 80px; top: 300px; margin: 0; width: 920px; ${FRAUNCES} font-weight: 900; font-size: ${T.t(112)}px; line-height: 0.98; letter-spacing: -2px; color: ${V.oscuro};">${titulo(d.portada.titulo, V.verde)}</h1>
-  <div style="position: absolute; left: 80px; top: 660px;">
+  <h1 class="una"${el('titulo')} ${aj(60)} style="position: absolute; left: 80px; top: 300px; margin: 0; width: 920px; ${FRAUNCES} font-weight: 900; font-size: ${T.t(112)}px; line-height: 0.98; letter-spacing: -2px; color: ${V.oscuro};">${titulo(d.portada.titulo, V.verde)}</h1>
+  <div${el('pastilla')} style="position: absolute; left: 80px; top: 660px;">
     <div class="una" ${aj(30)} style="display: flex; align-items: center; gap: 16px; max-width: 460px; padding: 20px 44px 20px 34px; border-radius: 999px; background: ${V.naranja}; color: #fff; box-shadow: 0 12px 26px rgba(90,55,10,0.25); font-size: 50px; font-weight: 900; line-height: 1;">
       <svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/><circle cx="9.5" cy="20" r="1.4" fill="#fff"/><circle cx="17.5" cy="20" r="1.4" fill="#fff"/></svg>
       <span>${e(d.portada.pastilla)}</span>
     </div>
     <svg aria-hidden="true" width="50" height="60" viewBox="0 0 31 37" style="position: absolute; right: 6px; bottom: -34px;"><path d="M2 2 L2 28 L8.5 22.5 L13 33 L18 31 L13.5 20.5 L22 20.5 Z" fill="#fff" stroke="${V.oscuro}" stroke-width="2.2" stroke-linejoin="round"/></svg>
   </div>
-  <div style="position: absolute; left: 555px; top: 625px; width: 440px; height: 440px;">
+  <div${el('foto-1')} style="position: absolute; left: 555px; top: 625px; width: 440px; height: 440px;">
     ${marcos ? `<div style="position: absolute; inset: -16px; border: 3px solid ${V.oscuro}; border-radius: ${FORMAS[1]}; transform: rotate(${8 + r() * 6}deg);"></div>` : ''}
     <div style="position: absolute; inset: 0; border-radius: ${FORMAS[0]}; overflow: hidden; background: #fff; box-shadow: 0 20px 34px rgba(90,60,20,0.20);">${foto(a, 440)}</div>
   </div>
-  <div style="position: absolute; left: 150px; top: 860px; width: 290px; height: 290px;">
+  <div${el('foto-2')} style="position: absolute; left: 150px; top: 860px; width: 290px; height: 290px;">
     ${marcos ? `<div style="position: absolute; inset: -12px; border: 3px dashed ${V.verde}; border-radius: ${FORMAS[2]}; transform: rotate(${-14 + r() * 6}deg);"></div>` : ''}
     <div style="position: absolute; inset: 0; border-radius: ${FORMAS[1]}; overflow: hidden; background: #fff; ${SOMBRA}">${foto(b, 290)}</div>
   </div>
-  <div style="position: absolute; left: 470px; top: 1105px; display: flex; align-items: center; gap: 10px; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 38px; color: ${V.oscuro};">
+  <div${el('pie')} style="position: absolute; left: 470px; top: 1105px; display: flex; align-items: center; gap: 10px; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 38px; color: ${V.oscuro};">
     <span class="una">${e(d.portada.pie)}</span>
     <svg aria-hidden="true" width="90" height="40" viewBox="0 0 90 40"><path d="M4 26 C 28 8, 54 34, 80 16" fill="none" stroke="${V.oscuro}" stroke-width="3.5" stroke-linecap="round"/><path d="M66 10 L82 15 L72 29" fill="none" stroke="${V.oscuro}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </div>`
@@ -170,27 +171,27 @@ function lanzamiento(ctx: ContextoPlaca): string {
         const p = prod(ctx, it.id)
         const g = lugares[i]
         const etiqueta = it.etiqueta || etiquetaDeCategoria(p?.categoria)
-        return `<div style="position: absolute; left: ${g.l}px; top: ${g.t}px; width: ${g.s}px; height: ${g.s}px;">
+        return `<div${el(`producto-${i + 1}`)} style="position: absolute; left: ${g.l}px; top: ${g.t}px; width: ${g.s}px; height: ${g.s}px;">
     <div style="position: absolute; inset: 0; border-radius: ${FORMAS[(i + Math.floor(r() * 3)) % 3]}; overflow: hidden; background: #fff; ${SOMBRA}">${foto(p, g.s, { margen: '22px' })}</div>
-    <div class="una" style="position: absolute; left: ${g.el}px; top: -20px; max-width: ${g.s + 30}px; padding: 8px 22px; background: ${colores[i]}; color: #fff; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: 32px; transform: rotate(${(r() * 12 - 6).toFixed(1)}deg); box-shadow: 0 4px 10px rgba(90,60,20,0.15);">${e(etiqueta)}</div>
+    <div class="una"${el(`etiqueta-${i + 1}`)} style="position: absolute; left: ${g.el}px; top: -20px; max-width: ${g.s + 30}px; padding: 8px 22px; background: ${colores[i]}; color: #fff; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: 32px; transform: rotate(${(r() * 12 - 6).toFixed(1)}deg); box-shadow: 0 4px 10px rgba(90,60,20,0.15);">${e(etiqueta)}</div>
   </div>`
       }).join('')
       cuerpo = `${h(d.productos.titulo, 80, 920, 96)}
-  ${subtitulo ? `<p ${aj(24, 2)} style="position: absolute; left: 80px; top: 290px; margin: 0; width: 900px; font-size: 34px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(subtitulo)}</p>` : ''}
+  ${subtitulo ? `<p${el('subtitulo')} ${aj(24, 2)} style="position: absolute; left: 80px; top: 290px; margin: 0; width: 900px; font-size: 34px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(subtitulo)}</p>` : ''}
   ${items}
-  ${pieTanda ? `<p class="una" ${aj(24)} style="position: absolute; left: 80px; top: 1125px; margin: 0; width: 920px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(pieTanda)}</p>` : ''}`
+  ${pieTanda ? `<p class="una"${el('pie')} ${aj(24)} style="position: absolute; left: 80px; top: 1125px; margin: 0; width: 920px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(pieTanda)}</p>` : ''}`
       break
     }
     case 'comoComprar': {
       const colores = [V.naranja, V.verde, V.oscuro]
-      cuerpo = `<div style="position: absolute; left: 780px; top: 70px; width: 230px; height: 230px;">
+      cuerpo = `<div${el('foto')} style="position: absolute; left: 780px; top: 70px; width: 230px; height: 230px;">
     ${marcos ? `<div style="position: absolute; inset: -12px; border: 3px dashed ${V.naranja}; border-radius: ${FORMAS[2]}; transform: rotate(14deg);"></div>` : ''}
     <div style="position: absolute; inset: 0; border-radius: ${FORMAS[0]}; overflow: hidden; background: #fff; ${SOMBRA}">${foto(prod(ctx, d.comoComprar.foto), 230, { margen: '18px' })}</div>
   </div>
-  <h2 class="una" ${aj(56)} style="position: absolute; left: 80px; top: 80px; margin: 0; width: 680px; ${FRAUNCES} font-weight: 900; font-size: ${T.t(96)}px; line-height: 0.98; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(d.comoComprar.titulo, V.verde)}</h2>
-  <svg aria-hidden="true" width="40" height="470" viewBox="0 0 40 470" style="position: absolute; left: 135px; top: 470px;"><path d="M20 0 C 2 80, 38 160, 20 235 S 2 400, 20 470" fill="none" stroke="${V.oscuro}" stroke-width="3.5" stroke-dasharray="2 14" stroke-linecap="round"/></svg>
+  <h2 class="una"${el('titulo')} ${aj(56)} style="position: absolute; left: 80px; top: 80px; margin: 0; width: 680px; ${FRAUNCES} font-weight: 900; font-size: ${T.t(96)}px; line-height: 0.98; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(d.comoComprar.titulo, V.verde)}</h2>
+  <svg aria-hidden="true"${el('dibujo')} width="40" height="470" viewBox="0 0 40 470" style="position: absolute; left: 135px; top: 470px;"><path d="M20 0 C 2 80, 38 160, 20 235 S 2 400, 20 470" fill="none" stroke="${V.oscuro}" stroke-width="3.5" stroke-dasharray="2 14" stroke-linecap="round"/></svg>
   <div style="position: absolute; left: 80px; top: 360px; width: 920px; display: flex; flex-direction: column; gap: 70px;">
-    ${d.comoComprar.pasos.slice(0, 3).map((p, i) => `<div style="display: flex; align-items: center; gap: 36px;">
+    ${d.comoComprar.pasos.slice(0, 3).map((p, i) => `<div${el(`paso-${i + 1}`)} style="display: flex; align-items: center; gap: 36px;">
       <div style="flex-shrink: 0; width: 150px; height: 150px; border-radius: ${FORMAS[i]}; background: ${colores[i]}; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 20px rgba(90,60,20,0.18); ${FRAUNCES} font-weight: 900; font-size: 84px; color: #fff;">${i + 1}</div>
       <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; width: 734px;">
         <div class="una" ${aj(32)} style="${FRAUNCES} font-weight: 800; font-size: 50px; line-height: 1.1; color: ${V.oscuro};">${e(p.titulo)}</div>
@@ -209,11 +210,11 @@ function lanzamiento(ctx: ContextoPlaca): string {
         '<path d="M1 5h13v10H1z"/><path d="M14 9h4l4 4v2h-8z"/><circle cx="5.5" cy="17.5" r="2"/><circle cx="18" cy="17.5" r="2"/>',
       ]
       cuerpo = `${h(d.porQue.titulo, 80, 920, 96)}
-  ${d.porQue.sellos.slice(0, 3).map((t, i) => `<div style="position: absolute; left: ${sellos[i].l}px; top: ${sellos[i].t}px; width: 290px; height: 290px; border-radius: 52% 48% 50% 50% / 49% 52% 48% 51%; background: ${sellos[i].c}; display: flex; align-items: center; justify-content: center; transform: rotate(${sellos[i].g}deg); box-shadow: 0 12px 24px rgba(90,60,20,0.20);">
+  ${d.porQue.sellos.slice(0, 3).map((t, i) => `<div${el(`sello-${i + 1}`)} style="position: absolute; left: ${sellos[i].l}px; top: ${sellos[i].t}px; width: 290px; height: 290px; border-radius: 52% 48% 50% 50% / 49% 52% 48% 51%; background: ${sellos[i].c}; display: flex; align-items: center; justify-content: center; transform: rotate(${sellos[i].g}deg); box-shadow: 0 12px 24px rgba(90,60,20,0.20);">
     <div style="width: 248px; height: 248px; border-radius: 50%; border: 3px dashed rgba(255,255,255,0.8); display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;"><div ${aj(26, 3)} style="max-width: 100%; ${FRAUNCES} font-weight: 900; font-size: ${renglones(t).some((x) => x.length > 9) ? 40 : 50}px; line-height: 1.04; color: #fff;">${conCortes(t)}</div></div>
   </div>`).join('')}
-  <div style="position: absolute; left: 80px; top: 790px; width: 920px; padding: 38px 44px; border-radius: 42px 56px 38px 60px / 50px 40px 58px 44px; background: #FFFBF2; border: 3px dashed #c9b48e; display: flex; flex-direction: column; gap: 30px;">
-    ${d.porQue.items.slice(0, 2).map((it, i) => `<div style="display: flex; align-items: center; gap: 26px;">
+  <div${el('tarjeta')} style="position: absolute; left: 80px; top: 790px; width: 920px; padding: 38px 44px; border-radius: 42px 56px 38px 60px / 50px 40px 58px 44px; background: #FFFBF2; border: 3px dashed #c9b48e; display: flex; flex-direction: column; gap: 30px;">
+    ${d.porQue.items.slice(0, 2).map((it, i) => `<div${el(`item-${i + 1}`)} style="display: flex; align-items: center; gap: 26px;">
       <div style="flex-shrink: 0; width: 92px; height: 92px; border-radius: ${FORMAS[2 - i]}; background: ${i ? V.naranja : V.verde}; display: flex; align-items: center; justify-content: center;">
         <svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${iconos[i]}</svg>
       </div>
@@ -240,20 +241,20 @@ const textoBotonQr = (ctx: ContextoPlaca) => {
 export function cierreLanzamiento(ctx: ContextoPlaca, tituloCierre: string, pieCierre: string): string {
   const T = ctx.tema
   return `${logo('left: 465px; top: 60px; width: 150px; height: 128px;')}
-  <h2 class="una" ${aj(56)} style="position: absolute; left: 60px; top: 220px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-weight: 900; font-size: ${T.t(82)}px; line-height: 1.02; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(tituloCierre, V.verde)}</h2>
-  <div style="position: absolute; left: 90px; top: 450px; width: 900px; padding: 34px 40px; border-radius: 48px 62px 44px 66px / 58px 46px 64px 50px; background: #fff; box-shadow: 0 18px 36px rgba(90,60,20,0.18); display: flex; align-items: center; gap: 40px;">
+  <h2 class="una"${el('titulo')} ${aj(56)} style="position: absolute; left: 60px; top: 220px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-weight: 900; font-size: ${T.t(82)}px; line-height: 1.02; letter-spacing: -1.5px; color: ${V.oscuro};">${titulo(tituloCierre, V.verde)}</h2>
+  <div${el('tarjeta')} style="position: absolute; left: 90px; top: 450px; width: 900px; padding: 34px 40px; border-radius: 48px 62px 44px 66px / 58px 46px 64px 50px; background: #fff; box-shadow: 0 18px 36px rgba(90,60,20,0.18); display: flex; align-items: center; gap: 40px;">
     ${imgQR(ctx)}
     <div style="display: flex; flex-direction: column; gap: 18px;">
-      <div style="${FRAUNCES} font-weight: 800; font-size: 50px; line-height: 1.02; color: ${V.oscuro};">${conCortes(T.texto('qrTitulo'))}</div>
-      ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: V.naranja, gris: V.gris }) : `<div style="font-size: 31px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(T.texto('qrTexto'))}</div>`}
-      <div style="align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 16px 34px; border-radius: 999px; background: ${V.verde}; color: #fff; font-size: 34px; font-weight: 900;">${e(textoBotonQr(ctx))} <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></div>
+      <div${el('qr-titulo')} data-texto-fijo="qrTitulo" style="${FRAUNCES} font-weight: 800; font-size: 50px; line-height: 1.02; color: ${V.oscuro};">${conCortes(T.texto('qrTitulo'))}</div>
+      ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: V.naranja, gris: V.gris }) : `<div${el('qr-texto')} data-texto-fijo="qrTexto" style="font-size: 31px; font-weight: 700; line-height: 1.3; color: ${V.gris};">${e(T.texto('qrTexto'))}</div>`}
+      <div${el('boton')} data-texto-fijo="botonQr" style="align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 16px 34px; border-radius: 999px; background: ${V.verde}; color: #fff; font-size: 34px; font-weight: 900;">${e(textoBotonQr(ctx))} <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></div>
     </div>
   </div>
-  <div style="position: absolute; left: 60px; top: 880px; width: 960px; padding: 28px 24px; border-radius: 40px 56px 36px 60px / 52px 38px 58px 42px; background: ${V.oscuro}; transform: rotate(-1.5deg); box-shadow: 0 14px 28px rgba(11,59,46,0.28); text-align: center;">
+  <div${el('tienda')} style="position: absolute; left: 60px; top: 880px; width: 960px; padding: 28px 24px; border-radius: 40px 56px 36px 60px / 52px 38px 58px 42px; background: ${V.oscuro}; transform: rotate(-1.5deg); box-shadow: 0 14px 28px rgba(11,59,46,0.28); text-align: center;">
     <div style="font-size: 30px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #ffd08a;">${e(T.texto('entraA'))}</div>
     <div style="margin-top: 6px; font-size: 58px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.1; color: #fff;">${webResaltada(ctx.contacto.web, V.naranja)}</div>
   </div>
-  ${pieCierre ? `<p class="una" ${aj(24)} style="position: absolute; left: 60px; top: 1066px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(pieCierre)}</p>` : ''}
+  ${pieCierre ? `<p class="una"${el('pie')} ${aj(24)} style="position: absolute; left: 60px; top: 1066px; margin: 0; width: 960px; text-align: center; ${FRAUNCES} font-style: italic; font-weight: 600; font-size: 36px; color: ${V.oscuro};">${e(pieCierre)}</p>` : ''}
   ${contactoCierre(ctx, 'top: 1120px; font-size: 32px;', V.oscuro)}`
 }
 
@@ -269,7 +270,7 @@ const HOJAS_B = (c: string, t: string) => `<path d="M700 0 C 715 30, 745 55, 785
 
 function ondas(p: Paleta, espejo: boolean, hojas: 'ab' | 'a' | 'b', puntosY: number, T: Tema): string {
   const h = hojas === 'ab' ? HOJAS_A(p.hojas, p.tallo) + HOJAS_B(p.hojas, p.tallo) : hojas === 'a' ? HOJAS_A(p.hojas, p.tallo) : HOJAS_B(p.hojas, p.tallo)
-  return `<svg aria-hidden="true" width="1080" height="1350" viewBox="0 0 1080 1350" style="position: absolute; left: 0; top: 0;${espejo ? ' transform: scaleX(-1);' : ''}">
+  return `<svg aria-hidden="true"${el('ondas')} width="1080" height="1350" viewBox="0 0 1080 1350" style="position: absolute; left: 0; top: 0;${espejo ? ' transform: scaleX(-1);' : ''}">
     <path d="M0 0 H 660 C 580 100, 640 220, 560 320 C 470 430, 330 420, 330 560 C 330 690, 470 760, 420 900 C 380 1000, 200 1040, 0 1060 Z" fill="${p.fondo1}"/>
     <path d="M0 0 H 420 C 380 80, 420 170, 350 250 C 280 330, 150 320, 120 430 C 95 520, 160 600, 110 690 C 80 740, 30 760, 0 770 Z" fill="${p.fondo2}"/>
     <path d="M640 0 C 560 90, 600 200, 520 300 C 430 410, 260 380, 230 520" fill="none" stroke="#FFFDF7" stroke-width="22" stroke-linecap="round"/>
@@ -279,7 +280,7 @@ function ondas(p: Paleta, espejo: boolean, hojas: 'ab' | 'a' | 'b', puntosY: num
   </svg>`
 }
 
-const pastillaWeb = (p: Paleta, ctx: ContextoPlaca) => `<div style="position: absolute; left: 44px; top: 46px; padding: 10px 24px; border-radius: 999px; background: ${p.pastilla}; color: #fff; font-size: 24px; font-weight: 800;">${e(ctx.contacto.web)}</div>${logo('right: 70px; top: 60px; width: 130px; height: 111px;')}`
+const pastillaWeb = (p: Paleta, ctx: ContextoPlaca) => `<div${el('tienda')} style="position: absolute; left: 44px; top: 46px; padding: 10px 24px; border-radius: 999px; background: ${p.pastilla}; color: #fff; font-size: 24px; font-weight: 800;">${e(ctx.contacto.web)}</div>${logo('right: 70px; top: 60px; width: 130px; height: 111px;')}`
 
 /** Plato redondo con la foto y el trazo de pincel que lo abraza. A la izquierda (grande) o a la derecha. */
 function plato(p: Paleta, producto: ProductoPieza | undefined, derecha: boolean, T: Tema): string {
@@ -288,39 +289,39 @@ function plato(p: Paleta, producto: ProductoPieza | undefined, derecha: boolean,
     : 'left: -170px; top: 720px; width: 800px; height: 800px;'
   const ancho = derecha ? 640 : 760
   const f = foto(producto, ancho, { zoom: 1.16, margen: derecha ? '50px 120px 110px 40px' : '60px 40px 150px 190px' })
-  return `<div style="position: absolute; ${caja} border-radius: 50%; overflow: hidden; background: #fff; border: 20px solid #fff; box-shadow: 0 30px 60px rgba(40,60,30,0.28);">${f}</div>
-  ${T.adorno('pincel') ? `<img src="${p.pincel}" alt="" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1350px;${derecha ? ' transform: scaleX(-1);' : ''}">` : ''}`
+  return `<div${el('foto')} style="position: absolute; ${caja} border-radius: 50%; overflow: hidden; background: #fff; border: 20px solid #fff; box-shadow: 0 30px 60px rgba(40,60,30,0.28);">${f}</div>
+  ${T.adorno('pincel') ? `<img${el('pincel')} src="${p.pincel}" alt="" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1350px;${derecha ? ' transform: scaleX(-1);' : ''}">` : ''}`
 }
 
 const HOJITAS_ARRIBA = '<svg aria-hidden="true" width="60" height="26" viewBox="0 0 60 26"><g fill="#fff"><ellipse cx="18" cy="14" rx="14" ry="6" transform="rotate(-25 18 14)"/><ellipse cx="42" cy="14" rx="14" ry="6" transform="rotate(25 42 14)"/></g></svg>'
 const HOJITAS_ABAJO = '<svg aria-hidden="true" width="60" height="26" viewBox="0 0 60 26"><g fill="#fff"><ellipse cx="18" cy="12" rx="14" ry="6" transform="rotate(25 18 12)"/><ellipse cx="42" cy="12" rx="14" ry="6" transform="rotate(-25 42 12)"/></g></svg>'
 
-function sello(T: Tema, texto: string, color: string, lugar: string, giro: number, tam = 230, hojitas = true): string {
+function sello(T: Tema, texto: string, color: string, lugar: string, giro: number, tam = 230, hojitas = true, fijo = ''): string {
   if (!T.adorno('sello')) return ''
   const interior = tam - 34
   const largo = renglones(texto).length
   const fuente = tam >= 230 ? (largo > 1 ? 40 : 48) : largo > 2 ? 30 : largo > 1 ? 32 : 42
-  return `<div style="position: absolute; ${lugar} width: ${tam}px; height: ${tam}px; border-radius: 50%; background: ${color}; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 ${tam >= 230 ? 12 : 10}px rgba(255,255,255,0.7); transform: rotate(${giro}deg);">
+  return `<div${el('sello')}${fijo ? ` data-texto-fijo="${fijo}"` : ''} style="position: absolute; ${lugar} width: ${tam}px; height: ${tam}px; border-radius: 50%; background: ${color}; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 ${tam >= 230 ? 12 : 10}px rgba(255,255,255,0.7); transform: rotate(${giro}deg);">
     <div style="width: ${interior}px; height: ${interior}px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 14px;">
       ${hojitas ? HOJITAS_ARRIBA : ''}<div ${aj(22, 3)} style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${fuente}px; line-height: 1.04; max-width: 100%;">${conCortes(texto)}</div>${hojitas ? HOJITAS_ABAJO : ''}
     </div>
   </div>`
 }
 
-const bajada = (t: string, extra = '') => `<div class="una" ${aj(18)} style="margin-top: 14px; font-size: 30px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: ${V.gris}; ${extra}">${e(t)}</div>`
+const bajada = (t: string, extra = '', clave = 'bajada') => `<div class="una"${el(clave)} ${aj(18)} style="margin-top: 14px; font-size: 30px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: ${V.gris}; ${extra}">${e(t)}</div>`
 
 function portadaOndas(ctx: ContextoPlaca, p: Paleta, d: { titulo: string; bajada: string; destacado: string; texto: string; boton: string; sello: string; producto: Id }, colorTitulo: string, colorBoton: string, colorSello: string, tamTitulo: number, r: () => number): string {
   const T = ctx.tema
   return `${ondas(p, false, 'ab', 0, T)}${pastillaWeb(p, ctx)}${plato(p, prod(ctx, d.producto), false, T)}
   ${sello(T, d.sello, colorSello, 'left: 60px; top: 470px;', Math.round(r() * 10 - 5))}
   <div style="position: absolute; left: 470px; top: 200px; width: 550px; text-align: right;">
-    <h1 class="una" ${aj(60)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(tamTitulo)}px; line-height: 1.02; color: ${colorTitulo};">${conCortes(d.titulo)}</h1>
+    <h1 class="una"${el('titulo')} ${aj(60)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(tamTitulo)}px; line-height: 1.02; color: ${colorTitulo};">${conCortes(d.titulo)}</h1>
     ${bajada(d.bajada, 'margin-top: 14px; font-size: 32px;')}
   </div>
   <div style="position: absolute; left: 700px; top: 520px; width: 320px; text-align: right;">
-    <div class="una" ${aj(20)} style="font-size: 34px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: ${V.oscuro};">${e(d.destacado)}</div>
-    <div ${aj(18, 3)} style="margin-top: 10px; font-size: 28px; font-weight: 600; line-height: 1.4; color: ${V.gris};">${e(d.texto)}</div>
-    <div class="una" style="margin-top: 22px; display: inline-block; max-width: 320px; padding: 14px 30px; border-radius: 999px; background: ${colorBoton}; color: #fff; font-size: 30px; font-weight: 900;">${e(d.boton)}</div>
+    <div class="una"${el('destacado')} ${aj(20)} style="font-size: 34px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: ${V.oscuro};">${e(d.destacado)}</div>
+    <div${el('texto')} ${aj(18, 3)} style="margin-top: 10px; font-size: 28px; font-weight: 600; line-height: 1.4; color: ${V.gris};">${e(d.texto)}</div>
+    <div class="una"${el('boton')} style="margin-top: 22px; display: inline-block; max-width: 320px; padding: 14px 30px; border-radius: 999px; background: ${colorBoton}; color: #fff; font-size: 30px; font-weight: 900;">${e(d.boton)}</div>
   </div>`
 }
 
@@ -328,20 +329,20 @@ function cierreOndas(ctx: ContextoPlaca, p: Paleta, d: { titulo: string; bajada:
   const T = ctx.tema
   return `${ondas(p, false, 'b', 130, T)}${pastillaWeb(p, ctx)}
   <div style="position: absolute; left: 70px; top: 200px; width: 720px;">
-    <h2 class="una" ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(100)}px; line-height: 1.02; color: ${V.oscuro};">${titulo(d.titulo, colorDestacado)}</h2>
+    <h2 class="una"${el('titulo')} ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(100)}px; line-height: 1.02; color: ${V.oscuro};">${titulo(d.titulo, colorDestacado)}</h2>
     ${bajada(d.bajada, 'margin-top: 16px;')}
   </div>
-  ${sello(T, T.texto('selloCierre'), colorSello, 'left: 820px; top: 230px;', Math.round(4 + r() * 6), 200, false)}
-  <div style="position: absolute; left: 90px; top: 560px; width: 900px; padding: 34px 40px; border-radius: 56px; background: #fff; box-shadow: 0 20px 40px rgba(90,60,20,0.16); display: flex; align-items: center; gap: 40px;">
+  ${sello(T, T.texto('selloCierre'), colorSello, 'left: 820px; top: 230px;', Math.round(4 + r() * 6), 200, false, 'selloCierre')}
+  <div${el('tarjeta')} style="position: absolute; left: 90px; top: 560px; width: 900px; padding: 34px 40px; border-radius: 56px; background: #fff; box-shadow: 0 20px 40px rgba(90,60,20,0.16); display: flex; align-items: center; gap: 40px;">
     ${imgQR(ctx)}
     <div style="display: flex; flex-direction: column; gap: 16px;">
-      <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 54px; line-height: 1.0; color: ${V.oscuro};">${conCortes(T.texto('qrTitulo'))}</div>
-      ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: colorDestacado, gris: V.gris }) : `<div style="font-size: 30px; font-weight: 600; line-height: 1.35; color: ${V.gris};">${e(T.texto('qrTexto'))}</div>`}
-      <div style="align-self: flex-start; padding: 16px 34px; border-radius: 999px; background: ${colorBoton}; color: #fff; font-size: 32px; font-weight: 900;">${e(ctx.contacto.enlace && T.texto('botonCierre') === 'Ir a la tienda →' ? (ctx.contacto.enlaceDestino === 'producto' ? 'Ver el producto →' : 'Ir a la oferta →') : T.texto('botonCierre'))}</div>
+      <div${el('qr-titulo')} data-texto-fijo="qrTitulo" style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 54px; line-height: 1.0; color: ${V.oscuro};">${conCortes(T.texto('qrTitulo'))}</div>
+      ${ctx.contacto.enlace ? bloqueEnlace(ctx.contacto.enlace, { color: colorDestacado, gris: V.gris }) : `<div${el('qr-texto')} data-texto-fijo="qrTexto" style="font-size: 30px; font-weight: 600; line-height: 1.35; color: ${V.gris};">${e(T.texto('qrTexto'))}</div>`}
+      <div${el('boton')} data-texto-fijo="botonCierre" style="align-self: flex-start; padding: 16px 34px; border-radius: 999px; background: ${colorBoton}; color: #fff; font-size: 32px; font-weight: 900;">${e(ctx.contacto.enlace && T.texto('botonCierre') === 'Ir a la tienda →' ? (ctx.contacto.enlaceDestino === 'producto' ? 'Ver el producto →' : 'Ir a la oferta →') : T.texto('botonCierre'))}</div>
     </div>
   </div>
-  <div style="position: absolute; left: 90px; top: 1000px; width: 900px; padding: 26px 20px; border-radius: 999px; background: ${fondoWeb}; text-align: center; color: #fff; font-size: 54px; font-weight: 900; letter-spacing: -0.5px;">${webResaltada(ctx.contacto.web, '#ffd08a')}</div>
-  <div style="position: absolute; left: 90px; top: 1125px; width: 900px; text-align: center; font-size: 30px; font-weight: 700; color: ${V.gris};">${e(T.texto('pieCierre'))}</div>
+  <div${el('tienda-grande')} style="position: absolute; left: 90px; top: 1000px; width: 900px; padding: 26px 20px; border-radius: 999px; background: ${fondoWeb}; text-align: center; color: #fff; font-size: 54px; font-weight: 900; letter-spacing: -0.5px;">${webResaltada(ctx.contacto.web, '#ffd08a')}</div>
+  <div${el('pie')} data-texto-fijo="pieCierre" style="position: absolute; left: 90px; top: 1125px; width: 900px; text-align: center; font-size: 30px; font-weight: 700; color: ${V.gris};">${e(T.texto('pieCierre'))}</div>
   ${contactoCierre(ctx, 'top: 1190px;', V.oscuro)}`
 }
 
@@ -353,6 +354,7 @@ function nutriofertas(ctx: ContextoPlaca): string {
   const r = azar(ctx.semilla + ctx.indice * 31)
   const T = ctx.tema
   let cuerpo: string
+  let espejo = false
   if (ctx.placa.clave === 'portada') {
     cuerpo = portadaOndas(ctx, DURAZNO, d.portada, V.naranja, V.naranja, V.verde, 124, r)
   } else if (ctx.placa.clave === 'cierre') {
@@ -366,6 +368,8 @@ function nutriofertas(ctx: ContextoPlaca): string {
     const p = prod(ctx, it.id)
     // Los platos se alternan solos de placa en placa: la primera a la derecha (como el diseño), salvo que se pida lo contrario
     const derecha = (placa % 2 === 0) !== (d.variante === 'derecha')
+    // Con el plato a la izquierda, lo movido a mano en el diseño va en espejo
+    espejo = !derecha
     const nombre = it.nombre || (p ? nombreEnPlaca(p) : 'Producto')
     const linea = it.linea ?? (p ? lineaChica(p) : '')
     const frase = it.frase || p?.frase || fraseSugerida(p?.categoria)
@@ -373,21 +377,21 @@ function nutriofertas(ctx: ContextoPlaca): string {
     const alinear = derecha ? 'left' : 'right'
     const columna = derecha ? 'left: 70px; width: 640px; align-items: flex-start;' : 'left: 420px; width: 600px; align-items: flex-end;'
     cuerpo = `${ondas(DURAZNO, derecha, r() < 0.5 ? 'a' : 'b', Math.round(r() * 60), T)}${pastillaWeb(DURAZNO, ctx)}${plato(DURAZNO, p, derecha, T)}
-  ${sello(T, precio?.sello ?? T.texto('selloOferta'), V.naranja, derecha ? 'left: 790px; top: 470px;' : 'left: 60px; top: 470px;', Math.round((r() * 8 + 4) * (r() < 0.5 ? -1 : 1)))}
+  ${sello(T, precio?.sello ?? T.texto('selloOferta'), V.naranja, derecha ? 'left: 790px; top: 470px;' : 'left: 60px; top: 470px;', Math.round((r() * 8 + 4) * (r() < 0.5 ? -1 : 1)), 230, true, precio?.sello ? '' : 'selloOferta')}
   <div style="position: absolute; top: 190px; ${columna} display: flex; flex-direction: column; text-align: ${alinear};">
-    <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
-    <h2 class="una" ${aj(56, 1, false, [3, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(renglones(nombre).length > 2 ? 86 : 104)}px; line-height: 1; color: ${V.oscuro};">${conCortes(nombre)}</h2>
-    ${linea ? bajada(linea, 'margin-top: 16px; max-width: 100%;') : ''}
-    <div style="margin-top: 40px; display: flex; flex-direction: column; gap: 8px; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
+    <div${el('kicker')} data-texto-fijo="kicker" style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
+    <h2 class="una"${el('nombre')} ${aj(56, 1, false, [3, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(renglones(nombre).length > 2 ? 86 : 104)}px; line-height: 1; color: ${V.oscuro};">${conCortes(nombre)}</h2>
+    ${linea ? bajada(linea, 'margin-top: 16px; max-width: 100%;', 'linea') : ''}
+    <div${el('precio')} style="margin-top: 40px; display: flex; flex-direction: column; gap: 8px; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
       ${precio?.antes ? `<span style="font-size: 30px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
-      <span style="font-size: 24px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; color: ${V.naranja};">${e(T.texto('rotuloPrecio'))}</span>
+      <span${el('rotulo')} data-texto-fijo="rotuloPrecio" style="font-size: 24px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; color: ${V.naranja};">${e(T.texto('rotuloPrecio'))}</span>
       <span class="una" ${aj(30)} style="max-width: 520px; padding: 10px 30px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(48)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(28)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
       ${renglonDetalle(precio) ? `<span class="una" ${aj(18)} style="max-width: 520px; font-size: 28px; font-weight: 900; color: ${V.oscuro};">${renglonDetalle(precio)}</span>` : ''}
     </div>
-    <div ${aj(20, 4)} style="margin-top: 26px; width: 320px; font-size: 29px; font-weight: 600; line-height: 1.4; color: ${V.gris};">${e(frase)}</div>
+    <div${el('frase')} ${aj(20, 4)} style="margin-top: 26px; width: 320px; font-size: 29px; font-weight: 600; line-height: 1.4; color: ${V.gris};">${e(frase)}</div>
   </div>`
   }
-  return `${cabeza('background: #FFFDF7;', T)}<div class="placa">${cuerpo}</div>${pie}`
+  return `${cabeza('background: #FFFDF7;', T)}<div class="placa"${espejo ? ' data-espejo' : ''}>${cuerpo}</div>${pie}`
 }
 
 /** Placa de NutriOfertas con 2 o 3 productos: platos redondos en fila (el del medio más abajo), nombre y precio. */
@@ -401,21 +405,21 @@ function nutriGrupo(ctx: ContextoPlaca, items: ProductoNutri[], grupo: { titulo:
     const p = ps[i]
     const precio = ctx.precio(it)
     const baja = n === 2 && i === 1 ? 'margin-top: 120px;' : n === 3 && i === 1 ? 'margin-top: 60px;' : ''
-    return `<div style="width: ${n === 2 ? 440 : 310}px; display: flex; flex-direction: column; align-items: center; text-align: center; ${baja}">
-      <div style="width: ${tam}px; height: ${tam}px; border-radius: 50%; overflow: hidden; background: #fff; border: 14px solid #fff; box-shadow: 0 22px 44px rgba(40,60,30,0.24);">${foto(p, tam - 28, { zoom: 1.2, margen: '18px' })}</div>
-      <div ${aj(24, 2)} style="margin-top: 22px; width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${n === 2 ? 52 : 42}px; line-height: 1.02; color: ${V.oscuro};">${conCortes(nombres[i])}</div>
+    return `<div${el(`producto-${i + 1}`)} style="width: ${n === 2 ? 440 : 310}px; display: flex; flex-direction: column; align-items: center; text-align: center; ${baja}">
+      <div${el(`foto-${i + 1}`)} style="width: ${tam}px; height: ${tam}px; border-radius: 50%; overflow: hidden; background: #fff; border: 14px solid #fff; box-shadow: 0 22px 44px rgba(40,60,30,0.24);">${foto(p, tam - 28, { zoom: 1.2, margen: '18px' })}</div>
+      <div${el(`nombre-${i + 1}`)} ${aj(24, 2)} style="margin-top: 22px; width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${n === 2 ? 52 : 42}px; line-height: 1.02; color: ${V.oscuro};">${conCortes(nombres[i])}</div>
       ${precio?.antes ? `<span style="margin-top: 10px; font-size: 24px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
-      <span class="una" ${aj(24)} style="margin-top: 12px; max-width: 100%; padding: 8px 24px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(n === 2 ? 46 : 40)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(24)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
+      <span class="una"${el(`precio-${i + 1}`)} ${aj(24)} style="margin-top: 12px; max-width: 100%; padding: 8px 24px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(n === 2 ? 46 : 40)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(24)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
       ${renglonDetalle(precio) ? `<span class="una" ${aj(16)} style="margin-top: 8px; max-width: 100%; font-size: 22px; font-weight: 900; color: ${V.oscuro};">${renglonDetalle(precio)}</span>` : ''}
     </div>`
   }
   const cuerpo = `${ondas(DURAZNO, r() < 0.5, 'ab', Math.round(r() * 60), T)}${pastillaWeb(DURAZNO, ctx)}
   <div style="position: absolute; left: 70px; top: 180px; width: 740px;">
-    <div style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
-    <h2 class="una" ${aj(56, 1, false, [2, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(96)}px; line-height: 1; color: ${V.oscuro};">${titulo(tit, V.naranja)}</h2>
-    ${linea ? bajada(linea, 'margin-top: 14px; max-width: 100%;') : ''}
+    <div${el('kicker')} data-texto-fijo="kicker" style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
+    <h2 class="una"${el('titulo')} ${aj(56, 1, false, [2, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(96)}px; line-height: 1; color: ${V.oscuro};">${titulo(tit, V.naranja)}</h2>
+    ${linea ? bajada(linea, 'margin-top: 14px; max-width: 100%;', 'linea') : ''}
   </div>
-  ${sello(T, T.texto('selloOferta'), V.naranja, 'left: 820px; top: 190px;', Math.round(r() * 10 - 5), 200)}
+  ${sello(T, T.texto('selloOferta'), V.naranja, 'left: 820px; top: 190px;', Math.round(r() * 10 - 5), 200, true, 'selloOferta')}
   <div style="position: absolute; left: 40px; right: 40px; top: ${n === 2 ? 540 : 620}px; display: flex; justify-content: ${n === 2 ? 'center' : 'space-between'}; gap: 40px; align-items: flex-start;">
     ${items.map(tarjeta).join('')}
   </div>`
@@ -443,13 +447,13 @@ function recetas(ctx: ContextoPlaca): string {
       const items = d.ingredientes.items.slice(desde, desde + cuantos)
       cuerpo = `${ondas(LIMA, false, 'a', -2000, T)}${pastillaWeb(LIMA, ctx)}
   <div style="position: absolute; left: 70px; top: 180px; width: 700px;">
-    <h2 class="una" ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(108)}px; line-height: 1; color: ${V.verde};">${conCortes(d.ingredientes.titulo)}</h2>
+    <h2 class="una"${el('titulo')} ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(108)}px; line-height: 1; color: ${V.verde};">${conCortes(d.ingredientes.titulo)}</h2>
     ${bajada(d.ingredientes.bajada)}
   </div>
-  <div style="position: absolute; left: 70px; top: 400px; width: 720px; display: flex; flex-direction: column; gap: ${items.length > 4 ? 22 : 34}px;">
-    ${items.map((it) => {
+  <div${el('lista')} style="position: absolute; left: 70px; top: 400px; width: 720px; display: flex; flex-direction: column; gap: ${items.length > 4 ? 22 : 34}px;">
+    ${items.map((it, i) => {
       const p = prod(ctx, it.id)
-      return `<div style="display: flex; align-items: center; gap: 30px;">${anillo(p, 150)}
+      return `<div${el(`ingrediente-${i + 1}`)} style="display: flex; align-items: center; gap: 30px;">${anillo(p, 150)}
       <div style="min-width: 0; width: 540px;"><div class="una" ${aj(26)} style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.verde};">${e(it.cantidad || ' ')}</div><div ${aj(20, 2)} style="font-size: 32px; font-weight: 700; color: ${V.oscuro}; line-height: 1.2;">${e(it.texto || (p ? textoIngrediente(p) : ''))}</div></div>
     </div>`
     }).join('')}
@@ -462,11 +466,11 @@ function recetas(ctx: ContextoPlaca): string {
       const colores = [V.oliva, V.verde, V.naranja, V.oscuro]
       cuerpo = `${ondas(LIMA, false, 'b', 0, T)}${pastillaWeb(LIMA, ctx)}${plato(LIMA, prod(ctx, d.preparacion.foto), false, T)}
   <div style="position: absolute; left: 420px; top: 190px; width: 600px; text-align: right;">
-    <h2 class="una" ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(108)}px; line-height: 1; color: ${V.verde};">${conCortes(d.preparacion.titulo)}</h2>
+    <h2 class="una"${el('titulo')} ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(108)}px; line-height: 1; color: ${V.verde};">${conCortes(d.preparacion.titulo)}</h2>
     ${bajada(`En ${pasos.length} pasos`)}
   </div>
-  <div style="position: absolute; left: 660px; top: 360px; width: 360px; height: ${pasos.length > 3 ? 680 : 560}px; display: flex; flex-direction: column; gap: 22px;">
-    ${pasos.map((t, i) => `<div style="display: flex; align-items: flex-start; gap: 18px;">
+  <div${el('lista')} style="position: absolute; left: 660px; top: 360px; width: 360px; height: ${pasos.length > 3 ? 680 : 560}px; display: flex; flex-direction: column; gap: 22px;">
+    ${pasos.map((t, i) => `<div${el(`paso-${i + 1}`)} style="display: flex; align-items: flex-start; gap: 18px;">
       <div style="flex-shrink: 0; width: 70px; height: 70px; border-radius: 50%; background: ${colores[i % 4]}; color: #fff; display: flex; align-items: center; justify-content: center; ${FRAUNCES} font-weight: 900; font-size: 40px;">${i + 1}</div>
       <div ${aj(20, pasos.length > 3 ? 4 : 5)} style="font-size: 28px; font-weight: 700; line-height: 1.35; color: ${V.oscuro};">${e(t)}</div>
     </div>`).join('')}
@@ -477,13 +481,13 @@ function recetas(ctx: ContextoPlaca): string {
       const items = d.porQue.items.slice(0, 4)
       cuerpo = `${ondas(LIMA, false, 'a', 180, T)}${pastillaWeb(LIMA, ctx)}
   <div style="position: absolute; left: 70px; top: 180px; width: 720px;">
-    <h2 class="una" ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(100)}px; line-height: 1; color: ${V.verde};">${conCortes(d.porQue.titulo)}</h2>
+    <h2 class="una"${el('titulo')} ${aj(56)} style="margin: 0; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(100)}px; line-height: 1; color: ${V.verde};">${conCortes(d.porQue.titulo)}</h2>
   </div>
   ${sello(T, d.porQue.sello, V.oliva, 'left: 810px; top: 230px;', Math.round(-3 - r() * 6), 200, false)}
-  <div style="position: absolute; left: 70px; top: 470px; width: 940px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px;">
-    ${items.map((it) => {
+  <div${el('lista')} style="position: absolute; left: 70px; top: 470px; width: 940px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px;">
+    ${items.map((it, i) => {
       const p = prod(ctx, it.id)
-      return `<div style="padding: 30px; border-radius: 44px; background: #fff; box-shadow: 0 16px 32px rgba(40,70,40,0.12); display: flex; flex-direction: column; gap: 14px; height: ${items.length > 2 ? 360 : 420}px; overflow: hidden;">
+      return `<div${el(`item-${i + 1}`)} style="padding: 30px; border-radius: 44px; background: #fff; box-shadow: 0 16px 32px rgba(40,70,40,0.12); display: flex; flex-direction: column; gap: 14px; height: ${items.length > 2 ? 360 : 420}px; overflow: hidden;">
       ${anillo(p, 130, 8)}
       <div class="una" ${aj(30, 1, false, [2, 26])} style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 46px; line-height: 1.05; flex: none; color: ${V.verde};">${e(it.nombre || (p ? nombreCorto(p) : 'Ingrediente'))}</div>
       <div ${aj(18, 3, true)} style="font-size: 28px; font-weight: 600; line-height: 1.35; color: ${V.gris};">${e(it.texto || p?.frase || fraseSugerida(p?.categoria))}</div>

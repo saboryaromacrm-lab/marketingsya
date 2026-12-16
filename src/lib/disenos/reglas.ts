@@ -6,7 +6,9 @@
 
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { leerPlantilla, type PlantillaIA } from './plantilla-ia'
-import { cambiosAdornos, htmlColocados, insertarAdornos, limpiarColocados, type ColorAdorno, type Colocados } from './adornos-reglas'
+import { cambiosAdornos, htmlColocados, insertarAdornos, limpiarColocados, LUGARES, type ColorAdorno, type Colocados } from './adornos-reglas'
+import { cambiosLibre, insertarLibre, limpiarEntradas, limpiarLibre, partesLibre, type ContextoLibre, type Libre, type Paleta } from './libre-reglas'
+import { ENTRADAS } from './entradas'
 
 export type BaseDiseno = EstiloCarrusel | 'promo'
 export const BASES_DISENO: BaseDiseno[] = ['nutriofertas', 'lanzamiento', 'recetas', 'hojas', 'catalogo', 'promo']
@@ -66,7 +68,7 @@ export const FONDOS: Record<GrupoFondo, Record<string, OpcionFondo>> = {
   },
 }
 
-type DefTexto = { clave: string; nombre: string; defecto: string; max: number }
+export type DefTexto = { clave: string; nombre: string; defecto: string; max: number }
 export type DefBase = {
   nombre: string
   grupoFondo: GrupoFondo
@@ -275,6 +277,10 @@ export type Ajustes = {
   forma?: string
   /** Letra de los textos: Roboto Condensed desde el 15/12/2026; las versiones de antes siguen con Nunito (no es una perilla). */
   letraTextos: LetraTextos
+  /** Editor a mano (16/12/2026): lo movido, ocultado, cambiado y sumado en cada tipo de placa (ver libre-reglas.ts). */
+  libre?: Libre
+  /** Textos de entrada de los títulos que escribe cada pieza (si la pieza no los cambió, van estos). Ver entradas.ts. */
+  entradas?: Record<string, string>
 }
 export type LetraTextos = 'roboto' | 'nunito'
 
@@ -327,7 +333,18 @@ export function limpiarAjustes(base: BaseDiseno, valor: unknown): Ajustes {
     ...conColocados(limpiarColocados(base, v.colocados)),
     // Sin el campo es una versión de antes del 15/12/2026: queda con Nunito, como se exportó
     letraTextos: v.letraTextos === 'roboto' ? 'roboto' : 'nunito',
+    ...conLibre(limpiarLibre(LUGARES[base].map((l) => l.clave), v.libre)),
+    ...conEntradas(limpiarEntradas(ENTRADAS[base] ?? [], v.entradas)),
   }
+}
+
+// Sin nada hecho a mano, los campos no van (así los diseños de antes quedan iguales)
+const conLibre = (l: Libre) => (Object.keys(l).length ? { libre: l } : {})
+const conEntradas = (x: Record<string, string>) => (Object.keys(x).length ? { entradas: x } : {})
+
+/** Los colores con que se pintan los textos y formas del editor a mano (los de la marca, ya con el diseño elegido). */
+export function paletaDe(a: Pick<Ajustes, 'destacado' | 'principal'>): Paleta {
+  return { ...COLORES, destacado: COLORES[a.destacado], principal: COLORES[a.principal], blanco: '#ffffff', crema: '#FBF5E6' }
 }
 
 // Sin adornos puestos, el campo no va (así los diseños de antes quedan iguales)
@@ -412,7 +429,16 @@ const escaparRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
  * Se aplica una sola vez, sobre el HTML terminado de la placa (o del video): cambia los colores
  * (todos a la vez, así un intercambio naranja ↔ verde no se deshace) y pasa los títulos a mayúscula si se pidió.
  */
-export function aplicarTema(html: string, tema: Tema, lugar?: string): string {
+export type OpcionesTema = {
+  /** Contacto de la pieza (para los textos con {tienda}, {whatsapp}…) y su QR, para lo sumado a mano. */
+  contexto?: ContextoLibre
+  /** Historia con su propia distribución (1080×1920): los corrimientos del editor a mano van en proporción. */
+  historiaPropia?: boolean
+  /** La placa va con la foto del otro lado (lo movido a mano va en espejo). */
+  espejo?: boolean
+}
+
+export function aplicarTema(html: string, tema: Tema, lugar?: string, opciones: OpcionesTema = {}): string {
   const pares = reemplazosDe(tema)
   let r = html
   if (pares.length) {
@@ -425,6 +451,12 @@ export function aplicarTema(html: string, tema: Tema, lugar?: string): string {
   // Los adornos de la biblioteca van después del cambio de colores (ya traen el color elegido). Sin lugar
   // (videos, la historia propia de Destacados) no llevan.
   if (lugar) r = insertarAdornos(r, tema.adornosEn(lugar))
+  // Lo hecho a mano en el diseño, al final (encima de todo lo anterior, con los colores ya elegidos)
+  if (lugar && tema.ajustes.libre?.[lugar]) {
+    r = insertarLibre(r, partesLibre(tema.ajustes.libre[lugar], paletaDe(tema.ajustes), {
+      ctx: opciones.contexto, escalaY: opciones.historiaPropia ? 1920 / 1350 : 1, espejo: opciones.espejo ?? /<div class="placa"[^>]*data-espejo/.test(r),
+    }))
+  }
   return r
 }
 
@@ -476,5 +508,9 @@ export function describirCambios(base: BaseDiseno, antes: Ajustes, despues: Ajus
   if (textos) c.push(textos === 1 ? '1 texto fijo' : `${textos} textos fijos`)
   const ad = cambiosAdornos(base, antes.colocados, despues.colocados)
   if (ad) c.push(ad)
+  const libre = cambiosLibre(LUGARES[base], antes.libre, despues.libre)
+  if (libre) c.push(libre)
+  const entradas = (ENTRADAS[base] ?? []).filter((x) => (antes.entradas?.[x.ruta] ?? '') !== (despues.entradas?.[x.ruta] ?? '')).length
+  if (entradas) c.push(entradas === 1 ? '1 texto de entrada' : `${entradas} textos de entrada`)
   return c.length ? c.join(', ') : 'sin cambios'
 }

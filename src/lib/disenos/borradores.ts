@@ -20,3 +20,22 @@ export function guardarBorrador(p: PlantillaIA): string {
 }
 
 export const leerBorrador = (clave: string | null) => (clave ? borradores.get(clave) ?? null : null)
+
+// Lo editado a mano (libre y textos de entrada) que todavía no se guardó: puede ser largo para la dirección (?a=…),
+// así que la pantalla lo deja acá por una acción y la vista lo pide por su clave (?lb=…). Va sin limpiar: se limpia
+// junto con los demás ajustes al armar el tema.
+export type BorradorLibre = { libre?: unknown; entradas?: unknown }
+const g2 = globalThis as unknown as { borradoresLibre?: Map<string, BorradorLibre> }
+const libres = (g2.borradoresLibre ??= new Map<string, BorradorLibre>())
+
+export function guardarBorradorLibre(v: BorradorLibre): string {
+  const texto = JSON.stringify({ libre: v.libre ?? null, entradas: v.entradas ?? null })
+  if (texto.length > 200_000) throw new Error('Demasiado grande')
+  const clave = createHash('sha256').update(texto).digest('base64url').slice(0, 22)
+  libres.delete(clave)
+  libres.set(clave, JSON.parse(texto))
+  while (libres.size > MAX * 4) libres.delete(libres.keys().next().value!)
+  return clave
+}
+
+export const leerBorradorLibre = (clave: string | null) => (clave ? libres.get(clave) ?? null : null)

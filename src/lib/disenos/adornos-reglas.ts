@@ -45,16 +45,17 @@ export const LIMITES = { ancho: { min: 40, max: 1620 }, giro: { min: -180, max: 
 
 // Tipos de placa de cada base: un adorno puesto en «portada» aparece en la portada de todas las piezas con ese diseño
 export const LUGARES: Record<BaseDiseno, { clave: string; nombre: string }[]> = {
-  nutriofertas: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'producto', nombre: 'Placas de producto' }, { clave: 'cierre', nombre: 'Cierre' }],
+  // «una»: la pieza de una sola imagen (16/12/2026: también lleva adornos y lo hecho a mano)
+  nutriofertas: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'producto', nombre: 'Placas de producto' }, { clave: 'cierre', nombre: 'Cierre' }, { clave: 'una', nombre: 'Una sola imagen' }],
   recetas: [
     { clave: 'portada', nombre: 'Portada' }, { clave: 'ingredientes', nombre: 'Ingredientes' }, { clave: 'preparacion', nombre: 'Preparación' },
     { clave: 'porQue', nombre: '¿Por qué te hace bien?' }, { clave: 'cierre', nombre: 'Cierre' },
   ],
   lanzamiento: [
     { clave: 'portada', nombre: 'Portada' }, { clave: 'productos', nombre: 'Productos' }, { clave: 'comoComprar', nombre: 'Cómo comprar' },
-    { clave: 'porQue', nombre: '¿Por qué Sabor y Aroma?' }, { clave: 'cierre', nombre: 'Cierre' },
+    { clave: 'porQue', nombre: '¿Por qué Sabor y Aroma?' }, { clave: 'cierre', nombre: 'Cierre' }, { clave: 'una', nombre: 'Una sola imagen' },
   ],
-  hojas: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'uno', nombre: 'Placas de un producto' }, { clave: 'trio', nombre: 'Placas de tres productos' }, { clave: 'cierre', nombre: 'Cierre' }],
+  hojas: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'uno', nombre: 'Placas de un producto' }, { clave: 'trio', nombre: 'Placas de tres productos' }, { clave: 'cierre', nombre: 'Cierre' }, { clave: 'una', nombre: 'Una sola imagen' }],
   catalogo: [{ clave: 'portada', nombre: 'Portada' }, { clave: 'producto', nombre: 'Placas de productos (y la imagen sola)' }, { clave: 'cierre', nombre: 'Cierre' }],
   promo: [{ clave: 'historia', nombre: 'Historia (1080×1920)' }, { clave: 'feed', nombre: 'Feed' }, { clave: 'uno', nombre: 'Uno por producto' }],
 }

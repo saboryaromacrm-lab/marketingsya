@@ -171,3 +171,24 @@ export async function accionBorrarAdorno(adornoId: number) {
   if ('ok' in r) revalidar()
   return r
 }
+
+// ---------------------------------------------------------------------------
+// Editor a mano
+// ---------------------------------------------------------------------------
+
+/** Deja lo editado a mano sin guardar para la vista previa (?lb=clave). */
+export async function accionBorradorLibre(libre: unknown, entradas: unknown) {
+  const { guardarBorradorLibre } = await import('@/lib/disenos/borradores')
+  try {
+    return { clave: guardarBorradorLibre({ libre, entradas }) }
+  } catch {
+    return { error: 'Es demasiado para la vista previa.' }
+  }
+}
+
+/** La foto de un producto del catálogo, para sumarla fija al diseño. */
+export async function accionFotoProducto(productoId: number) {
+  const { fotoDeProducto } = await import('@/lib/disenos/fotos-libre')
+  const f = await fotoDeProducto(id(productoId))
+  return f ?? { error: 'Ese producto no tiene foto.' }
+}

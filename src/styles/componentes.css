@@ -1112,3 +1112,56 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .casilla-todas { display: inline-flex; gap: 10px; align-items: center; min-height: 36px; padding: 0 4px; margin-bottom: 10px; cursor: pointer; font-weight: 600; }
 .casilla-todas input { width: 18px; height: 18px; accent-color: var(--verde); cursor: inherit; }
 .casilla-todas:has(input:disabled) { cursor: not-allowed; opacity: .45; }
+
+/* Editor a mano (Creación › Diseños › Editar a mano) */
+.selector-modo { display: flex; justify-self: stretch; }
+.selector-modo button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.editor-a-mano .editor-diseno-derecha { grid-template-columns: minmax(0, 1fr); }
+.editor-a-mano .editor-diseno-derecha .vista-placa { max-width: 620px; }
+.editor-a-mano .editor-lado-diseno { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; }
+.capa-libre { position: absolute; inset: 0; z-index: 3; cursor: default; touch-action: none; user-select: none; }
+.capa-libre-aviso { position: absolute; left: 8px; right: 8px; top: 8px; background: var(--aviso-ambar); color: var(--ambar); font-size: 12px; padding: 4px 8px; border-radius: 6px; }
+.libre-elegida { position: absolute; outline: 2px solid var(--naranja); outline-offset: 1px; pointer-events: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
+.libre-manija { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid var(--naranja); border-radius: 3px; pointer-events: auto; }
+.libre-manija-no { left: -8px; top: -8px; cursor: nwse-resize; }
+.libre-manija-ne { right: -8px; top: -8px; cursor: nesw-resize; }
+.libre-manija-so { left: -8px; bottom: -8px; cursor: nesw-resize; }
+.libre-manija-se { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.libre-girar { position: absolute; left: 50%; top: -34px; translate: -50% 0; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--naranja); color: var(--naranja); display: grid; place-items: center; cursor: grab; pointer-events: auto; }
+.libre-guia { position: absolute; background: var(--teal); pointer-events: none; }
+.panel-libre { display: grid; gap: 14px; }
+.panel-libre-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.libre-sumar, .libre-menu, .libre-botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.libre-menu { padding: 8px; border: 1px dashed var(--borde); border-radius: var(--radio); background: var(--superficie-sutil); }
+.libre-menu-columna { flex-direction: column; align-items: stretch; }
+.libre-menu .btn { white-space: normal; height: auto; min-height: 28px; text-align: left; }
+.libre-logo img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; padding: 2px; }
+.libre-propiedades { display: grid; gap: 10px; padding: 10px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie-sutil); }
+.libre-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.libre-numero { display: grid; gap: 2px; }
+.libre-numero > span:last-child { display: flex; align-items: center; gap: 4px; }
+.libre-numero input { width: 100%; min-width: 0; }
+.libre-numero small { color: var(--texto-suave); }
+.libre-colores { display: flex; flex-wrap: wrap; gap: 6px; }
+.libre-color { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--borde); cursor: pointer; padding: 0; display: grid; place-items: center; overflow: hidden; }
+.libre-color-activo { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--verde); }
+.libre-color-nada { background: var(--superficie); color: var(--texto-suave); }
+.libre-color-otro input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.libre-color-otro span { width: 100%; height: 100%; }
+.libre-casillas { display: flex; gap: 14px; flex-wrap: wrap; }
+.libre-formas { flex-wrap: wrap; display: flex; }
+.libre-capas { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--borde); border-radius: var(--radio); }
+.libre-capas li { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--borde); padding-right: 4px; }
+.libre-capas li:last-child { border-bottom: 0; }
+.libre-capa-elegida { background: var(--aviso-ambar); }
+.libre-capa-nombre { flex: 1; min-width: 0; text-align: left; background: transparent; border: 0; padding: 6px 4px; font: inherit; font-size: 13px; color: var(--texto); cursor: pointer; display: flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libre-punto { width: 6px; height: 6px; border-radius: 50%; background: var(--naranja); flex: none; }
+.btn-icono-chico { background: transparent; border: 0; padding: 4px; border-radius: 4px; color: var(--texto-suave); cursor: pointer; display: grid; place-items: center; }
+.btn-icono-chico:hover:not(:disabled) { background: var(--superficie-sutil); color: var(--texto); }
+.btn-icono-chico:disabled { opacity: .4; cursor: default; }
+.editor-diseno.editor-a-mano { grid-template-columns: 340px minmax(0, 1fr); }
+.libre-propiedades .segmentado { display: flex; width: 100%; }
+.libre-propiedades .libre-formas { flex-wrap: wrap; }
+.libre-propiedades .libre-formas button { flex: 1 0 33%; border-top: 1px solid var(--borde); margin-top: -1px; }
+.libre-propiedades .segmentado button { flex: 1; padding: 4px 6px; font-size: 12px; white-space: normal; line-height: 1.2; }
+@media (max-width: 900px) { .editor-diseno.editor-a-mano { grid-template-columns: minmax(0, 1fr); } }

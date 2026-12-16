@@ -109,7 +109,8 @@ async function medir(doc) {
     const b = img.getBoundingClientRect()
     if (b.width < 4 || b.height < 4) continue
     const src = img.currentSrc || img.src || ''
-    const esProducto = src.includes('/media/')
+    // Las fotos sumadas a mano en el diseño (editor a mano) son adorno, no el producto
+    const esProducto = src.includes('/media/') && !img.closest('[data-sumado]')
     const rota = img.complete && img.naturalWidth === 0
     let producto = null
     if (esProducto && !rota && img.naturalWidth) {

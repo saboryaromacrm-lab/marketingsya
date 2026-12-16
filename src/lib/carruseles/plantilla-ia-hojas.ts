@@ -46,19 +46,19 @@ ${p.css}
 </style></head><body>`
 
 function foto(p: ProductoPieza | undefined, i: number): string {
-  if (!p?.foto) return `<div class="falta-ia" id="foto-${i}">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
+  if (!p?.foto) return `<div class="falta-ia" data-el="foto-${i + 1}" id="foto-${i}">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
   // Como en Hojas: el fondo blanco de la foto se funde con el fondo de la placa
-  return `<img class="foto-ia mezcla" id="foto-${i}" src="${e(p.foto)}" alt="">`
+  return `<img class="foto-ia mezcla" data-el="foto-${i + 1}" id="foto-${i}" src="${e(p.foto)}" alt="">`
 }
 
-function precio(pr: PrecioPieza): string {
-  if (!pr) return '<span class="precio-ia"><b>Consultá</b></span>'
-  return `<span class="precio-ia"><b>${e(pr.texto)}${pr.unidad ? `<small>${e(pr.unidad)}</small>` : ''}</b>${pr.antes ? `<span class="antes">antes <s>${e(pr.antes)}</s></span>` : ''}${renglonDetalle(pr) ? `<span class="antes">${renglonDetalle(pr)}</span>` : ''}</span>`
+function precio(pr: PrecioPieza, i: number): string {
+  if (!pr) return `<span class="precio-ia" data-el="precio-${i + 1}"><b>Consultá</b></span>`
+  return `<span class="precio-ia" data-el="precio-${i + 1}"><b>${e(pr.texto)}${pr.unidad ? `<small>${e(pr.unidad)}</small>` : ''}</b>${pr.antes ? `<span class="antes">antes <s>${e(pr.antes)}</s></span>` : ''}${renglonDetalle(pr) ? `<span class="antes">${renglonDetalle(pr)}</span>` : ''}</span>`
 }
 
 const pie = (ctx: ContextoPlaca, blanco: boolean) => {
   const k = ctx.contacto
-  return `<div class="pie-ia${blanco ? ' blanco' : ''}"><img src="/marca/horizontal-${blanco ? 'blanco' : 'verde'}.svg" alt="Sabor y Aroma"><div class="contacto">${e(k.web)}<i></i>WhatsApp ${e(k.whatsapp)}<i></i>${e(k.instagram)}</div></div>`
+  return `<div class="pie-ia${blanco ? ' blanco' : ''}" data-el="pie"><img src="/marca/horizontal-${blanco ? 'blanco' : 'verde'}.svg" alt="Sabor y Aroma"><div class="contacto">${e(k.web)}<i></i>WhatsApp ${e(k.whatsapp)}<i></i>${e(k.instagram)}</div></div>`
 }
 
 const tresRenglones = (t: string | null | undefined): [string, string, string] => {
@@ -79,7 +79,7 @@ export function hojasIA(ctx: ContextoPlaca, plantilla: PlantillaIA): string {
   const T = ctx.tema
   const tipo = tipoPlacaIA(ctx)
   const comunes = {
-    qr: `<img class="qr-ia" src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}">`,
+    qr: `<img class="qr-ia" data-el="qr" src="${ctx.qr}" alt="Código QR a ${e(ctx.contacto.web)}">`,
     pie: pie(ctx, false),
     pieBlanco: pie(ctx, true),
     web: ctx.contacto.web,
@@ -109,14 +109,14 @@ export function hojasIA(ctx: ContextoPlaca, plantilla: PlantillaIA): string {
       textos = { frase1: a, frase2: b, frase3: c, linea: it?.linea ?? (p ? lineaChica(p) : '') }
       nombres = [renglones(nombreUno(it, p), 2).join(' ')]
       fotos = [foto(p, 0)]
-      precios = [d.conPrecio && it ? precio(ctx.precio(it)) : '']
+      precios = [d.conPrecio && it ? precio(ctx.precio(it), 0) : '']
     } else {
       const { titulo, linea, nombres: ns, ps } = nombresTrio(placa, ctx)
       const [a, b] = tresRenglones(titulo)
       textos = { titulo1: a, titulo2: b, linea: linea ?? '' }
       nombres = ns.map((x) => renglones(x, 2).join(' '))
       fotos = ps.map((p, i) => foto(p, i))
-      precios = placa.productos.map((it) => (d.conPrecio ? precio(ctx.precio(it)) : ''))
+      precios = placa.productos.map((it, i) => (d.conPrecio ? precio(ctx.precio(it), i) : ''))
     }
   }
   const cuerpo = llenarPlaca(plantilla.placas[tipo], { ...comunes, textos, fotos, precios, nombres })

@@ -775,7 +775,7 @@ Poner contador visible y corte automático al llegar al tope.
     NutriOfertas hojas («NutriOferta / de la semana», sello y pastilla), «Ahorrá y festejá» (`htmlFiesta` con `grande` y el sello naranja)
     y Lanzamiento (papel, foto en forma orgánica, etiqueta «Nuevo»). **Sin QR:** la tienda (o el link de la oferta) en pastilla grande y
     abajo WhatsApp · Instagram. La foto se achica sola según lo que ocupan nombre, línea y precio (`altoBloque`, `lugarFoto`): nunca los tapa.
-    En el feed de «Ahorrá y festejá», cada renglón de más bajo el precio (c/u, medio de pago) achica la foto 45 px. Sin adornos de la biblioteca.
+    En el feed de «Ahorrá y festejá», cada renglón de más bajo el precio (c/u, medio de pago) achica la foto 45 px. Sin adornos de la biblioteca (desde el 16/12/2026 sí: ver «Editor a mano»).
   - **Nueva pieza:** «¿Cuántas imágenes? Carrusel / Una sola imagen» en NutriOfertas, Destacados, Lanzamiento y Fecha especial. Con 1 producto se
     prende sola (si se suma otro, vuelve a carrusel); elegida a mano, tope 1 y tocar otro lo reemplaza. **Producto destacado** es siempre una
     imagen (Hojas con precio). El nombre de la pieza lleva «· imagen dd/mm». Formatos: «Foto de feed» e Historia, **sin videos**.
@@ -849,6 +849,36 @@ Poner contador visible y corte automático al llegar al tope.
   diseños, pasa sus piezas a «NutriOfertas hojas» y «Promo hojas 1» (que vuelven a ser los de entrada) y cambia el título
   «Ahorrá / y festejá» por el de siempre. Lo publicado sigue en Instagram y Facebook. Queda el mecanismo de formas sin videos
   (`FORMAS_SIN_VIDEO`, hoy vacío). Las promos nuevas siguen sin alternar (salen con el de entrada).
+- **Editor a mano de los diseños, hecho el 16/12/2026** (pedido de Lucas: «mover textos, modificar títulos, eliminar o agregar
+  elementos»; aprobó las respuestas y el borrador):
+  - **Dónde:** pestaña «Editar a mano» en Creación › Diseños › el diseño (al lado de «Perillas»). Vale para todas las piezas que usan
+    ese diseño, en todos los estilos: Hojas, Lanzamiento, NutriOfertas (ondas y hojas), Recetas (y papel), Catálogo, flyer de Promos,
+    diseños de la IA y la imagen sola (lugar nuevo `una` en `LUGARES`: ahora también lleva adornos de la biblioteca). Solo computadora.
+    Se edita **por tipo de placa** (portada, placas de producto, cierre…), sobre la plantilla: producto, precio, oferta, link y contacto
+    siguen saliendo del catálogo. Los originales se duplican primero, como siempre.
+  - **Modelo** (`ajustes.libre`, reglas puras en `src/lib/disenos/libre-reglas.ts`, con pruebas en `__tests__/libre.test.ts`):
+    por lugar, `cambios` de cada parte (correr, tamaño, giro, transparencia, ocultar, bloquear, capa, color —los de la marca primero y
+    «Otro» libre—, letra —las de la marca primero y las demás instaladas—, mayúsculas y alineación), `copias` (duplicar una parte, hasta 6)
+    y `sumados` (hasta 12: texto con `{tienda}`, `{whatsapp}`, `{instagram}` y `{link}`, slogan de Configuración, formas —cinta, círculo,
+    sello dentado, recuadro, flecha, subrayado—, sellos armados, foto subida o de un producto fijo del catálogo, logo y QR). Todo pasa por
+    `limpiarLibre` (límites, letra mínima 18 px, QR mínimo 170 px, el logo no se gira ni se pinta, fotos solo nuestras).
+  - **Partes de la plantilla:** cada plantilla marca sus partes con `el('clave')` → `data-el` (los diseños de la IA las marca solo
+    `marcarLugaresIA` por sus `{{lugares}}`). Al sumar partes nuevas a una plantilla, marcarlas con `el()`.
+  - **Dibujo:** `aplicarTema(html, tema, lugar, { contexto, historiaPropia, espejo })` pone al final el CSS (`#libre-css`, con
+    `translate`/`scale`/`rotate` sueltos e `!important`), los datos del ajuste (`#libre-datos`: copias, alineación y lo que se mueve,
+    que pasa a `inline-block`) y los sumados (`#libre-sumados`). Placas espejadas (`data-espejo`): lo corrido a los costados va al revés.
+    La historia copia la placa del feed (en las historias propias lo corrido para abajo va en proporción 1920/1350); el flyer de historia
+    es su propio lugar. Los videos no lo llevan. Lo exportado o publicado queda en su versión, como siempre.
+  - **Textos de entrada** (`ajustes.entradas`, `src/lib/disenos/entradas.ts` y `carruseles/entradas.ts`): el diseño cambia con qué título
+    arranca (por ejemplo, el del cierre); si la pieza todavía tiene el de siempre sale el del diseño, si Lucas escribió otro queda el suyo.
+  - **Pantalla** (`[id]/AMano.tsx`): tocar para elegir (Shift varias, Alt la de afuera; lo que ocupa casi toda la placa, como las ramas,
+    se elige último), arrastrar con imán y guías (Alt lo apaga, Shift fija el eje), manijas de tamaño y de giro, flechas (Shift = 10 px),
+    Supr, Ctrl+D, deshacer y rehacer (Ctrl+Z / Ctrl+Shift+Z), alinear con la placa o entre ellas, repartir, capas (al frente, subir,
+    bajar, al fondo, ocultar, bloquear) y «como venía» por parte o toda la placa. La vista sin guardar viaja como borrador en memoria
+    (`?lb=`, `guardarBorradorLibre`). Guardar crea versión con nota («edición a mano: Portada (movió 1, ocultó 2, sumó texto)») y pasa
+    por la prueba de desbordes (si se oculta la tienda o el WhatsApp de todas las placas, avisa).
+  - **Fotos sumadas:** `POST /api/disenos/fotos` (JPG, PNG o WebP hasta 10 MB; HEIC se rechaza) → WebP en `MEDIA_DIR/disenos/fotos/`;
+    o la foto de un producto (`accionFotoProducto`). La prueba de desbordes no las cuenta como foto del producto.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

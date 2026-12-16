@@ -1,5 +1,5 @@
 import { respuestaHtml } from '@/lib/piezas/html'
-import { leerBorrador } from '@/lib/disenos/borradores'
+import { leerBorrador, leerBorradorLibre } from '@/lib/disenos/borradores'
 import { esFormatoVideo } from '@/lib/video/tipos'
 import { htmlMuestra, productosPedidos, temaDeDiseno, videoMuestra } from '@/lib/disenos/muestra'
 import { formaDe, formaSinVideo } from '@/lib/disenos/reglas'
@@ -11,6 +11,7 @@ import { formaDe, formaSinVideo } from '@/lib/disenos/reglas'
 //   &productos=1,2  los productos de prueba (si no, los elegidos solos)
 //   &a=<ajustes>    ajustes sin guardar (JSON en base64url), para ver en vivo lo que se está cambiando
 //   &pl=<clave>     la distribución que propuso un retoque de la IA, todavía sin guardar (ver disenos/borradores.ts)
+//   &lb=<clave>     lo editado a mano (libre y textos de entrada), todavía sin guardar (ver disenos/borradores.ts)
 // La abre Chromium (con firma) para la miniatura, y Lucas (con su sesión) en la pantalla del diseño.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id)
@@ -24,7 +25,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
   const v = Number(q.get('v')) || null
-  const d = Number.isInteger(id) && id > 0 ? await temaDeDiseno(id, v, ajustes, leerBorrador(q.get('pl'))) : null
+  const lb = leerBorradorLibre(q.get('lb'))
+  const d = Number.isInteger(id) && id > 0 ? await temaDeDiseno(id, v, ajustes, leerBorrador(q.get('pl')), lb) : null
   if (!d) return new Response('No existe ese diseño', { status: 404 })
   const ids = await productosPedidos(q.get('productos'), d.base)
   const video = q.get('video')

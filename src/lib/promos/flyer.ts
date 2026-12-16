@@ -9,6 +9,7 @@ import { AJUSTE, escaparHtml as e, PALETA } from '@/lib/piezas/html'
 import { enlaceResaltado } from '@/lib/piezas/enlace'
 import { aplicarTema, cssTitulos, FONDOS, formaDe, type Tema } from '@/lib/disenos/reglas'
 import { ramas } from '@/lib/carruseles/plantilla-hojas'
+import { el, type ContextoLibre } from '@/lib/disenos/libre-reglas'
 
 export type ItemFlyer = {
   nombre: string
@@ -36,6 +37,8 @@ export type DatosFlyer = {
   borrador?: boolean
   contacto: ContactoPieza // de Configuración › General (con el link de la oferta, si la promo lo tiene)
   tema: Tema // diseño elegido (Creación › Diseños): colores, fondo, letra del título, tamaños, adornos y textos
+  /** Contacto y QR para lo sumado a mano en el diseño (textos con {tienda}, QR): solo si el diseño lo usa. */
+  libre?: ContextoLibre
 }
 
 /** «DEL 18/11 AL 30/11» → «Del 18/11 al 30/11» (abajo, junto a «Hasta agotar stock»). */
@@ -66,8 +69,8 @@ const CALENDARIO = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M19 4h-1V2h-2v
 // Con `lineas`, puede ocupar hasta esa cantidad de renglones; sin, va en uno solo.
 const aj = (min: number, lineas = 1) => `data-ajustar="${min}"${lineas > 1 ? ` data-lineas="${lineas}"` : ''}`
 
-function caja(item: ItemFlyer, clase = '') {
-  return `<div class="caja ${clase}">${item.foto ? `<img src="${e(item.foto)}" alt="">` : '<span class="sin-foto">Sin foto</span>'}</div>`
+function caja(item: ItemFlyer, clase = '', clave = 'foto') {
+  return `<div class="caja ${clase}"${el(clave)}>${item.foto ? `<img src="${e(item.foto)}" alt="">` : '<span class="sin-foto">Sin foto</span>'}</div>`
 }
 
 function cuadroPrecio(item: ItemFlyer, rotulo: string, conAntes = false) {
@@ -106,18 +109,18 @@ const nombreYMedida = (nombre: string, tam: string | null, clase: string, min: n
 // «3 × $ 2.300» no entra con la letra de «-10%»: las etiquetas largas empiezan más chicas
 const claseOferta = (t: string) => (t.length > 9 ? 'oferta oferta-larga' : 'oferta')
 
-function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string, hojas: boolean): string {
+function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string, hojas: boolean, n: number): string {
   if (b.tipo === 'grupo') {
     const cols = b.items
-      .map((it) => `<div class="col">${caja(it)}<div class="texto-col"><div class="nombre-col" ${aj(18, 4)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${renglonUnidad(it)}</div></div>`)
+      .map((it, j) => `<div class="col"${el(`producto-${n}-${j + 1}`)}>${caja(it, '', `foto-${n}-${j + 1}`)}<div class="texto-col"><div class="nombre-col" ${aj(18, 4)} data-caja>${e(it.nombre)}</div>${it.tam ? `<span class="tam">${e(it.tam)}</span>` : ''}</div><div class="pildora"><b ${aj(16)}>${it.precio ? e(it.precio) : 'Consultar'}</b>${renglonUnidad(it)}</div></div>`)
       .join('')
     const lineas = Math.ceil(b.items.length / POR_LINEA)
-    return `<div class="grupo" style="height:${altoEscalado({ grupo: true, lineas }, k)}px"><div class="pestana" ${aj(20)}>${e(b.titulo)}${b.continuacion ? ' (sigue)' : ''}</div><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div><div class="columnas">${cols}</div></div>`
+    return `<div class="grupo"${el(`fila-${n}`)} style="height:${altoEscalado({ grupo: true, lineas }, k)}px"><div class="pestana"${el(`titulo-${n}`)} ${aj(20)}>${e(b.titulo)}${b.continuacion ? ' (sigue)' : ''}</div><div class="${claseOferta(b.oferta)}"${el(`oferta-${n}`)} ${aj(26)}>${e(b.oferta)}</div><div class="columnas">${cols}</div></div>`
   }
   const variantes = b.tipo === 'variantes' && b.variantes.length
     ? `<div class="variantes">${b.variantes.slice(0, 4).map((v) => `<span ${aj(18)}>${e(v)}</span>`).join('')}${b.variantes.length > 4 ? `<span>y ${b.variantes.length - 4} más</span>` : ''}</div>`
     : ''
-  return `<div class="fila">${caja(b.item)}<div class="centro">${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${hojas ? precioHojas(b.item, null) : cuadroPrecio(b.item, rotulo)}</div></div>`
+  return `<div class="fila"${el(`fila-${n}`)}>${caja(b.item, '', `foto-${n}`)}<div class="centro"${el(`nombre-${n}`)}>${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"${el(`precio-${n}`)}><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${hojas ? precioHojas(b.item, null) : cuadroPrecio(b.item, rotulo)}</div></div>`
 }
 
 function cabezaHojas(d: DatosFlyer) {
@@ -125,25 +128,25 @@ function cabezaHojas(d: DatosFlyer) {
   // Las ramas salen del lado de la cabeza que queda libre (en la 1 el título va a la izquierda)
   const fondo = ramas(MEDIDAS[d.formato].alto, d.tema, () => 0.5, FONDOS.hojas.verdeClaro.colores[1], d.diseno === '2')
   if (d.diseno === '2') {
-    return `${fondo}<div class="cabeza-h2"><div class="cartel"><img src="/marca/circular-blanco.svg" alt="Sabor y Aroma"><h1 ${aj(44)}>${e(r[0])}${r[1] ? ` <span class="acento">${e(r[1])}</span>` : ''}</h1></div><div class="vigencia-h2" ${aj(26)}>${e(d.vigencia.toLowerCase())}</div></div>`
+    return `${fondo}<div class="cabeza-h2"${el('cabeza')}><div class="cartel"${el('cartel')}><img${el('logo')} src="/marca/circular-blanco.svg" alt="Sabor y Aroma"><h1${el('titulo')} ${aj(44)}>${e(r[0])}${r[1] ? ` <span class="acento">${e(r[1])}</span>` : ''}</h1></div><div class="vigencia-h2"${el('fecha')} ${aj(26)}>${e(d.vigencia.toLowerCase())}</div></div>`
   }
   // Título y fecha juntos, centrados en el alto de la cabeza (con un título de un renglón no queda hueco)
-  return `${fondo}<div class="cabeza-h1"><img class="logo-h1" src="/marca/circular-verde.svg" alt="Sabor y Aroma"><div class="titulo-h1"><h1 ${aj(56, 2)}>${r.map((x, i) => (i === r.length - 1 && r.length > 1 ? `<span class="acento">${e(x)}</span>` : e(x))).join('<br>')}</h1><div><span class="vigencia-h1" ${aj(26)}>${e(d.vigencia)}</span></div></div></div>`
+  return `${fondo}<div class="cabeza-h1"${el('cabeza')}><img class="logo-h1"${el('logo')} src="/marca/circular-verde.svg" alt="Sabor y Aroma"><div class="titulo-h1"><h1${el('titulo')} ${aj(56, 2)}>${r.map((x, i) => (i === r.length - 1 && r.length > 1 ? `<span class="acento">${e(x)}</span>` : e(x))).join('<br>')}</h1><div${el('fecha')}><span class="vigencia-h1" ${aj(26)}>${e(d.vigencia)}</span></div></div></div>`
 }
 
 function cabeza(d: DatosFlyer) {
   if (esHojas(d)) return cabezaHojas(d)
-  const fecha = `<div class="fecha">${CALENDARIO}${e(d.vigencia)}</div>`
+  const fecha = `<div class="fecha"${el('fecha')}>${CALENDARIO}${e(d.vigencia)}</div>`
   if (d.diseno === '2') {
-    return `<div class="cabeza2"><div class="cinta2"><img src="/marca/circular-blanco.svg" alt="Sabor y Aroma"><h1 ${aj(44)}>${e(d.titulo)}</h1></div>${fecha}</div>`
+    return `<div class="cabeza2"${el('cabeza')}><div class="cinta2"${el('cinta')}><img${el('logo')} src="/marca/circular-blanco.svg" alt="Sabor y Aroma"><h1${el('titulo')} ${aj(44)}>${e(d.titulo)}</h1></div>${fecha}</div>`
   }
   const hojas = d.tema.adorno('hojas')
-  return `<div class="cabeza">
-    ${hojas ? `<div class="hoja" style="left:-60px;top:-40px;width:260px;height:150px;background:${PALETA.oliva};transform:rotate(-20deg)"></div>
-    <div class="hoja" style="left:-40px;top:70px;width:200px;height:110px;background:${PALETA.verde2};transform:rotate(25deg)"></div>` : ''}
-    <div class="logo"><img src="/marca/circular-verde.svg" alt="Sabor y Aroma"></div>
-    <div class="cinta"><h1 ${aj(44)}>${e(d.titulo)}</h1></div>
-    ${hojas ? `<svg class="rayitas" width="70" height="60" viewBox="0 0 70 60"><path d="M10 50 L22 14 M34 50 L46 4 M56 52 L66 26" stroke="${PALETA.naranja}" stroke-width="8" stroke-linecap="round"/></svg>` : ''}
+  return `<div class="cabeza"${el('cabeza')}>
+    ${hojas ? `<div class="hoja"${el('hoja-1')} style="left:-60px;top:-40px;width:260px;height:150px;background:${PALETA.oliva};transform:rotate(-20deg)"></div>
+    <div class="hoja"${el('hoja-2')} style="left:-40px;top:70px;width:200px;height:110px;background:${PALETA.verde2};transform:rotate(25deg)"></div>` : ''}
+    <div class="logo"${el('logo')}><img src="/marca/circular-verde.svg" alt="Sabor y Aroma"></div>
+    <div class="cinta"${el('cinta')}><h1${el('titulo')} ${aj(44)}>${e(d.titulo)}</h1></div>
+    ${hojas ? `<svg class="rayitas"${el('dibujo')} width="70" height="60" viewBox="0 0 70 60"><path d="M10 50 L22 14 M34 50 L46 4 M56 52 L66 26" stroke="${PALETA.naranja}" stroke-width="8" stroke-linecap="round"/></svg>` : ''}
     ${fecha}</div>`
 }
 
@@ -152,14 +155,14 @@ const webPie = (d: DatosFlyer) => (d.contacto.enlace ? enlaceResaltado(d.contact
 
 function pie(d: DatosFlyer) {
   if (d.diseno === '2' && esHojas(d)) {
-    return `<div class="pie2 pie-h2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${webPie(d)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
+    return `<div class="pie2 pie-h2"${el('pie')}><img${el('logo-pie')} src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span${el('tienda')}>${webPie(d)}</span><span${el('whatsapp')}>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
   }
   if (d.diseno === '2') {
-    return `<div class="pie2"><img src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span>${webPie(d)}</span><span>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
+    return `<div class="pie2"${el('pie')}><img${el('logo-pie')} src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma"><div class="datos"><span${el('tienda')}>${webPie(d)}</span><span${el('whatsapp')}>WhatsApp ${e(d.contacto.whatsapp)} · ${e(d.contacto.instagram)}</span></div></div>`
   }
   // Con link no entra todo en un renglón: el link arriba y WhatsApp e Instagram abajo
-  if (d.contacto.enlace) return `<div class="pie pie-enlace"><div><i>●</i> ${webPie(d)}</div><div class="r2">WhatsApp ${e(d.contacto.whatsapp)} <i>●</i> ${e(d.contacto.instagram)}</div></div>`
-  return `<div class="pie"><span><i>●</i> ${webPie(d)}</span><span><i>●</i> WhatsApp ${e(d.contacto.whatsapp)}</span><span><i>●</i> ${e(d.contacto.instagram)}</span></div>`
+  if (d.contacto.enlace) return `<div class="pie pie-enlace"${el('pie')}><div${el('tienda')}><i>●</i> ${webPie(d)}</div><div class="r2"${el('whatsapp')}>WhatsApp ${e(d.contacto.whatsapp)} <i>●</i> ${e(d.contacto.instagram)}</div></div>`
+  return `<div class="pie"${el('pie')}><span${el('tienda')}><i>●</i> ${webPie(d)}</span><span${el('whatsapp')}><i>●</i> WhatsApp ${e(d.contacto.whatsapp)}</span><span${el('instagram')}><i>●</i> ${e(d.contacto.instagram)}</span></div>`
 }
 
 function uno(d: DatosFlyer) {
@@ -171,7 +174,7 @@ function uno(d: DatosFlyer) {
   // Ocupa todo el alto entre la cabeza y el pie, centrado (sin hueco abajo)
   const alto = MEDIDAS.uno.alto - ALTO.cabeza[claveCabeza(d.diseno, formaDe(d.tema))] - ALTO.pie
   const precio = esHojas(d) ? precioHojas(item, d.tema.texto('rotuloPrecio'), true) : cuadroPrecio(item, d.tema.texto('rotuloPrecio'), true)
-  return `<div class="uno" style="height:${alto}px">${caja(item, 'caja-grande')}<div class="texto-grande">${nombreYMedida(nombre, tam, 'nombre-grande', 34, 2)}</div><div class="fila-precio"><div class="${claseOferta(b.oferta)}" ${aj(40)}>${e(b.oferta)}</div><div class="cuadro-uno">${precio}</div></div></div>`
+  return `<div class="uno" style="height:${alto}px">${caja(item, 'caja-grande')}<div class="texto-grande"${el('nombre')}>${nombreYMedida(nombre, tam, 'nombre-grande', 34, 2)}</div><div class="fila-precio"><div class="${claseOferta(b.oferta)}"${el('oferta')} ${aj(40)}>${e(b.oferta)}</div><div class="cuadro-uno"${el('precio')}>${precio}</div></div></div>`
 }
 
 
@@ -187,13 +190,13 @@ export function htmlFlyer(d: DatosFlyer): string {
     const kt = Math.min(k, 1.3)
     const kn = Math.min(k, 1.15) // nombre y columna del precio: crecen poco, así el nombre tiene lugar
     const vars = `--k:${k};--kt:${kt};--kn:${kn};--alto-fila:${altoEscalado({ grupo: false, lineas: 1 }, k)}px;--alto-linea:${Math.round(ALTO.grupoLinea * k)}px`
-    cuerpo = `<div class="lista" style="${vars};padding-top:${arriba}px;gap:${entre}px">${d.bloques.map((b) => bloqueHtml(b, k, d.tema.texto('rotuloPrecio'), esHojas(d))).join('')}</div>`
+    cuerpo = `<div class="lista"${el('lista')} style="${vars};padding-top:${arriba}px;gap:${entre}px">${d.bloques.map((b, i) => bloqueHtml(b, k, d.tema.texto('rotuloPrecio'), esHojas(d), i + 1)).join('')}</div>`
   }
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="pieza-tamano" content="1080x${alto}"><title>Promo</title><style>${css(alto, d.tema)}${esHojas(d) ? cssHojas(d.tema) : ''}</style></head><body class="d${d.diseno}${esHojas(d) ? ' hojas' : ''}">
-${d.borrador ? '<span class="borrador">VISTA PREVIA</span>' : ''}${d.paginas > 1 ? `<span class="numero">${d.pagina}/${d.paginas}</span>` : ''}
+${d.borrador ? '<span class="borrador">VISTA PREVIA</span>' : ''}${d.paginas > 1 ? `<span class="numero"${el('numero')}>${d.pagina}/${d.paginas}</span>` : ''}
 ${cabeza(d)}${cuerpo}${pie(d)}${AJUSTE}</body></html>`
   // Los adornos de la biblioteca van por formato (historia, feed y uno por producto tienen otra medida)
-  return aplicarTema(html, d.tema, d.formato)
+  return aplicarTema(html, d.tema, d.formato, { contexto: d.libre })
 }
 
 function css(alto: number, T: Tema) {
