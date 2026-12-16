@@ -354,9 +354,69 @@ export type ContenidoIA = {
 const esc = (s: string) => escTexto(s).replace(/"/g, '&quot;')
 
 /** Llena los lugares de una placa ya limpia. El trío repite su bloque {{#productos}}…{{/productos}} por producto. */
-export function llenarPlaca(html: string, c: ContenidoIA): string {
+// ---------------------------------------------------------------------------
+// Partes para el editor a mano: la caja que tiene cada lugar de texto lleva su nombre (data-el)
+// ---------------------------------------------------------------------------
+
+const SIN_CIERRE = new Set(['br', 'img', 'hr', 'wbr'])
+/** Lugares que dibujamos nosotros (se marcan en lo que se genera, no en su caja). */
+const PROPIOS = new Set(['foto', 'precio', 'qr', 'pie', 'pie-blanco', 'logo', 'logo-blanco'])
+
+/** «titulo1» → «titulo-1», «t:qr» → «texto-qr», «nombre» (en la lista) → «nombre-§» (§ = número de producto). */
+function claveLugar(l: string, enLista: boolean): string {
+  if (l.startsWith('t:')) return `texto-${l.slice(2).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`.slice(0, 40)
+  const m = /^([a-z]+)(\d)$/i.exec(l)
+  const base = (m ? `${m[1]}-${m[2]}` : l).toLowerCase().replace(/[^a-z0-9-]/g, '')
+  return enLista ? `${base}-§` : base
+}
+
+/**
+ * Le pone `data-el` a la etiqueta que contiene cada lugar de texto (la más cercana hacia atrás, salteando las que ya
+ * se cerraron). Si la caja tiene varios lugares, toma el nombre del primero. Puro e idempotente.
+ */
+export function marcarLugaresIA(html: string): string {
+  const inicioLista = html.indexOf('{{#productos}}')
+  const finLista = html.indexOf('{{/productos}}')
+  const marcas = new Map<number, { clave: string; fijo: string | null }>()
+  const etiquetas = [...html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*?(\/?)>/gi)]
+  for (const m of html.matchAll(/\{\{([^{}#/]+)\}\}/g)) {
+    const l = m[1]
+    if (PROPIOS.has(l)) continue
+    const pos = m.index ?? 0
+    let prof = 0
+    let padre: RegExpMatchArray | null = null
+    for (let i = etiquetas.length - 1; i >= 0; i--) {
+      const t = etiquetas[i]
+      if ((t.index ?? 0) >= pos) continue
+      const nombre = t[2].toLowerCase()
+      if (t[1]) { prof++; continue }
+      if (t[3] || SIN_CIERRE.has(nombre)) continue
+      if (prof > 0) { prof--; continue }
+      padre = t
+      break
+    }
+    if (!padre || /\sdata-el=/.test(padre[0])) continue
+    const idx = padre.index ?? 0
+    if (marcas.has(idx)) continue
+    const enLista = inicioLista >= 0 && idx > inicioLista && idx < finLista
+    const clave = l === 'web' ? 'tienda' : l === 'whatsapp' ? 'whatsapp' : l === 'instagram' ? 'instagram' : claveLugar(l, enLista)
+    marcas.set(idx, { clave, fijo: l.startsWith('t:') ? l.slice(2) : null })
+  }
+  if (!marcas.size) return html
+  let out = ''
+  let desde = 0
+  for (const [idx, { clave, fijo }] of [...marcas].sort((a, b) => a[0] - b[0])) {
+    const t = /^<[a-z][a-z0-9]*/i.exec(html.slice(idx))![0]
+    out += html.slice(desde, idx + t.length) + ` data-el="${clave}"${fijo ? ` data-texto-fijo="${escAttr(fijo)}"` : ''}`
+    desde = idx + t.length
+  }
+  return out + html.slice(desde)
+}
+
+export function llenarPlaca(html0: string, c: ContenidoIA): string {
+  const html = marcarLugaresIA(html0)
   const llenarUno = (h: string, i: number) =>
-    h.replace(/\{\{([^{}]+)\}\}/g, (_, l: string) => {
+    h.replace(/§/g, String(i + 1)).replace(/\{\{([^{}]+)\}\}/g, (_, l: string) => {
       if (l === 'foto') return c.fotos[i] ?? ''
       if (l === 'precio') return c.precios[i] ?? ''
       if (l === 'nombre') return esc(c.nombres[i] ?? c.textos.nombre ?? '')
@@ -367,8 +427,8 @@ export function llenarPlaca(html: string, c: ContenidoIA): string {
     if (l === 'qr') return c.qr
     if (l === 'pie') return c.pie
     if (l === 'pie-blanco') return c.pieBlanco
-    if (l === 'logo') return '<img class="logo-ia" src="/marca/circular-verde.svg" alt="Sabor y Aroma">'
-    if (l === 'logo-blanco') return '<img class="logo-ia" src="/marca/circular-blanco.svg" alt="Sabor y Aroma">'
+    if (l === 'logo') return '<img class="logo-ia" data-el="logo" src="/marca/circular-verde.svg" alt="Sabor y Aroma">'
+    if (l === 'logo-blanco') return '<img class="logo-ia" data-el="logo" src="/marca/circular-blanco.svg" alt="Sabor y Aroma">'
     if (l === 'web') return esc(c.web)
     if (l === 'whatsapp') return `WhatsApp ${esc(c.whatsapp)}`
     if (l === 'instagram') return esc(c.instagram)

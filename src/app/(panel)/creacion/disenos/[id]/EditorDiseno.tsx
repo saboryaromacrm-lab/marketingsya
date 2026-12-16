@@ -7,7 +7,7 @@ import { Cabecera } from '@/components/Cabecera'
 import { Icono } from '@/components/Icono'
 import { Aviso } from '@/components/Aviso'
 import { Buscador, MiniPlaca, VistaPlaca, type FormatoVista } from '@/components/piezas/Editor'
-import { COLORES, defDe, formaSinVideo, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
+import { COLORES, defDe, formaSinVideo, ESCALA, FONDOS, LETRAS, NOMBRE_COLOR, paletaDe, type Ajustes, type BaseDiseno, type ColorMarca, type Letra } from '@/lib/disenos/reglas'
 import { FORMATOS_VIDEO, type FormatoVideo } from '@/lib/video/tipos'
 import { imagenMini } from '@/lib/miniaturas'
 import { buscarParaPromo } from '../../../promos/acciones'
@@ -19,7 +19,10 @@ import { notaRetoque } from '@/lib/disenos/retoque-reglas'
 import type { DisponibilidadIA } from '@/lib/ia/disponibilidad'
 import type { AdornoBiblioteca } from '@/lib/disenos/adornos-reglas'
 import { CapaAdornos, moverEnVista, PanelAdornos } from './Adornos'
-import { accionAprobarCaptura, accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
+import { ALTO_LUGAR, CapaLibre, LUGAR_VACIO, PanelLibre, type Parte } from './AMano'
+import { LUGARES } from '@/lib/disenos/adornos-reglas'
+import type { ContextoLibre, LugarLibre } from '@/lib/disenos/libre-reglas'
+import { accionBorradorLibre, accionAprobarCaptura, accionBorrar, accionDeEntrada, accionDuplicar, accionGuardarVersion, accionMuestra, accionOcultar, accionRenombrar, accionVolverAVersion } from '../acciones'
 
 type Diseno = { id: number; base: BaseDiseno; variante: string; nombre: string; origen: 'original' | 'copia' | 'ia'; oculto: boolean; deEntrada: boolean; version: number }
 type Version = { numero: number; nota: string; creadoEn: string; ajustes: Ajustes }
@@ -33,10 +36,10 @@ const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
 const pct = (x: number) => `${Math.round(x * 100)} %`
 
-export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia, captura, biblioteca: bibliotecaInicial }: {
+export function EditorDiseno({ diseno, versiones, actual, usos, productosIniciales, placasIniciales, listaId, revisiones, ia, captura, biblioteca: bibliotecaInicial, contexto, slogans }: {
   diseno: Diseno; versiones: Version[]; actual: Ajustes; usos: number
   productosIniciales: Producto[]; placasIniciales: Placa[]; listaId: number; revisiones: Revisiones; ia: DisponibilidadIA
-  captura: CapturaDiseno | null; biblioteca: AdornoBiblioteca[]
+  captura: CapturaDiseno | null; biblioteca: AdornoBiblioteca[]; contexto: ContextoLibre; slogans: string[]
 }) {
   const router = useRouter()
   const editable = diseno.origen !== 'original'
@@ -63,37 +66,108 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
   const [biblioteca, setBiblioteca] = useState(bibliotecaInicial)
   const [adornoElegido, setAdornoElegido] = useState<number | null>(null)
   const marcoVista = useRef<HTMLDivElement>(null)
+  // Editar a mano: lo elegido en la vista, el imán y las partes medidas de la placa que se ve
+  const [modo, setModo] = useState<'perillas' | 'mano'>('perillas')
+  const [seleccion, setSeleccion] = useState<string[]>([])
+  const [iman, setIman] = useState(true)
+  const [partes, setPartes] = useState<Parte[]>([])
+  const [enfocar, setEnfocar] = useState(0)
+  // Deshacer y rehacer (los cambios seguidos de una misma perilla o de las flechas cuentan como uno)
+  const ajRef = useRef(actual)
+  ajRef.current = ajustes
+  const hist = useRef({ pasado: [] as Ajustes[], futuro: [] as Ajustes[], ultimo: 0, fuente: '' })
+  const [, setVersionHist] = useState(0)
 
   // Cuando se guarda una versión, la página vuelve con los ajustes nuevos
-  useEffect(() => { setGuardados(actual); setAjustes(actual); setPropuesta(null); setVerAntes(false) }, [actual])
+  useEffect(() => {
+    setGuardados(actual); setAjustes(actual); ajRef.current = actual; setPropuesta(null); setVerAntes(false)
+    hist.current = { pasado: [], futuro: [], ultimo: 0, fuente: '' }
+    setVersionHist((n) => n + 1)
+  }, [actual])
 
   // Los diseños nuevos de la IA tienen su propia distribución: sin fondo ni adornos de la base, con sus textos fijos
   const def = defDe(diseno.base, ajustes.plantilla, ajustes.forma)
   const cambiado = JSON.stringify(ajustes) !== JSON.stringify(guardados)
-  const cambiar = (p: Partial<Ajustes>) => { setVerVersion(null); setVerAntes(false); setAjustes((a) => ({ ...a, ...p })) }
+  const cambiar = (p: Partial<Ajustes>, fuente = '') => {
+    setVerVersion(null); setVerAntes(false)
+    const a = ajRef.current
+    const h = hist.current
+    const ahora = Date.now()
+    if (!(fuente && fuente === h.fuente && ahora - h.ultimo < 800)) { h.pasado.push(a); if (h.pasado.length > 100) h.pasado.shift() }
+    h.futuro = []; h.ultimo = ahora; h.fuente = fuente
+    const nuevo = { ...a, ...p }
+    ajRef.current = nuevo
+    setAjustes(nuevo)
+    setVersionHist((n) => n + 1)
+  }
+  const deshacer = () => {
+    const h = hist.current
+    const previo = h.pasado.pop()
+    if (!previo) return
+    h.futuro.push(ajRef.current); h.fuente = ''
+    ajRef.current = previo
+    setAjustes(previo); setVersionHist((n) => n + 1)
+  }
+  const rehacer = () => {
+    const h = hist.current
+    const sig = h.futuro.pop()
+    if (!sig) return
+    h.pasado.push(ajRef.current); h.fuente = ''
+    ajRef.current = sig
+    setAjustes(sig); setVersionHist((n) => n + 1)
+  }
 
   // La vista previa se pide 0,35 s después del último cambio (mover un deslizador no recarga en cada paso)
   const aMostrar = propuesta && verAntes ? propuesta.antes : ajustes
   const [enVista, setEnVista] = useState(aMostrar)
   useEffect(() => { const t = setTimeout(() => setEnVista(aMostrar), 350); return () => clearTimeout(t) }, [aMostrar])
+  // Lo hecho a mano tampoco viaja en la dirección (puede ser largo): se deja en el servidor y va por su clave (?lb=)
+  const libreJson = JSON.stringify({ libre: enVista.libre ?? null, entradas: enVista.entradas ?? null })
+  const sinGuardar = JSON.stringify(enVista) !== JSON.stringify(guardados)
+  const [claveLibre, setClaveLibre] = useState<{ json: string; clave: string } | null>(null)
+  useEffect(() => {
+    if (!sinGuardar || libreJson === JSON.stringify({ libre: null, entradas: null }) || claveLibre?.json === libreJson) return
+    let vivo = true
+    void accionBorradorLibre(enVista.libre ?? null, enVista.entradas ?? null).then((r) => { if (vivo && 'clave' in r && r.clave) setClaveLibre({ json: libreJson, clave: r.clave }) })
+    return () => { vivo = false }
+  }, [libreJson, sinGuardar]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ultimosParametros = useRef('')
   const parametros = useMemo(() => {
     const p = new URLSearchParams()
     if (productos.length) p.set('productos', productos.map((x) => x.id).join(','))
     if (verVersion) p.set('v', String(verVersion))
-    else if (JSON.stringify(enVista) !== JSON.stringify(guardados)) {
+    else if (sinGuardar) {
       // La distribución de la IA no viaja en la dirección (es larga): la propuesta va por su clave; si no, la guardada
-      const { plantilla, ...resto } = enVista
+      const { plantilla, libre, entradas, ...resto } = enVista
       p.set('a', b64(JSON.stringify(resto)))
       if (plantilla && propuesta?.plantillaClave && JSON.stringify(plantilla) !== JSON.stringify(guardados.plantilla)) p.set('pl', propuesta.plantillaClave)
+      if (libre || entradas) {
+        // Mientras la clave no llega, queda la vista anterior (lo de a mano ya se ve: lo dibuja la pantalla)
+        if (claveLibre?.json !== libreJson) return ultimosParametros.current || `v=${diseno.version}`
+        p.set('lb', claveLibre.clave)
+      }
     } else p.set('v', String(diseno.version))
+    ultimosParametros.current = p.toString()
     return p.toString()
-  }, [productos, verVersion, enVista, guardados, diseno.version, propuesta])
+  }, [productos, verVersion, enVista, guardados, diseno.version, propuesta, sinGuardar, claveLibre, libreJson])
 
   const placa = placas[Math.min(elegida, placas.length - 1)]
   const lugar = placa?.lugar ?? null
   const colocados = ajustes.colocados ?? {}
   // Al cambiar de placa se deja de elegir; al cambiar un adorno, la vista cargada se mueve enseguida
   useEffect(() => setAdornoElegido(null), [lugar])
+  useEffect(() => setSeleccion([]), [placa?.n])
+  const aMano = modo === 'mano'
+  const libreLugar: LugarLibre = (lugar && ajustes.libre?.[lugar]) || LUGAR_VACIO
+  const paleta = useMemo(() => paletaDe(ajustes), [ajustes.destacado, ajustes.principal]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cambiarLibre = (l: LugarLibre, fuente = '') => {
+    if (!lugar) return
+    const libre = { ...(ajRef.current.libre ?? {}) }
+    if (!Object.keys(l.cambios).length && !l.copias.length && !l.sumados.length) delete libre[lugar]
+    else libre[lugar] = l
+    cambiar({ libre: Object.keys(libre).length ? libre : undefined }, fuente)
+  }
+  const nombreLugar = (lugar && LUGARES[diseno.base]?.find((x) => x.clave === lugar)?.nombre) || placa?.nombre || ''
   useEffect(() => {
     if (lugar) (ajustes.colocados?.[lugar] ?? []).forEach((c, i) => moverEnVista(marcoVista.current, lugar, i, c))
   }, [ajustes.colocados, lugar])
@@ -151,18 +225,29 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
             </Aviso>
           )}
 
-          <div className="editor-diseno">
+          <div className={`editor-diseno ${aMano ? 'editor-a-mano' : ''}`}>
             {/* ---------- perillas ---------- */}
             <div className="editor-diseno-izquierda">
+            <div className="segmentado selector-modo" role="tablist" aria-label="Cómo editar">
+              <button type="button" role="tab" aria-selected={!aMano} className={!aMano ? 'segmentado-activo' : ''} onClick={() => setModo('perillas')}><Icono nombre="tune" tamano={16} />Perillas</button>
+              <button type="button" role="tab" aria-selected={aMano} className={aMano ? 'segmentado-activo' : ''} onClick={() => { setModo('mano'); setVista('placas'); setAvisoElegido(null); setVerVersion(null); setPropuesta(null); setVerAntes(false) }}><Icono nombre="transform" tamano={16} />Editar a mano</button>
+            </div>
+            {aMano && lugar && (
+              <PanelLibre base={diseno.base} lugar={lugar} nombreLugar={nombreLugar} libre={libreLugar} partes={partes} seleccion={seleccion} paleta={paleta} editable={editable}
+                iman={iman} slogans={slogans} textosFijos={def.textos} textos={ajustes.textos} entradas={ajustes.entradas ?? {}} listaId={listaId}
+                puedeDeshacer={hist.current.pasado.length > 0} puedeRehacer={hist.current.futuro.length > 0} enfocarTexto={enfocar}
+                alElegir={setSeleccion} alCambiar={cambiarLibre} alTextos={(t) => cambiar({ textos: t }, 'textos')}
+                alEntradas={(e) => cambiar({ entradas: Object.keys(e).length ? e : undefined }, 'entradas')} alIman={setIman} alDeshacer={deshacer} alRehacer={rehacer} />
+            )}
             <PanelAdornos base={diseno.base} lugar={lugar} colocados={colocados} biblioteca={biblioteca} elegido={adornoElegido} editable={editable}
               enVista={vista === 'placas'} destacado={ajustes.destacado} alElegir={setAdornoElegido}
               alCambiar={(c) => cambiar({ colocados: c })} alSumarBiblioteca={(a) => setBiblioteca((b) => [...b, a])} />
-            <PanelRetoque disenoId={diseno.id} ajustes={ajustes} ia={ia} deIA={!!ajustes.plantilla} editable={editable} propuesta={propuesta} verAntes={verAntes} ocupado={ocupado}
+            {!aMano && <PanelRetoque disenoId={diseno.id} ajustes={ajustes} ia={ia} deIA={!!ajustes.plantilla} editable={editable} propuesta={propuesta} verAntes={verAntes} ocupado={ocupado}
               alProponer={(p) => { setVerAntes(false); setVerVersion(null); setPropuesta(p); setAjustes(p.retoque.ajustes) }}
               alVerAntes={setVerAntes}
               alGuardar={() => propuesta && hacer(() => accionGuardarVersion(diseno.id, propuesta.retoque.ajustes, notaRetoque(propuesta.frase)), 'Se guardó la versión nueva con el retoque.')}
-              alDescartar={() => { if (propuesta) setAjustes(propuesta.antes); setPropuesta(null); setVerAntes(false) }} />
-            <section className="tarjeta editor-ajustes" aria-label="Ajustes del diseño">
+              alDescartar={() => { if (propuesta) setAjustes(propuesta.antes); setPropuesta(null); setVerAntes(false) }} />}
+            {!aMano && <section className="tarjeta editor-ajustes" aria-label="Ajustes del diseño">
               <Colores titulo="Color destacado" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.destacado].toLowerCase()} del diseño aprobado`} valor={ajustes.destacado} alCambiar={(c) => cambiar({ destacado: c })} />
               <Colores titulo="Color principal" ayuda={`Reemplaza al ${NOMBRE_COLOR[def.roles.principal].toLowerCase()}`} valor={ajustes.principal} alCambiar={(c) => cambiar({ principal: c })} />
               {!ajustes.plantilla && <div className="campo">
@@ -201,18 +286,19 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
                   </label>
                 ))}
               </div>
-              <p className="texto-chico">Logo, tienda, WhatsApp e Instagram van siempre y no se tocan. Los colores son solo los de la marca.{ajustes.plantilla ? ' La distribución la armó la IA: para cambiarla (mover la foto, otro fondo), pedilo en «Retoque escrito».' : ''}</p>
-            </section>
+              <p className="texto-chico">Logo, tienda, WhatsApp e Instagram salen de Configuración. Los colores son solo los de la marca. Para mover, ocultar o sumar partes, usá «Editar a mano».{ajustes.plantilla ? ' La distribución la armó la IA: también se puede cambiar con «Retoque escrito».' : ''}</p>
+            </section>}
             </div>
 
             <div className="editor-diseno-derecha">
             {/* ---------- vista previa ---------- */}
             <section className="editor-vista-diseno" aria-label="Vista previa">
               <div className="segmentado selector-vista" role="tablist" aria-label="Qué ver">
-                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo ? [] : [['historia', 'Historia']]), ...(diseno.base === 'hojas' || diseno.base === 'catalogo' || formaSinVideo(actual.forma) ? [] : [['reel', 'Video']])] as [Vista, string][]).map(([k, t]) => (
+                {([['placas', esPromo ? 'Placas' : 'Carrusel'], ...(esPromo || aMano ? [] : [['historia', 'Historia']]), ...(aMano ||diseno.base === 'hojas' || diseno.base === 'catalogo' || formaSinVideo(actual.forma) ? [] : [['reel', 'Video']])] as [Vista, string][]).map(([k, t]) => (
                   <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'segmentado-activo' : ''} onClick={() => { setVista(k); setAvisoElegido(null) }}>{t}</button>
                 ))}
               </div>
+              {aMano && <p className="texto-chico">Se edita la placa del feed: la historia y los videos se acomodan solos.{esPromo ? ' En promos, la historia es su propia placa.' : ''}</p>}
               {verVersion && <p className="texto-chico">Mirando la versión {verVersion}. <button className="enlace" onClick={() => setVerVersion(null)}>Volver a la actual</button></p>}
               {avisoElegido && (
                 <p className="texto-chico">Mirando el aviso de <b>{avisoElegido.nombre}</b> (versión guardada, con los productos de la prueba). <button className="enlace" onClick={() => setAvisoElegido(null)}>Volver a la vista</button></p>
@@ -237,7 +323,11 @@ export function EditorDiseno({ diseno, versiones, actual, usos, productosInicial
                   ? <VistaPlaca ruta={`/render/diseno/${diseno.id}?video=reel&vista=1&${parametros}`} formato="historia" />
                   : placa && (
                     <VistaPlaca ruta={rutaPlaca(placa, vista === 'historia')} formato={formatoVista(placa, vista === 'historia')}>
-                      {conAdornos && lugar && (
+                      {aMano && lugar && vista === 'placas' && !verVersion && (
+                        <CapaLibre key={placa.n} lugar={libreLugar} alto={ALTO_LUGAR(placa.formato === 'historia' ? 'historia' : lugar)} paleta={paleta} contexto={contexto} seleccion={seleccion} iman={iman} editable={editable}
+                          alElegir={setSeleccion} alCambiar={cambiarLibre} alMedir={setPartes} alEditarTexto={() => setEnfocar((n) => n + 1)} />
+                      )}
+                      {!aMano && conAdornos && lugar && (
                         <CapaAdornos lista={colocados[lugar] ?? []} lugar={lugar} alto={placa.formato === 'historia' ? 1920 : 1350} elegido={adornoElegido} alElegir={setAdornoElegido}
                           alCambiar={(i, c) => cambiar({ colocados: { ...colocados, [lugar]: (colocados[lugar] ?? []).map((x, k) => (k === i ? c : x)) } })} />
                       )}

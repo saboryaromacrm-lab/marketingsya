@@ -14,6 +14,8 @@ import { leerConfig } from '@/lib/configuracion'
 import { temaDePieza } from '@/lib/disenos/datos'
 import { formaDe } from '@/lib/disenos/reglas'
 import { conEnlace, limpiarEnlace } from '@/lib/enlaces/reglas'
+import { usaQR } from '@/lib/disenos/libre-reglas'
+import { qrContacto } from '@/lib/piezas/qr'
 
 const { promos, promoFilas, productos, listas } = esquema
 
@@ -104,7 +106,7 @@ export function planDePlacas(d: PromoCargada): Placa[] {
   // Medio de pago: si todas las filas tienen el mismo, va una sola vez al lado de la fecha (y no en cada precio)
   const pago = pagoComun(d.filas)
   const vigencia = textoVigencia(promo.desde, promo.hasta)
-  const base = { titulo: promo.titulo, vigencia: pago ? `${vigencia} · ${pago.toUpperCase()}` : vigencia, diseno: d.variante, contacto: d.contacto, tema: d.tema }
+  const base = { titulo: promo.titulo, vigencia: pago ? `${vigencia} · ${pago.toUpperCase()}` : vigencia, diseno: d.variante, contacto: d.contacto, tema: d.tema, libre: { ...d.contacto, qr: usaQR(d.tema.ajustes.libre) ? qrContacto(d.contacto) : undefined } }
   const bloque = (dd: PromoCargada, i: number, desde: number, hasta: number) => (pago ? sinPago(bloqueDe(dd, i, desde, hasta)) : bloqueDe(dd, i, desde, hasta))
   const placas: Placa[] = []
   for (const formato of ['historia', 'feed'] as const) {

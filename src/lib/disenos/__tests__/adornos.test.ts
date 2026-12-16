@@ -62,9 +62,10 @@ describe('adornos puestos en un diseño', () => {
   it('copiar a las otras placas respeta el tope de 4', () => {
     const llenos = Array.from({ length: 4 }, () => puesto())
     const r = copiarAOtros('nutriofertas', { portada: [puesto()], cierre: llenos }, 'portada', puesto({ x: 0.1 }))
-    expect(r.copiados).toBe(1)
+    expect(r.copiados).toBe(2) // placas de producto y la imagen sola
     expect(r.llenos).toBe(1)
     expect(r.colocados.producto?.[0].x).toBe(0.1)
+    expect(r.colocados.una?.[0].x).toBe(0.1)
     expect(r.colocados.cierre).toHaveLength(4)
   })
 

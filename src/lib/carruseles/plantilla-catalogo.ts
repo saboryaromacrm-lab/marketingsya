@@ -7,6 +7,7 @@
 
 import { ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { partirEnlace } from '@/lib/piezas/enlace'
+import { el } from '@/lib/disenos/libre-reglas'
 import { separarMedida } from '@/lib/promos/calculo'
 import { cabeza, pie, prod, V, webResaltada, type ContextoPlaca, type ProductoPieza } from './plantillas'
 import { comoOracion, renglones, sinMarca } from './textos'
@@ -42,17 +43,17 @@ export const nombreMarcaPieza = (d: DatosCatalogo, m: MarcaPieza | null) => d.no
 const conMarca = (t: string, marca: string) => t.split('{marca}').join(marca)
 
 /** El logo de la marca (sin tarjeta, fundido con el papel) o, si no tiene, su nombre en letras grandes. */
-function logoMarca(ctx: ContextoPlaca, w: number, h: number, o: { tarjeta?: boolean; colorNombre?: string } = {}): string {
+function logoMarca(ctx: ContextoPlaca, w: number, h: number, o: { tarjeta?: boolean; colorNombre?: string; clave?: string } = {}): string {
   const m = marcaDe(ctx)
   const nombre = nombreMarcaPieza(ctx.datos as DatosCatalogo, m)
   const interior = m?.logo
     ? `<img src="${e(m.logo)}" alt="${e(nombre)}" style="max-width: 100%; max-height: 100%; object-fit: contain; mix-blend-mode: multiply; display: block;">`
     : `<div class="una" ${aj(18)} style="${TIT} text-transform: uppercase; font-size: ${Math.round(h * 0.42)}px; line-height: 1; color: ${o.colorNombre ?? C.oscuro}; max-width: ${w}px;">${e(nombre)}</div>`
-  return `<div style="width: ${w}px; height: ${h}px; display: flex; align-items: center; justify-content: center; ${o.tarjeta ? `background: ${C.panel}; border-radius: 22px; padding: ${Math.round(h * 0.12)}px ${Math.round(h * 0.16)}px;` : ''}">${interior}</div>`
+  return `<div${o.clave ? el(o.clave) : ''} style="width: ${w}px; height: ${h}px; display: flex; align-items: center; justify-content: center; ${o.tarjeta ? `background: ${C.panel}; border-radius: 22px; padding: ${Math.round(h * 0.12)}px ${Math.round(h * 0.16)}px;` : ''}">${interior}</div>`
 }
 
-const rama = (estilo: string) => `<img class="abs" src="/piezas/adornos/rama-hojas.svg" alt="" aria-hidden="true" style="${estilo}">`
-const olivo = (estilo: string) => `<img class="abs" src="/piezas/adornos/ramita-olivo.svg" alt="" aria-hidden="true" style="${estilo}">`
+const rama = (estilo: string, clave = 'ramas') => `<img class="abs"${el(clave)} src="/piezas/adornos/rama-hojas.svg" alt="" aria-hidden="true" style="${estilo}">`
+const olivo = (estilo: string, clave = 'ramita') => `<img class="abs"${el(clave)} src="/piezas/adornos/ramita-olivo.svg" alt="" aria-hidden="true" style="${estilo}">`
 
 /** Nombre sin marca ni medida (o el que escribió Lucas) y la medida aparte («60 g»; a granel, «A granel»). */
 export function nombreYMedida(p: ProductoPieza | undefined, propio: string | null): { nombre: string; medida: string } {
@@ -93,7 +94,7 @@ function grilla(ctx: ContextoPlaca, ids: number[], top: number, abajo: number, a
     const foto = p?.foto
       ? `<img id="foto-${i}" src="${e(p.foto)}" alt="" style="width: ${fotoAncho}px; height: ${fotoAlto}px;">`
       : `<div class="falta" style="width: ${fotoAncho}px; height: ${fotoAlto}px;">${p ? 'Sin foto' : 'Elegí un producto'}</div>`
-    return `<div class="prod" style="left: ${lado + c * (w + gap) + corrido}px; top: ${y0 + f * (h + gap)}px; width: ${w}px; height: ${h}px; padding-top: 12px;">
+    return `<div class="prod"${el(`producto-${i + 1}`)} style="left: ${lado + c * (w + gap) + corrido}px; top: ${y0 + f * (h + gap)}px; width: ${w}px; height: ${h}px; padding-top: 12px;">
       <div class="piso" style="top: ${12 + fotoAlto - 22}px;"></div>
       <div class="caja" style="width: ${w - 20}px; height: ${fotoAlto}px;">${foto}</div>
       <div class="nom" ${aj(20, 3)} style="font-size: ${fs}px; max-width: ${w}px; max-height: ${Math.round(fs * 1.08 * 3 + 4)}px;">${e(nombre)}</div>
@@ -106,14 +107,14 @@ function grilla(ctx: ContextoPlaca, ids: number[], top: number, abajo: number, a
 function franja(ctx: ContextoPlaca, derecha: string, alto = 118): string {
   const k = ctx.contacto
   const web = webResaltada(k.web, C.naranja)
-  return `<div class="abs" style="left: 0; right: 0; bottom: 0; height: ${alto}px; background: ${C.oscuro}; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 56px; color: ${C.letraClara}; font-weight: 900; font-size: 28px;">
-    <span class="pastilla-web una" ${aj(20)} style="max-width: 640px;">${web}</span>${derecha}</div>`
+  return `<div class="abs"${el('pie')} style="left: 0; right: 0; bottom: 0; height: ${alto}px; background: ${C.oscuro}; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 56px; color: ${C.letraClara}; font-weight: 900; font-size: 28px;">
+    <span class="pastilla-web una"${el('tienda')} ${aj(20)} style="max-width: 640px;">${web}</span>${derecha}</div>`
 }
 
-const ramasAbajo = (ctx: ContextoPlaca, alto: AltoCatalogo) => (!ctx.tema.adorno('ramas') ? '' : `${rama(`right: -220px; bottom: ${alto === 1920 ? 160 : 100}px; width: 480px; opacity: 0.25; transform: scaleX(-1) rotate(-30deg);`)}
-  ${rama(`left: -200px; bottom: ${alto === 1920 ? 160 : 90}px; width: 480px; opacity: 0.25; transform: rotate(-30deg);`)}`)
+const ramasAbajo = (ctx: ContextoPlaca, alto: AltoCatalogo) => (!ctx.tema.adorno('ramas') ? '' : `${rama(`right: -220px; bottom: ${alto === 1920 ? 160 : 100}px; width: 480px; opacity: 0.25; transform: scaleX(-1) rotate(-30deg);`, 'ramas-1')}
+  ${rama(`left: -200px; bottom: ${alto === 1920 ? 160 : 90}px; width: 480px; opacity: 0.25; transform: rotate(-30deg);`, 'ramas-2')}`)
 
-const subrayado = `<div style="width: 140px; height: 8px; border-radius: 4px; background: ${C.naranja}; margin-top: 16px;"></div>`
+const subrayado = `<div${el('subrayado')} style="width: 140px; height: 8px; border-radius: 4px; background: ${C.naranja}; margin-top: 16px;"></div>`
 
 // ---------------------------------------------------------------------------
 // Portada
@@ -133,22 +134,22 @@ function portada(ctx: ContextoPlaca, alto: AltoCatalogo): string {
   const tarjetaTop = L ? 430 : 290
   const tam = L ? 640 : 520
   const yb = L ? 1180 : 840
-  const olivos = !T.adorno('olivo') ? '' : `${olivo(`left: ${540 - tam / 2 - 260}px; top: ${tarjetaTop + tam * 0.35}px; width: 360px; transform: rotate(-24deg);`)}
-  ${olivo(`left: ${540 + tam / 2 - 100}px; top: ${tarjetaTop + tam * 0.35}px; width: 360px; transform: scaleX(-1) rotate(-24deg);`)}`
-  return `<img class="abs" src="/marca/horizontal-verde.svg" alt="Sabor y Aroma" style="left: 50%; transform: translateX(-50%); top: ${L ? 90 : 56}px; width: ${L ? 330 : 280}px;">
-  <div class="abs una" ${aj(36)} data-cursiva style="left: 60px; right: 60px; top: ${L ? 270 : 170}px; text-align: center; ${FR} font-style: italic; font-weight: 800; font-size: ${T.t(L ? 84 : 72)}px; color: ${C.verde};">${e(kicker)}</div>
-  <svg class="abs" aria-hidden="true" viewBox="0 0 1080 200" preserveAspectRatio="none" style="left: 0; top: ${yb - 120}px; width: 1080px; height: 200px;"><path d="M0 120 C 260 20 520 200 780 90 C 900 40 1000 60 1080 90 L1080 200 L0 200Z" fill="${C.oscuro}"/></svg>
-  <div class="abs" style="left: 0; right: 0; top: ${yb + 60}px; bottom: 0; background: ${C.oscuro};"></div>
+  const olivos = !T.adorno('olivo') ? '' : `${olivo(`left: ${540 - tam / 2 - 260}px; top: ${tarjetaTop + tam * 0.35}px; width: 360px; transform: rotate(-24deg);`, 'ramita-1')}
+  ${olivo(`left: ${540 + tam / 2 - 100}px; top: ${tarjetaTop + tam * 0.35}px; width: 360px; transform: scaleX(-1) rotate(-24deg);`, 'ramita-2')}`
+  return `<img class="abs"${el('logo')} src="/marca/horizontal-verde.svg" alt="Sabor y Aroma" style="left: 50%; transform: translateX(-50%); top: ${L ? 90 : 56}px; width: ${L ? 330 : 280}px;">
+  <div class="abs una"${el('kicker')} ${aj(36)} data-cursiva style="left: 60px; right: 60px; top: ${L ? 270 : 170}px; text-align: center; ${FR} font-style: italic; font-weight: 800; font-size: ${T.t(L ? 84 : 72)}px; color: ${C.verde};">${e(kicker)}</div>
+  <svg class="abs"${el('ondas')} aria-hidden="true" viewBox="0 0 1080 200" preserveAspectRatio="none" style="left: 0; top: ${yb - 120}px; width: 1080px; height: 200px;"><path d="M0 120 C 260 20 520 200 780 90 C 900 40 1000 60 1080 90 L1080 200 L0 200Z" fill="${C.oscuro}"/></svg>
+  <div class="abs"${el('fondo')} style="left: 0; right: 0; top: ${yb + 60}px; bottom: 0; background: ${C.oscuro};"></div>
   ${olivos}
-  <div class="abs" style="left: ${540 - tam / 2}px; top: ${tarjetaTop}px;">${logoMarca(ctx, tam, Math.round(tam * 0.78))}</div>
+  <div class="abs"${el('logo-marca')} style="left: ${540 - tam / 2}px; top: ${tarjetaTop}px;">${logoMarca(ctx, tam, Math.round(tam * 0.78))}</div>
   <div class="abs" style="left: 40px; right: 40px; top: ${yb + (L ? 100 : 66)}px; text-align: center; color: ${C.letraClara};">
-    <div class="titulo" ${aj(56, 2)} style="${TIT} font-size: ${T.t(L ? 120 : 100)}px; line-height: 1; max-width: 1000px; margin: 0 auto;">${banda}</div>
-    <div style="margin-top: 20px;"><span class="pastilla-web" style="background: ${C.naranja}; color: #fff;">${n === 1 ? '1 producto' : `${n} productos`}</span></div>
-    ${verChips.length ? `<div style="margin-top: ${L ? 50 : 16}px; max-height: ${L ? 200 : 112}px; overflow: hidden;">${verChips.map((c) => `<span class="chip">${e(c)}</span>`).join('')}</div>` : ''}
+    <div class="titulo"${el('titulo')} ${aj(56, 2)} style="${TIT} font-size: ${T.t(L ? 120 : 100)}px; line-height: 1; max-width: 1000px; margin: 0 auto;">${banda}</div>
+    <div${el('cantidad')} style="margin-top: 20px;"><span class="pastilla-web" style="background: ${C.naranja}; color: #fff;">${n === 1 ? '1 producto' : `${n} productos`}</span></div>
+    ${verChips.length ? `<div${el('categorias')} style="margin-top: ${L ? 50 : 16}px; max-height: ${L ? 200 : 112}px; overflow: hidden;">${verChips.map((c) => `<span class="chip">${e(c)}</span>`).join('')}</div>` : ''}
   </div>
-  <div class="abs" style="left: 40px; right: 40px; bottom: ${L ? 70 : 30}px; text-align: center; color: ${C.letraClara}; font-weight: 900;">
-    <div class="una" ${aj(20)} style="font-size: ${L ? 34 : 28}px;">${e(T.texto('publico'))}</div>
-    <div class="una" ${aj(20)} style="margin-top: ${L ? 14 : 6}px; font-size: ${L ? 30 : 26}px; opacity: 0.85;">${e(ctx.contacto.web)} · WhatsApp ${e(ctx.contacto.whatsapp)}</div>
+  <div class="abs"${el('pie')} style="left: 40px; right: 40px; bottom: ${L ? 70 : 30}px; text-align: center; color: ${C.letraClara}; font-weight: 900;">
+    <div class="una"${el('publico')} data-texto-fijo="publico" ${aj(20)} style="font-size: ${L ? 34 : 28}px;">${e(T.texto('publico'))}</div>
+    <div class="una"${el('contacto')} ${aj(20)} style="margin-top: ${L ? 14 : 6}px; font-size: ${L ? 30 : 26}px; opacity: 0.85;">${e(ctx.contacto.web)} · WhatsApp ${e(ctx.contacto.whatsapp)}</div>
   </div>`
 }
 
@@ -166,15 +167,15 @@ function productos(ctx: ContextoPlaca, alto: AltoCatalogo): string {
   const total = placasDe('catalogo', d).length
   const sigue = placa.parte > 1 ? ` <span style="font-size: 0.45em; color: ${C.oliva};">(sigue)</span>` : ''
   return `${ramasAbajo(ctx, alto)}
-  <div class="abs" style="left: 56px; top: ${L ? 170 : 64}px; width: 730px;">
-    <div class="una" ${aj(24)} style="${FR} font-style: italic; font-weight: 800; font-size: ${L ? 52 : 44}px; color: ${C.verde}; max-width: 730px;">${e(`${T.texto('catalogo')} ${marca}`)}</div>
-    <div class="titulo" ${aj(48, 2)} style="${TIT} font-size: ${T.t(L ? 112 : 92)}px; line-height: 0.95; max-width: 720px; color: ${C.oscuro};">${e(placa.titulo)}${sigue}</div>
+  <div class="abs"${el('cabeza')} style="left: 56px; top: ${L ? 170 : 64}px; width: 730px;">
+    <div class="una"${el('kicker')} ${aj(24)} style="${FR} font-style: italic; font-weight: 800; font-size: ${L ? 52 : 44}px; color: ${C.verde}; max-width: 730px;">${e(`${T.texto('catalogo')} ${marca}`)}</div>
+    <div class="titulo"${el('titulo')} ${aj(48, 2)} style="${TIT} font-size: ${T.t(L ? 112 : 92)}px; line-height: 0.95; max-width: 720px; color: ${C.oscuro};">${e(placa.titulo)}${sigue}</div>
     ${subrayado}
   </div>
-  <div class="abs" style="right: 56px; top: ${L ? 170 : 64}px;">${logoMarca(ctx, 230, 150)}</div>
-  ${total > 1 ? `<div class="abs" style="right: 56px; top: ${L ? 340 : 226}px; ${TIT} font-size: 28px; color: ${C.verde};">${ctx.indice + 1}/${total}</div>` : ''}
+  <div class="abs"${el('logo-marca')} style="right: 56px; top: ${L ? 170 : 64}px;">${logoMarca(ctx, 230, 150)}</div>
+  ${total > 1 ? `<div class="abs"${el('numero')} style="right: 56px; top: ${L ? 340 : 226}px; ${TIT} font-size: 28px; color: ${C.verde};">${ctx.indice + 1}/${total}</div>` : ''}
   ${grilla(ctx, placa.ids, L ? 520 : 300, 118 + (L ? 140 : 44), alto)}
-  ${franja(ctx, `<span class="una" ${aj(20)}>${e(T.texto('pieProductos'))}</span>`)}`
+  ${franja(ctx, `<span class="una"${el('texto')} data-texto-fijo="pieProductos" ${aj(20)}>${e(T.texto('pieProductos'))}</span>`)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -191,27 +192,27 @@ function cierre(ctx: ContextoPlaca, alto: AltoCatalogo): string {
   const t = L ? 330 : 200
   const [tienda, camino] = k.enlace ? partirEnlace(k.enlace) : [k.web, '']
   const consulta = renglones(T.texto('consulta'), 3).map(e).join('<br>')
-  const ramas = !T.adorno('ramas') ? '' : `${rama('left: -180px; top: -80px; width: 560px; opacity: 0.5; transform: rotate(25deg); filter: brightness(1.6);')}
-  ${rama('right: -200px; bottom: -60px; width: 560px; opacity: 0.5; transform: scaleX(-1) rotate(-20deg); filter: brightness(1.6);')}`
+  const ramas = !T.adorno('ramas') ? '' : `${rama('left: -180px; top: -80px; width: 560px; opacity: 0.5; transform: rotate(25deg); filter: brightness(1.6);', 'ramas-1')}
+  ${rama('right: -200px; bottom: -60px; width: 560px; opacity: 0.5; transform: scaleX(-1) rotate(-20deg); filter: brightness(1.6);', 'ramas-2')}`
   return `<div class="abs" style="inset: 0; background: ${C.oscuro};"></div>${ramas}
-  <img class="abs" src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma" style="left: 50%; transform: translateX(-50%); top: ${L ? 100 : 60}px; width: 260px;">
-  <div class="abs" ${aj(48, 2)} style="left: 60px; right: 60px; top: ${t}px; text-align: center; color: ${C.letraClara}; ${FR} font-weight: 900; font-size: ${T.t(L ? 104 : 92)}px; line-height: 1;">${tituloHtml}</div>
+  <img class="abs"${el('logo')} src="/marca/horizontal-blanco.svg" alt="Sabor y Aroma" style="left: 50%; transform: translateX(-50%); top: ${L ? 100 : 60}px; width: 260px;">
+  <div class="abs"${el('titulo')} ${aj(48, 2)} style="left: 60px; right: 60px; top: ${t}px; text-align: center; color: ${C.letraClara}; ${FR} font-weight: 900; font-size: ${T.t(L ? 104 : 92)}px; line-height: 1;">${tituloHtml}</div>
   <div class="abs" style="left: 56px; right: 56px; top: ${t + (L ? 330 : 250)}px; height: ${L ? 900 : 640}px; display: flex; gap: 28px;">
-    <div style="flex: 1; min-width: 0; border-radius: 30px; padding: 40px 26px; background: ${C.panel}; color: ${C.oscuro}; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-      <div class="titulo una" ${aj(30)} style="${TIT} font-size: 54px; line-height: 1; max-width: 400px;">${e(T.texto('online'))}</div>
-      <img src="${ctx.qr}" alt="Código QR a ${e(k.enlace ?? k.web)}" style="width: 300px; height: 300px; margin: 30px 0; display: block;">
-      <div class="una" ${aj(18)} style="font-weight: 1000; font-size: 26px; max-width: 420px; text-align: center;">${e(tienda)}</div>
-      ${camino ? `<div class="una" ${aj(18)} style="font-weight: 1000; font-size: 30px; color: ${C.naranja}; max-width: 420px;">${e(camino)}</div>` : ''}
-      <div class="una" ${aj(18)} style="margin-top: 12px; font-weight: 800; font-size: 24px; color: ${C.verde}; max-width: 420px;">${e(T.texto('sinMinimo'))}</div>
+    <div${el('tarjeta-1')} style="flex: 1; min-width: 0; border-radius: 30px; padding: 40px 26px; background: ${C.panel}; color: ${C.oscuro}; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+      <div class="titulo una"${el('online')} data-texto-fijo="online" ${aj(30)} style="${TIT} font-size: 54px; line-height: 1; max-width: 400px;">${e(T.texto('online'))}</div>
+      <img${el('qr')} src="${ctx.qr}" alt="Código QR a ${e(k.enlace ?? k.web)}" style="width: 300px; height: 300px; margin: 30px 0; display: block;">
+      <div class="una"${el('tienda')} ${aj(18)} style="font-weight: 1000; font-size: 26px; max-width: 420px; text-align: center;">${e(tienda)}</div>
+      ${camino ? `<div class="una"${el('enlace')} ${aj(18)} style="font-weight: 1000; font-size: 30px; color: ${C.naranja}; max-width: 420px;">${e(camino)}</div>` : ''}
+      <div class="una"${el('qr-texto')} data-texto-fijo="sinMinimo" ${aj(18)} style="margin-top: 12px; font-weight: 800; font-size: 24px; color: ${C.verde}; max-width: 420px;">${e(T.texto('sinMinimo'))}</div>
     </div>
-    <div style="flex: 1; min-width: 0; border-radius: 30px; padding: 40px 26px; background: ${C.naranja}; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-      <div class="titulo una" ${aj(30)} style="${TIT} font-size: 54px; line-height: 1; max-width: 400px;">${e(T.texto('mayoristas'))}</div>
-      <div ${aj(30, 3)} style="${FR} font-style: italic; font-weight: 800; font-size: 50px; margin-top: 40px; text-align: center; line-height: 1.1; max-width: 420px;">${consulta}</div>
-      <div class="una" ${aj(24)} style="margin-top: 60px; background: #fff; color: ${C.oscuro}; border-radius: 999px; padding: 18px 26px; font-weight: 1000; font-size: 40px; max-width: 420px;">${e(k.whatsapp)}</div>
-      <div ${aj(20, 3)} style="margin-top: 40px; font-weight: 900; font-size: 28px; text-align: center; max-width: 400px;">${e(T.texto('negocios'))}</div>
+    <div${el('tarjeta-2')} style="flex: 1; min-width: 0; border-radius: 30px; padding: 40px 26px; background: ${C.naranja}; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+      <div class="titulo una"${el('mayoristas')} data-texto-fijo="mayoristas" ${aj(30)} style="${TIT} font-size: 54px; line-height: 1; max-width: 400px;">${e(T.texto('mayoristas'))}</div>
+      <div${el('texto')} data-texto-fijo="consulta" ${aj(30, 3)} style="${FR} font-style: italic; font-weight: 800; font-size: 50px; margin-top: 40px; text-align: center; line-height: 1.1; max-width: 420px;">${consulta}</div>
+      <div class="una"${el('whatsapp')} ${aj(24)} style="margin-top: 60px; background: #fff; color: ${C.oscuro}; border-radius: 999px; padding: 18px 26px; font-weight: 1000; font-size: 40px; max-width: 420px;">${e(k.whatsapp)}</div>
+      <div${el('linea')} data-texto-fijo="negocios" ${aj(20, 3)} style="margin-top: 40px; font-weight: 900; font-size: 28px; text-align: center; max-width: 400px;">${e(T.texto('negocios'))}</div>
     </div>
   </div>
-  <div class="abs" style="left: 40px; right: 40px; bottom: ${L ? 120 : 50}px; display: flex; align-items: center; justify-content: center; gap: 22px; color: ${C.letraClara}; font-weight: 900; font-size: 30px;"><span class="una">${e(T.texto('distribuidores'))}</span>${logoMarca(ctx, 170, 96, { tarjeta: true })}<span class="una">· ${e(k.instagram)}</span></div>`
+  <div class="abs"${el('pie')} style="left: 40px; right: 40px; bottom: ${L ? 120 : 50}px; display: flex; align-items: center; justify-content: center; gap: 22px; color: ${C.letraClara}; font-weight: 900; font-size: 30px;"><span class="una">${e(T.texto('distribuidores'))}</span>${logoMarca(ctx, 170, 96, { tarjeta: true })}<span class="una">· ${e(k.instagram)}</span></div>`
 }
 
 // ---------------------------------------------------------------------------
@@ -229,17 +230,17 @@ function una(ctx: ContextoPlaca, alto: AltoCatalogo): string {
   const ids = d.productos.map((p) => p.id).filter((x): x is number => x != null)
   const k = ctx.contacto
   // Sin cierre: el WhatsApp va acá (la regla: siempre visible en el feed)
-  const derecha = `<div style="text-align: right; line-height: 1.25; min-width: 0;"><div class="una" ${aj(18)} style="font-size: 26px;">${e(T.texto('pieProductos'))}</div><div class="una" ${aj(18)} style="font-size: 26px; color: ${C.naranja};">WhatsApp ${e(k.whatsapp)}</div></div>`
+  const derecha = `<div${el('whatsapp')} style="text-align: right; line-height: 1.25; min-width: 0;"><div class="una" ${aj(18)} style="font-size: 26px;">${e(T.texto('pieProductos'))}</div><div class="una" ${aj(18)} style="font-size: 26px; color: ${C.naranja};">WhatsApp ${e(k.whatsapp)}</div></div>`
   return `${ramasAbajo(ctx, alto)}
-  <div class="abs" style="left: 56px; top: ${L ? 150 : 56}px; width: 720px;">
-    <div class="una" ${aj(24)} style="${FR} font-style: italic; font-weight: 800; font-size: ${L ? 58 : 50}px; color: ${C.verde}; max-width: 720px;">${e(kicker)}</div>
-    <div class="titulo" ${aj(48, 3)} style="${TIT} font-size: ${T.t(L ? 112 : 92)}px; line-height: 0.95; max-width: 700px; max-height: ${Math.round(T.t(L ? 112 : 92) * 0.95 * 2 + 6)}px; color: ${C.oscuro};">${tituloHtml}</div>
+  <div class="abs"${el('cabeza')} style="left: 56px; top: ${L ? 150 : 56}px; width: 720px;">
+    <div class="una"${el('kicker')} ${aj(24)} style="${FR} font-style: italic; font-weight: 800; font-size: ${L ? 58 : 50}px; color: ${C.verde}; max-width: 720px;">${e(kicker)}</div>
+    <div class="titulo"${el('titulo')} ${aj(48, 3)} style="${TIT} font-size: ${T.t(L ? 112 : 92)}px; line-height: 0.95; max-width: 700px; max-height: ${Math.round(T.t(L ? 112 : 92) * 0.95 * 2 + 6)}px; color: ${C.oscuro};">${tituloHtml}</div>
     ${subrayado}
   </div>
-  <div class="abs" style="right: 56px; top: ${L ? 150 : 56}px;">${logoMarca(ctx, 230, 150)}</div>
+  <div class="abs"${el('logo-marca')} style="right: 56px; top: ${L ? 150 : 56}px;">${logoMarca(ctx, 230, 150)}</div>
   ${grilla(ctx, ids, L ? 540 : 330, 118 + (L ? 140 : 44), alto)}
   ${franja(ctx, derecha)}
-  ${L ? `<div class="abs una" ${aj(20)} style="left: 40px; right: 40px; bottom: 150px; text-align: center; font-size: 32px; font-weight: 900; color: ${C.oscuro};">${e(k.instagram)} · ${e(T.texto('publico'))}</div>` : ''}`
+  ${L ? `<div class="abs una"${el('publico')} ${aj(20)} style="left: 40px; right: 40px; bottom: 150px; text-align: center; font-size: 32px; font-weight: 900; color: ${C.oscuro};">${e(k.instagram)} · ${e(T.texto('publico'))}</div>` : ''}`
 }
 
 /** El HTML de una placa del catálogo (feed 1350 o historia 1920). */

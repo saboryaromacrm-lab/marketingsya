@@ -9,6 +9,7 @@ import { aprox, costoEstimado } from '@/lib/ia/precios'
 import { capturaDeDiseno } from '@/lib/disenos/captura'
 import { EditorDiseno } from './EditorDiseno'
 import { listarAdornos } from '@/lib/disenos/adornos'
+import { qrContacto } from '@/lib/piezas/qr'
 
 export const dynamic = 'force-dynamic'
 export const unstable_dynamicStaleTime = 0
@@ -43,6 +44,8 @@ export default async function PaginaDiseno({ params }: { params: Promise<{ id: s
       revisiones={revisiones}
       ia={ia}
       biblioteca={adornos.map(({ disenos: _d, peso: _p, ...a }) => a)}
+      contexto={{ web: config.contacto.web, whatsapp: config.contacto.whatsapp, instagram: config.contacto.instagram, qr: qrContacto(config.contacto) }}
+      slogans={config.ia.slogans}
       captura={cap && { id: cap.id, imagenes: cap.archivos.length, modo: cap.modo, explicacion: cap.explicacion, avisos: cap.avisos }}
     />
   )

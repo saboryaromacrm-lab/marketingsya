@@ -10,6 +10,7 @@ import { repartoNutri, tandas, type DatosNutriofertas, type ProductoNutri } from
 import type { ContextoPlaca, PrecioPieza } from './plantillas'
 import { azar, cabeza, cierre, final, foto, lineasTitulo, pie, prod, ramas, TIT, V } from './plantilla-hojas'
 import { renglonDetalle } from './mecanica'
+import { el } from '@/lib/disenos/libre-reglas'
 
 // El fondo de esta forma (durazno, de la perilla «Fondo» de Hojas): fondo y ramas
 export const [FONDO, HOJAS] = FONDOS.hojas.durazno.colores
@@ -28,9 +29,9 @@ export function precioGrande(precio: PrecioPieza, tam: number, T: Tema, antesArr
 }
 
 /** Sello redondo (el descuento o el texto «Oferta»). */
-export function sello(T: Tema, interior: string, lugar: string, tam: number, giro: number, color = V.naranja): string {
+export function sello(T: Tema, interior: string, lugar: string, tam: number, giro: number, color = V.naranja, clave = 'sello'): string {
   if (!T.adorno('sello')) return ''
-  return `<div style="position: absolute; ${lugar} width: ${tam}px; height: ${tam}px; border-radius: 50%; background: ${color}; display: grid; place-items: center; transform: rotate(${giro}deg); box-shadow: 0 0 0 10px rgba(255,255,255,0.65); z-index: 3;">
+  return `<div${el(clave)} style="position: absolute; ${lugar} width: ${tam}px; height: ${tam}px; border-radius: 50%; background: ${color}; display: grid; place-items: center; transform: rotate(${giro}deg); box-shadow: 0 0 0 10px rgba(255,255,255,0.65); z-index: 3;">
     <div style="width: ${tam - 30}px; height: ${tam - 30}px; border-radius: 50%; border: 3px dashed rgba(255,255,255,0.85); display: grid; place-items: center; text-align: center; color: #fff; padding: 10px;">${interior}</div>
   </div>`
 }
@@ -59,19 +60,22 @@ function portada(ctx: ContextoPlaca, d: DatosNutriofertas, r: () => number): str
   ${foto(p, 'right: -150px; top: 640px; width: 620px; height: 620px;', Math.round(6 + r() * 6), 'foto-portada')}
   ${sello(T, interior, 'left: 770px; top: 230px;', 230, -12)}
   <div style="position: absolute; left: 76px; top: 290px; width: 700px;">
-    <div style="${TIT} font-size: ${tam}px;">${lineas.map((x, i) => `<div class="una" ${aj(90)} data-evitar="#foto-portada" data-evitar-min="80" style="max-width: 700px;${lineas.length > 1 && i === lineas.length - 1 ? ` color: ${V.naranja};` : ''}">${e(x)}</div>`).join('')}</div>
-    ${d.portada.bajada ? `<div class="una" ${aj(30)} style="${CURSIVA} margin-top: 10px; max-width: 640px; font-size: 60px; color: ${V.naranja};">${e(d.portada.bajada)}</div>` : ''}
+    <div${el('titulo')} style="${TIT} font-size: ${tam}px;">${lineas.map((x, i) => `<div class="una" ${aj(90)} data-evitar="#foto-portada" data-evitar-min="80" style="max-width: 700px;${lineas.length > 1 && i === lineas.length - 1 ? ` color: ${V.naranja};` : ''}">${e(x)}</div>`).join('')}</div>
+    ${d.portada.bajada ? `<div class="una"${el('bajada')} ${aj(30)} style="${CURSIVA} margin-top: 10px; max-width: 640px; font-size: 60px; color: ${V.naranja};">${e(d.portada.bajada)}</div>` : ''}
   </div>
-  ${d.portada.destacado || d.portada.texto ? `<div ${aj(22, 3)} data-evitar="#foto-portada" data-evitar-min="22" style="position: absolute; left: 84px; top: 800px; width: 480px; font-size: 33px; font-weight: 700; line-height: 1.35; color: ${V.gris};">${d.portada.destacado ? `<b style="color: ${V.oscuro};">${e(d.portada.destacado)}.</b> ` : ''}${e(d.portada.texto)}</div>` : ''}
-  ${boton ? `<div style="position: absolute; left: 80px; top: 975px;"><span class="una" ${aj(28)} style="${TIT} display: inline-block; max-width: 560px; padding: 16px 36px 12px; border-radius: 14px; background: ${V.oscuro}; color: #fff; font-size: 46px;">${e(boton)}</span></div>` : ''}
+  ${d.portada.destacado || d.portada.texto ? `<div${el('texto')} ${aj(22, 3)} data-evitar="#foto-portada" data-evitar-min="22" style="position: absolute; left: 84px; top: 800px; width: 480px; font-size: 33px; font-weight: 700; line-height: 1.35; color: ${V.gris};">${d.portada.destacado ? `<b style="color: ${V.oscuro};">${e(d.portada.destacado)}.</b> ` : ''}${e(d.portada.texto)}</div>` : ''}
+  ${boton ? `<div style="position: absolute; left: 80px; top: 975px;"><span class="una"${el('boton')} ${aj(28)} style="${TIT} display: inline-block; max-width: 560px; padding: 16px 36px 12px; border-radius: 14px; background: ${V.oscuro}; color: #fff; font-size: 46px;">${e(boton)}</span></div>` : ''}
   ${pie(ctx, 44)}`
 }
+
+/** La foto va a la derecha en la primera placa de un producto y se alterna; «derecha» lo invierte. */
+const derechaNutri = (placa: number, d: DatosNutriofertas) => (placa % 2 === 0) !== (d.variante === 'derecha')
 
 function uno(ctx: ContextoPlaca, d: DatosNutriofertas, it: ProductoNutri, placa: number, r: () => number): string {
   const T = ctx.tema
   const p = prod(ctx, it.id)
   // La foto va a la derecha en la primera y se alterna; «derecha» lo invierte
-  const derecha = (placa % 2 === 0) !== (d.variante === 'derecha')
+  const derecha = derechaNutri(placa, d)
   const lado = derecha ? 'left: 70px;' : 'right: 70px; text-align: right;'
   const al = derecha ? 'flex-start' : 'flex-end'
   const giro = Math.round((7 + r() * 6) * (derecha ? 1 : -1))
@@ -88,13 +92,13 @@ function uno(ctx: ContextoPlaca, d: DatosNutriofertas, it: ProductoNutri, placa:
   ${foto(p, fotoLugar, giro, 'foto-uno')}
   ${sello(T, precio?.sello ? interiorMecanica(precio.sello, 220) : desc ? interiorDescuento(desc, 220) : interiorTexto(T.texto('selloOferta'), 220), derecha ? 'right: 90px; top: 190px;' : 'left: 90px; top: 190px;', 220, derecha ? 10 : -10)}
   <div style="position: absolute; top: 190px; ${lado} width: 580px; display: flex; flex-direction: column; align-items: ${al};">
-    <div class="una" ${aj(28)} style="${CURSIVA} max-width: 560px; font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
-    <div style="${TIT} margin-top: 10px; font-size: ${T.t(lineas.length > 3 ? 96 : 118)}px; display: flex; flex-direction: column; align-items: ${al};">${lineas.map((x) => `<div class="una" ${aj(48)} data-evitar="#foto-uno" data-evitar-min="44" style="max-width: 580px;">${e(x)}</div>`).join('')}</div>
-    ${linea ? `<div class="una" ${aj(20)} style="margin-top: 16px; max-width: 560px; font-size: 30px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: ${V.verde};">${e(linea)}</div>` : ''}
-    ${frase ? `<div ${aj(20, 2)} data-evitar="#foto-uno" data-evitar-min="20" style="margin-top: 12px; width: 470px; font-size: 28px; font-weight: 600; line-height: 1.3; color: ${V.gris};">${e(frase)}</div>` : ''}
+    <div class="una"${el('kicker')} data-texto-fijo="kicker" ${aj(28)} style="${CURSIVA} max-width: 560px; font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
+    <div${el('nombre')} style="${TIT} margin-top: 10px; font-size: ${T.t(lineas.length > 3 ? 96 : 118)}px; display: flex; flex-direction: column; align-items: ${al};">${lineas.map((x) => `<div class="una" ${aj(48)} data-evitar="#foto-uno" data-evitar-min="44" style="max-width: 580px;">${e(x)}</div>`).join('')}</div>
+    ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="margin-top: 16px; max-width: 560px; font-size: 30px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: ${V.verde};">${e(linea)}</div>` : ''}
+    ${frase ? `<div${el('frase')} ${aj(20, 2)} data-evitar="#foto-uno" data-evitar-min="20" style="margin-top: 12px; width: 470px; font-size: 28px; font-weight: 600; line-height: 1.3; color: ${V.gris};">${e(frase)}</div>` : ''}
   </div>
-  <div style="position: absolute; top: 880px; ${lado} width: 600px; display: flex; flex-direction: column; align-items: ${al}; gap: 6px;">
-    <span class="una" style="font-weight: 900; font-size: 26px; letter-spacing: 3px; text-transform: uppercase; color: ${V.naranja};">${e(T.texto('rotuloPrecio'))}</span>
+  <div${el('precio')} style="position: absolute; top: 880px; ${lado} width: 600px; display: flex; flex-direction: column; align-items: ${al}; gap: 6px;">
+    <span class="una"${el('rotulo')} data-texto-fijo="rotuloPrecio" style="font-weight: 900; font-size: 26px; letter-spacing: 3px; text-transform: uppercase; color: ${V.naranja};">${e(T.texto('rotuloPrecio'))}</span>
     ${precioGrande(precio, 128, T, true, al)}
   </div>
   ${pie(ctx, 44)}`
@@ -113,15 +117,15 @@ function grupo(ctx: ContextoPlaca, items: ProductoNutri[], g: { titulo: string |
   const ancho = n === 2 ? 440 : 330
   const alto = n === 2 ? 430 : 380
   return `${ramas(1350, T, r, HOJAS)}
-  <div class="una" style="position: absolute; left: 80px; top: 160px; ${CURSIVA} font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
+  <div class="una"${el('kicker')} data-texto-fijo="kicker" style="position: absolute; left: 80px; top: 160px; ${CURSIVA} font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
   <div style="position: absolute; left: 80px; top: 235px; width: 720px;">${lineasTitulo(titulo, T.t(124), 60, 720)}</div>
   ${sello(T, selloComun ? interiorMecanica(selloComun, 200) : descs.length === 1 && descs[0] && !items.some((it) => it.oferta) ? interiorDescuento(descs[0], 200) : interiorTexto(T.texto('selloOferta'), 200), 'right: 70px; top: 170px;', 200, 8, V.oscuro)}
-  ${linea ? `<div class="una" ${aj(20)} style="position: absolute; left: 80px; right: 80px; top: 485px; font-size: 30px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: ${V.verde};">${e(linea)}</div>` : ''}
+  ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="position: absolute; left: 80px; right: 80px; top: 485px; font-size: 30px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: ${V.verde};">${e(linea)}</div>` : ''}
   <div style="position: absolute; left: 40px; right: 40px; top: 540px; display: flex; justify-content: ${n === 2 ? 'center' : 'space-between'}; gap: 40px; align-items: flex-start;">
-    ${items.map((it, i) => `<div style="width: ${ancho}px; display: flex; flex-direction: column; align-items: center; text-align: center;${i === 1 ? ' margin-top: 30px;' : ''}">
-      <div style="position: relative; width: ${ancho + 10}px; height: ${alto}px;">${foto(ps[i], 'left: 0; top: 0; width: 100%; height: 100%;', [-6, 4, -3][i] ?? 0)}</div>
-      <div ${aj(22, 2)} style="width: 100%; margin-top: 6px; font-weight: 900; font-size: ${n === 2 ? 40 : 34}px; line-height: 1.05; min-height: 72px;">${e(renglones(nombres[i], 2).join(' '))}</div>
-      <div style="margin-top: 10px; max-width: 100%;">${precioGrande(ctx.precio(it), n === 2 ? 72 : 60, T, true, 'center')}</div>
+    ${items.map((it, i) => `<div${el(`producto-${i + 1}`)} style="width: ${ancho}px; display: flex; flex-direction: column; align-items: center; text-align: center;${i === 1 ? ' margin-top: 30px;' : ''}">
+      <div style="position: relative; width: ${ancho + 10}px; height: ${alto}px;">${foto(ps[i], 'left: 0; top: 0; width: 100%; height: 100%;', [-6, 4, -3][i] ?? 0, '', `foto-${i + 1}`)}</div>
+      <div${el(`nombre-${i + 1}`)} ${aj(22, 2)} style="width: 100%; margin-top: 6px; font-weight: 900; font-size: ${n === 2 ? 40 : 34}px; line-height: 1.05; min-height: 72px;">${e(renglones(nombres[i], 2).join(' '))}</div>
+      <div${el(`precio-${i + 1}`)} style="margin-top: 10px; max-width: 100%;">${precioGrande(ctx.precio(it), n === 2 ? 72 : 60, T, true, 'center')}</div>
     </div>`).join('')}
   </div>
   ${pie(ctx, 44)}`
@@ -131,6 +135,7 @@ export function nutriHojas(ctx: ContextoPlaca): string {
   const d = ctx.datos as DatosNutriofertas
   const r = azar(ctx.semilla + ctx.indice * 31)
   let cuerpo: string
+  let espejo = false
   if (ctx.placa.clave === 'portada') cuerpo = portada(ctx, d, r)
   else if (ctx.placa.clave === 'cierre') cuerpo = cierre(ctx, d, r, HOJAS)
   else {
@@ -139,6 +144,8 @@ export function nutriHojas(ctx: ContextoPlaca): string {
     cuerpo = cuantos > 1
       ? grupo(ctx, d.productos.slice(desde, desde + cuantos), d.grupos[placa] ?? { titulo: null, linea: null }, r)
       : uno(ctx, d, d.productos[desde], placa, r)
+    // Con la foto a la izquierda, lo movido a mano en el diseño va en espejo
+    if (cuantos === 1 && !derechaNutri(placa, d)) espejo = true
   }
-  return `${cabeza(1350, ctx.tema, FONDO)}<div class="placa">${cuerpo}</div>${final}`
+  return `${cabeza(1350, ctx.tema, FONDO)}<div class="placa"${espejo ? ' data-espejo' : ''}>${cuerpo}</div>${final}`
 }

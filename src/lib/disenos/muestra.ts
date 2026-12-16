@@ -6,7 +6,7 @@ import { leerConfig } from '@/lib/configuracion'
 import { urlMedia } from '@/lib/media'
 import { htmlDePlaca, marcaPieza, productosPieza, type CarruselCargado } from '@/lib/carruseles/datos'
 import { ordenarCatalogo } from '@/lib/carruseles/catalogo'
-import { datosCatalogo, datosIniciales, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
+import { cambiarUna, datosCatalogo, datosIniciales, limpiarDatos, placasDe, type DatosHojas, type DatosNutriofertas, type DatosRecetas, type ProductoNutri } from '@/lib/carruseles/tipos'
 import { planDePlacas, type FilaPromo, type PromoCargada, type ProductoPromo } from '@/lib/promos/datos'
 import { htmlFlyer } from '@/lib/promos/flyer'
 import { hoyFormosa, sumarDias } from '@/lib/promos/fechas'
@@ -15,6 +15,7 @@ import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { formaDe, temaDe, type BaseDiseno, type Tema } from './reglas'
 import type { PlantillaIA } from './plantilla-ia'
 import { lugarDePlaca } from './adornos-reglas'
+import type { BorradorLibre } from './borradores'
 
 const { productos, disenos, disenosVersiones } = esquema
 
@@ -65,10 +66,12 @@ export async function infoPrueba(ids: number[]) {
 }
 
 /** El tema de un diseño en una versión (o con ajustes que todavía no se guardaron, para la vista en vivo). */
-export async function temaDeDiseno(id: number, version: number | null, ajustes?: unknown, plantilla?: PlantillaIA | null): Promise<{ base: BaseDiseno; variante: string; tema: Tema } | null> {
+export async function temaDeDiseno(id: number, version: number | null, ajustes0?: unknown, plantilla?: PlantillaIA | null, libre?: BorradorLibre | null): Promise<{ base: BaseDiseno; variante: string; tema: Tema } | null> {
   const [d] = await db.select().from(disenos).where(eq(disenos.id, id))
   if (!d) return null
   const [v] = await db.select({ ajustes: disenosVersiones.ajustes }).from(disenosVersiones).where(and(eq(disenosVersiones.disenoId, id), eq(disenosVersiones.numero, version ?? d.version)))
+  // Lo editado a mano sin guardar (?lb=) va encima de los ajustes sin guardar (o de los de la versión)
+  const ajustes = libre ? { ...((ajustes0 ?? v?.ajustes ?? {}) as Record<string, unknown>), libre: libre.libre, entradas: libre.entradas } : ajustes0
   if (ajustes !== undefined) {
     // Los diseños de la IA: la distribución no viaja en la dirección (es larga); se toma la propuesta (?pl=) o la guardada
     const a = ajustes && typeof ajustes === 'object' ? (ajustes as Record<string, unknown>) : {}
@@ -82,7 +85,11 @@ export async function temaDeDiseno(id: number, version: number | null, ajustes?:
 // Piezas de muestra (en memoria: no se guardan)
 // ---------------------------------------------------------------------------
 
-export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], tema: Tema): Promise<CarruselCargado> {
+/** Estilos con «una sola imagen» propia en la vista del diseño (lugar «una»; el catálogo usa la placa de productos). */
+const CON_UNA: BaseDiseno[] = ['hojas', 'nutriofertas', 'lanzamiento']
+const tieneUna = (base: BaseDiseno) => CON_UNA.includes(base)
+
+export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], tema: Tema, una = false): Promise<CarruselCargado> {
   const config = await leerConfig()
   let datos = datosIniciales(estilo, ids)
   let marca: CarruselCargado['marca'] = null
@@ -116,6 +123,10 @@ export async function carruselDeMuestra(estilo: EstiloCarrusel, ids: number[], t
       ...(ids[2] != null ? [{ tipo: 'uno' as const, frase: null, titulo: null, linea: null, productos: [it(ids[2])] }] : []),
       ...(ids[1] != null ? [{ tipo: 'uno' as const, frase: null, titulo: null, linea: null, productos: [it(ids[1])] }] : []),
     ]
+  }
+  if (una) {
+    datos = cambiarUna(estilo, datos, true, ids[0] ?? null)
+    if (estilo === 'lanzamiento') (datos as { una: { conPrecio?: boolean } }).una.conPrecio = true
   }
   const limpios = limpiarDatos(estilo, datos)
   const prods = await productosPieza(ids)
@@ -162,9 +173,11 @@ export async function placasDeMuestra(base: BaseDiseno, variante: string, ids: n
   }
   const c = await carruselDeMuestra(base, ids, tema)
   const hojas = base === 'hojas' ? (c.datos as DatosHojas).placas : []
-  return placasDe(base, c.datos, forma).map((p, i) => ({
+  const placas = placasDe(base, c.datos, forma).map((p, i) => ({
     n: i + 1, nombre: p.nombre, formato: 'feed' as const, lugar: lugarDePlaca(base, p.clave, hojas[Number(p.clave.split('-')[1])]?.tipo),
   }))
+  // Al final, la «una sola imagen» (feed propio y su historia)
+  return tieneUna(base) ? [...placas, { n: placas.length + 1, nombre: 'Una imagen', formato: 'feed' as const, lugar: 'una' }] : placas
 }
 
 /** HTML final de la placa N (o su historia) de un diseño, con productos de prueba. */
@@ -174,7 +187,10 @@ export async function htmlMuestra(base: BaseDiseno, variante: string, tema: Tema
     const p = plan[n - 1]
     return p ? htmlFlyer(p.datos) : null
   }
-  return htmlDePlaca(await carruselDeMuestra(base, ids, tema), n, historia)
+  const c = await carruselDeMuestra(base, ids, tema)
+  const total = placasDe(base, c.datos, formaDe(tema)).length
+  if (n === total + 1 && tieneUna(base)) return htmlDePlaca(await carruselDeMuestra(base, ids, tema, true), 1, historia)
+  return htmlDePlaca(c, n, historia)
 }
 
 export async function videoMuestra(base: BaseDiseno, variante: string, tema: Tema, ids: number[], formato: FormatoVideo, vista: boolean) {
