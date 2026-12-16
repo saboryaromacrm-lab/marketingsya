@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { conEntradas } from '@/lib/carruseles/entradas'
 import { datosIniciales } from '@/lib/carruseles/tipos'
 import {
-  alinear, cambiosLibre, cssCambios, datosAjuste, htmlSumado, imantar, insertarLibre, limpiarEntradas, limpiarLibre, limpiarSumado,
+  alinear, cambiosLibre, cssCambios, datosAjuste, fotosParaBorrar, fotosUsadas, htmlSumado, imantar, insertarLibre, limpiarEntradas, limpiarLibre, limpiarSumado,
   moverCapa, nombreParte, partesLibre, QR_MINIMO, repartir, TAM_MINIMO, textoConVariables, usaQR, type LugarLibre, type Paleta,
 } from '../libre-reglas'
 import { ENTRADAS } from '../entradas'
@@ -228,5 +228,22 @@ describe('textos de entrada y diseños de la IA', () => {
     expect(m).toMatch(/<span data-el="texto-pie" data-texto-fijo="pie">/)
     expect(m).toContain('<b data-el="nombre-§">')
     expect(marcarLugaresIA(m)).toBe(m)
+  })
+})
+
+describe('limpieza de las fotos subidas al editor', () => {
+  it('borra solo las que no usa ninguna versión y tienen más de 7 días', () => {
+    const ajustes = JSON.stringify({ libre: { portada: { sumados: [{ tipo: 'foto', src: '/media/disenos/fotos/aaa.webp?v=2' }, { tipo: 'foto', src: '/media/erp/productos/1.webp' }] } } })
+    const usadas = fotosUsadas(ajustes)
+    expect([...usadas]).toEqual(['aaa.webp'])
+    const ahora = Date.UTC(2026, 11, 16)
+    const dia = 24 * 3600_000
+    const archivos = [
+      { nombre: 'aaa.webp', modificado: ahora - 30 * dia }, // la usa una versión
+      { nombre: 'bbb.webp', modificado: ahora - 8 * dia }, // sin usar y vieja
+      { nombre: 'ccc.webp', modificado: ahora - 2 * dia }, // sin usar pero reciente (puede estar en el editor sin guardar)
+      { nombre: 'raro.txt', modificado: ahora - 30 * dia }, // no es nuestra
+    ]
+    expect(fotosParaBorrar(archivos, usadas, ahora)).toEqual(['bbb.webp'])
   })
 })

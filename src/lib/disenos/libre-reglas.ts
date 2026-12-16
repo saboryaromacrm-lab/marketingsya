@@ -688,3 +688,24 @@ export function moverCapa(capas: Capa[], clave: string, accion: 'frente' | 'fond
   nuevo.forEach((c, k) => { if (c.z !== k + 1) out[c.clave] = k + 1 })
   return out
 }
+
+// ---------------------------------------------------------------------------
+// Limpieza de las fotos subidas al editor (cada hora)
+// ---------------------------------------------------------------------------
+
+export const DIAS_FOTO_SIN_USAR = 7
+const NOMBRE_FOTO = /\/media\/disenos\/fotos\/([a-z0-9-]+\.webp)/g
+
+/** Los archivos de fotos subidas que nombra un texto (los ajustes guardados de las versiones). */
+export function fotosUsadas(texto: string): Set<string> {
+  return new Set([...texto.matchAll(NOMBRE_FOTO)].map((m) => m[1]))
+}
+
+/**
+ * Qué fotos subidas se borran: las que no usa ninguna versión de ningún diseño (aunque sea vieja, así lo exportado
+ * no pierde su foto) y que se subieron hace más de 7 días (lo sin guardar del editor tiene ese tiempo).
+ */
+export function fotosParaBorrar(archivos: { nombre: string; modificado: number }[], usadas: Set<string>, ahora: number): string[] {
+  const limite = ahora - DIAS_FOTO_SIN_USAR * 24 * 3600_000
+  return archivos.filter((a) => /^[a-z0-9-]+\.webp$/.test(a.nombre) && !usadas.has(a.nombre) && a.modificado < limite).map((a) => a.nombre)
+}

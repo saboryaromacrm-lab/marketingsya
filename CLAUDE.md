@@ -879,6 +879,8 @@ Poner contador visible y corte automático al llegar al tope.
     por la prueba de desbordes (si se oculta la tienda o el WhatsApp de todas las placas, avisa).
   - **Fotos sumadas:** `POST /api/disenos/fotos` (JPG, PNG o WebP hasta 10 MB; HEIC se rechaza) → WebP en `MEDIA_DIR/disenos/fotos/`;
     o la foto de un producto (`accionFotoProducto`). La prueba de desbordes no las cuenta como foto del producto.
+    **Limpieza** (cada hora, `limpiarFotosLibre`): se borran las subidas que no usa ninguna versión de ningún diseño (aunque sea vieja:
+    lo exportado no pierde su foto) a los 7 días (`fotosParaBorrar`, con prueba). Volver a subir la misma reinicia el plazo.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
