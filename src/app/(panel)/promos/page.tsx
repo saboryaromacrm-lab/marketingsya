@@ -7,7 +7,7 @@ import { cantidadElegidos, listarPromos } from '@/lib/promos/editor'
 import { estadoPromo, textoVigencia, type EstadoPromo } from '@/lib/promos/fechas'
 import { urlMedia } from '@/lib/media'
 import { idsPublicados } from '@/lib/creacion/borrar'
-import { BorrarEnLista, BotonBorrar, CasillaBorrar } from '../creacion/BorrarEnLista'
+import { BorrarEnLista, BotonBorrar, CasillaBorrar, CasillaBorrarTodas } from '../creacion/BorrarEnLista'
 import { crearPromoDesdeSeleccion, duplicarPromo } from './acciones'
 
 export const metadata = { title: 'Promos' }
@@ -45,7 +45,7 @@ export default async function Promos() {
         <div className="tabla-marco">
           <table className="tabla tabla-clic tabla-promos">
             <thead>
-              <tr><th className="celda-casilla"></th><th>Promo</th><th>Vigencia</th><th>Estado</th><th className="num">Productos</th><th>Modificada</th><th></th></tr>
+              <tr><th className="celda-casilla"><CasillaBorrarTodas /></th><th>Promo</th><th>Vigencia</th><th>Estado</th><th className="num">Productos</th><th>Modificada</th><th></th></tr>
             </thead>
             <tbody>
               {lista.map((p) => {

@@ -735,6 +735,9 @@ Poner contador visible y corte automático al llegar al tope.
   y la barra de abajo («Elegir los N», «Ninguno», «Borrar los N»), con las mismas reglas y confirmación que Mis piezas (`accionBorrarPiezas`).
   Componente `creacion/BorrarEnLista.tsx` (con `femenino` para «las promos»); `idsPublicados` en `lib/creacion/borrar.ts` para avisar que lo
   publicado queda en Instagram y Facebook.
+- **Elegir todas, hecho el 16/12/2026** (pedido de Lucas): en Mis piezas, casilla «Elegir todas (N)» arriba de las tarjetas, siempre
+  visible; elige solo las que se ven (con la pestaña, la búsqueda y el estado puestos) y queda a medias si hay algunas. En Carruseles y Promos,
+  la misma casilla en la cabecera de la tabla. Componente `components/CasillaTodas.tsx` (y `CasillaBorrarTodas` en `BorrarEnLista.tsx`).
 - **Formatos de entrada sin video (09/12/2026, pedido de Lucas):** Nueva pieza, Carruseles › Nuevo, el asesor y las promos arrancan con
   Carrusel + Historia (promos: Historia + Feed), sin Reel. Valor de entrada en `configuracion-tipos.ts` y la migración 0024 pasó el ajuste
   guardado una sola vez; se cambia en Configuración › Creación.

@@ -8,12 +8,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Aviso } from '@/components/Aviso'
 import { Icono } from '@/components/Icono'
+import { CasillaTodas } from '@/components/CasillaTodas'
 import type { TipoPieza } from '@/lib/creacion/borrar-reglas'
 import { accionBorrarPiezas, type PiezaFrenada } from './acciones-borrar'
 
 export type PiezaLista = { id: number; titulo: string; publicada: boolean }
 
-type Ctx = { elegidas: Set<number>; alternar: (id: number) => void; borrar: (ids: number[]) => void; borrando: boolean }
+type Ctx = { elegidas: Set<number>; alternar: (id: number) => void; borrar: (ids: number[]) => void; borrando: boolean; todas: (si: boolean) => void; total: number; varios: string; femenino: boolean }
 const Contexto = createContext<Ctx | null>(null)
 const usar = () => {
   const c = useContext(Contexto)
@@ -47,7 +48,7 @@ export function BorrarEnLista({ tipo, piezas, nombre, femenino = false, children
   const elegidasLista = piezas.filter((p) => elegidas.has(p.id))
 
   return (
-    <Contexto.Provider value={{ elegidas, alternar, borrar, borrando }}>
+    <Contexto.Provider value={{ elegidas, alternar, borrar, borrando, todas: (si) => setElegidas(si ? new Set(piezas.map((p) => p.id)) : new Set()), total: piezas.length, varios, femenino }}>
       {resultado && (
         <div className="avisos-borrado">
           {resultado.borradas > 0 && <Aviso tono="verde" dato={resultado.borradas === 1 ? `Se borró 1 ${uno}.` : `Se borraron ${resultado.borradas} ${varios}.`} />}
@@ -75,6 +76,12 @@ export function BorrarEnLista({ tipo, piezas, nombre, femenino = false, children
       )}
     </Contexto.Provider>
   )
+}
+
+/** La casilla de la cabecera de la tabla: elige todas las filas o ninguna (16/12/2026). */
+export function CasillaBorrarTodas() {
+  const { elegidas, todas, total, varios, femenino, borrando } = usar()
+  return <CasillaTodas total={total} elegidas={elegidas.size} alCambiar={todas} etiqueta={`Elegir ${femenino ? 'todas las' : 'todos los'} ${varios}`} disabled={borrando} />
 }
 
 /** La casilla de la fila (primera columna). */
