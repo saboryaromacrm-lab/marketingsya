@@ -1,13 +1,13 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { fotoEfectiva } from '@/lib/catalogo/fotos-propias'
 import { rutaSegura, urlMedia } from '@/lib/media'
-import { srcFotoValido } from './libre-reglas'
+import { fotosParaBorrar, fotosUsadas, srcFotoValido } from './libre-reglas'
 
 // Fotos sumadas a mano en un diseño (editor a mano): las que sube Lucas (JPG, PNG o WebP, hasta 10 MB) o la foto de un
 // producto del catálogo. Las subidas se guardan en WebP (hasta 1600 px, giradas según el celular) con el nombre por su
@@ -41,4 +41,27 @@ export async function fotoDeProducto(id: number): Promise<{ src: string; prop: n
   const archivo = rutaSegura(p.foto.split('?')[0])
   const m = archivo ? await sharp(archivo).metadata().catch(() => null) : null
   return { src, prop: m?.width && m.height ? Math.round((m.width / m.height) * 10_000) / 10_000 : 1, nombre: p.nombre }
+}
+
+/**
+ * Limpieza (cada hora): borra las fotos subidas al editor que no usa ninguna versión de ningún diseño, a los 7 días.
+ * Si la foto se vuelve a subir, el archivo se escribe de nuevo (mismo nombre) y el plazo arranca otra vez.
+ */
+export async function limpiarFotosLibre(): Promise<number> {
+  const carpeta = rutaSegura(CARPETA_FOTOS)
+  if (!carpeta) return 0
+  const nombres = await readdir(carpeta).catch(() => [] as string[])
+  if (!nombres.length) return 0
+  const archivos = []
+  for (const nombre of nombres) {
+    const s = await stat(path.join(carpeta, nombre)).catch(() => null)
+    if (s?.isFile()) archivos.push({ nombre, modificado: s.mtimeMs })
+  }
+  const filas = await db.select({ a: sql<string>`${esquema.disenosVersiones.ajustes}::text` }).from(esquema.disenosVersiones)
+    .where(sql`${esquema.disenosVersiones.ajustes}::text like '%/disenos/fotos/%'`)
+  const usadas = fotosUsadas(filas.map((f) => f.a).join('\n'))
+  const borrar = fotosParaBorrar(archivos, usadas, Date.now())
+  for (const n of borrar) await rm(path.join(carpeta, n), { force: true })
+  if (borrar.length) console.log(`[disenos] se borraron ${borrar.length} fotos subidas sin usar`)
+  return borrar.length
 }

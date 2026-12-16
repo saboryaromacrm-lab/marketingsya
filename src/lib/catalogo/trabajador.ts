@@ -3,6 +3,7 @@ import { inArray } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import { cola, COLA_IA, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
 import { ejecutarCaptura, limpiarCapturas, recuperarCapturas } from '@/lib/disenos/captura'
+import { limpiarFotosLibre } from '@/lib/disenos/fotos-libre'
 import { ejecutarRevision, type TrabajoRevision } from '@/lib/disenos/revision'
 import { ejecutarExportacion } from '@/lib/piezas/exportar'
 import { ejecutarSincronizacion } from './sincronizar'
@@ -58,6 +59,8 @@ export async function arrancarTrabajador() {
   setInterval(() => void limpiarMiniaturas().catch((e) => console.error('[miniaturas] limpieza', e)), 60 * 60_000).unref()
   // Y las capturas que no dieron un diseño (a los 7 días)
   setInterval(() => void limpiarCapturas().catch((e) => console.error('[captura] limpieza', e)), 60 * 60_000).unref()
+  // Y las fotos subidas al editor a mano que no usa ninguna versión de ningún diseño (a los 7 días)
+  setInterval(() => void limpiarFotosLibre().catch((e) => console.error('[disenos] limpieza de fotos', e)), 60 * 60_000).unref()
   void limpiarBiblioteca().catch((e) => console.error('[videos] limpieza', e))
   console.log('[cola] atendiendo la sincronización del catálogo, el armado de piezas, las publicaciones y las pautas')
 }
