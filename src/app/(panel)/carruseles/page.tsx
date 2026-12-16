@@ -5,7 +5,7 @@ import { cuando, plural } from '@/lib/formato'
 import { urlMedia } from '@/lib/media'
 import { esUna, ESTILOS, idsDe, limpiarDatos, placasDe } from '@/lib/carruseles/tipos'
 import { idsPublicados } from '@/lib/creacion/borrar'
-import { BorrarEnLista, BotonBorrar, CasillaBorrar } from '../creacion/BorrarEnLista'
+import { BorrarEnLista, BotonBorrar, CasillaBorrar, CasillaBorrarTodas } from '../creacion/BorrarEnLista'
 import { duplicarCarrusel, listarCarruseles } from './acciones'
 import { listarDisenos } from '@/lib/disenos/datos'
 
@@ -33,7 +33,7 @@ export default async function Carruseles() {
         <BorrarEnLista tipo="carrusel" nombre={['carrusel', 'carruseles']} piezas={lista.map((c) => ({ id: c.id, titulo: c.titulo, publicada: publicados.has(c.id) }))}>
         <div className="tabla-marco">
           <table className="tabla tabla-clic tabla-promos">
-            <thead><tr><th className="celda-casilla"></th><th>Carrusel</th><th>Estilo</th><th className="num">Placas</th><th>Estado</th><th>Modificado</th><th></th></tr></thead>
+            <thead><tr><th className="celda-casilla"><CasillaBorrarTodas /></th><th>Carrusel</th><th>Estilo</th><th className="num">Placas</th><th>Estado</th><th>Modificado</th><th></th></tr></thead>
             <tbody>
               {lista.map((c) => {
                 const d = limpiarDatos(c.estilo, c.datos)

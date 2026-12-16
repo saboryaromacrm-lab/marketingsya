@@ -1107,3 +1107,8 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
   .editor-vista-diseno { order: -2; }
   .editor-lado-diseno { order: 1; }
 }
+
+/* Casilla «Elegir todas» arriba de las tarjetas de Mis piezas (16/12/2026) */
+.casilla-todas { display: inline-flex; gap: 10px; align-items: center; min-height: 36px; padding: 0 4px; margin-bottom: 10px; cursor: pointer; font-weight: 600; }
+.casilla-todas input { width: 18px; height: 18px; accent-color: var(--verde); cursor: inherit; }
+.casilla-todas:has(input:disabled) { cursor: not-allowed; opacity: .45; }

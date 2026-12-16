@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Aviso } from '@/components/Aviso'
 import { Icono } from '@/components/Icono'
+import { CasillaTodas } from '@/components/CasillaTodas'
 import type { TipoPieza } from '@/lib/creacion/borrar-reglas'
 import { accionBorrarPiezas, type PiezaFrenada } from '../acciones-borrar'
 import { imagenMini } from '@/lib/miniaturas'
@@ -62,6 +63,14 @@ export function GrillaPiezas({ piezas }: { piezas: TarjetaPieza[] }) {
           ))}
         </div>
       )}
+      <CasillaTodas
+        total={piezas.length}
+        elegidas={elegidasLista.length}
+        alCambiar={(todas) => setElegidas(todas ? new Set(piezas.map(clave)) : new Set())}
+        etiqueta="Elegir todas las piezas que se ven"
+        texto={elegidasLista.length === piezas.length ? `Todas elegidas (${piezas.length})` : `Elegir todas (${piezas.length})`}
+        disabled={borrando}
+      />
       <div className="grilla-piezas">
         {piezas.map((p) => {
           const k = clave(p)
@@ -94,10 +103,10 @@ export function GrillaPiezas({ piezas }: { piezas: TarjetaPieza[] }) {
           )
         })}
       </div>
-      {elegidas.size > 0 && (
+      {elegidasLista.length > 0 && (
         <div className="barra-seleccion" role="region" aria-label="Piezas elegidas">
           <div className="barra-seleccion-fila">
-            <b className="seleccion-cuenta">{elegidas.size} {elegidas.size === 1 ? 'elegida' : 'elegidas'}</b>
+            <b className="seleccion-cuenta">{elegidasLista.length} {elegidasLista.length === 1 ? 'elegida' : 'elegidas'}</b>
             <span className="barra-seleccion-botones">
               <button className="btn btn-chico" onClick={() => setElegidas(new Set(piezas.map(clave)))} disabled={borrando}><Icono nombre="done_all" tamano={16} />Elegir las {piezas.length}</button>
               <button className="btn btn-chico" onClick={() => setElegidas(new Set())} disabled={borrando}><Icono nombre="remove_done" tamano={16} />Ninguna</button>
