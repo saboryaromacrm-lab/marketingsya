@@ -14,10 +14,15 @@ export default async function Seguridad() {
     <>
       <section className="tarjeta">
         <h2 className="titulo-seccion">PIN de ingreso</h2>
-        <CambiarClave />
+        {entorno.pin ? (
+          <p>
+            El PIN está en <b>Dokploy › Marketing › plataforma › Environment</b>, en la línea <code>PIN=…</code>. Para cambiarlo,
+            editalo ahí, guardá y tocá <b>Deploy</b>. Si te lo olvidás, lo mirás ahí mismo.
+          </p>
+        ) : <CambiarClave />}
         <p className="texto-chico">
-          La sesión dura {entorno.sesionDias} días en cada dispositivo. Guardá bien el PIN: si te lo olvidás, hay que cargar uno
-          nuevo a mano en el servidor.
+          La sesión dura {entorno.sesionDias} días en cada dispositivo. Al cambiar el PIN, los dispositivos que ya entraron siguen adentro.
+          {!entorno.pin && ' También lo podés escribir en Dokploy › Environment (PIN=…) y tocar Deploy: desde ahí manda ese.'}
         </p>
       </section>
       <section className="tarjeta">

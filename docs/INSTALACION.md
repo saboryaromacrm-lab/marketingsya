@@ -30,14 +30,14 @@ La IP la ves en el panel de Hostinger, en el VPS.
 
 Puede tardar de unos minutos a un par de horas en propagarse.
 
-## 2. Inventar la clave de la base
+## 2. Inventar la clave de la base y el PIN
 
 Anotalas en un lugar seguro (por ejemplo, tu gestor de contraseñas). **No las mandes por chat.**
 
 - **`DB_CLAVE`**: contraseña de la base. **Solo letras y números**, 32 caracteres.
   Un generador de contraseñas con los símbolos desactivados sirve.
 
-El PIN de ingreso no va en Dokploy: se carga a mano en la base (ver «Cargar el PIN», más abajo).
+- **`PIN`**: el PIN para entrar a la plataforma, **de 4 a 8 números** (mejor 6 u 8).
 
 ## 3. Crear el servicio en Dokploy
 
@@ -50,6 +50,7 @@ El PIN de ingreso no va en Dokploy: se carga a mano en la base (ver «Cargar el 
 
    ```
    DB_CLAVE=la-clave-de-la-base
+   PIN=tu-pin
    ```
 
    Guardá.
@@ -68,7 +69,7 @@ El PIN de ingreso no va en Dokploy: se carga a mano en la base (ver «Cargar el 
 ## 4. Primera entrada
 
 1. Abrí `https://marketing.saboryaroma.com`.
-2. Antes, cargá tu **PIN** en la base (ver «Cargar el PIN», más abajo) y entrá con él.
+2. Entrá con el **PIN** que escribiste en Environment.
 3. Andá a **Catálogo › Sincronizar ahora**. La primera vez tarda unos **6 minutos**, porque copia
    las más de 2.000 fotos del ERP de a poco para no sobrecargarlo. Podés seguir usando la plataforma mientras tanto.
 4. En **Configuración** subí el logo.
@@ -116,7 +117,7 @@ Así se hizo el 20/11/2026 (Meta cambia seguido los nombres de los menús).
    A veces Meta saca uno sin avisar (nos pasó con `pages_manage_posts`): si falta, generalo de nuevo.
 5. En la plataforma: **Configuración › Meta**, pegalo y **Probar y guardar**; después **Probar conexión**: todo en verde.
    **No lo mandes por chat ni por mail**, y borralo del bloc de notas donde lo hayas pegado.
-6. Cambiá el PIN por uno de 6 a 8 dígitos en **Configuración › Seguridad**.
+6. Si tu PIN tiene 4 o 5 números, cambialo por uno de 6 a 8 (ver «Cambiar el PIN», más abajo).
 
 **Si algo falla**
 - «No hay permisos disponibles» al generar el token: la app está en Development, o el usuario del sistema es «Employee».
@@ -166,14 +167,17 @@ plataforma comparten una clave. Sin la clave todo anda igual, con el link direct
 
 Si algún día cambia la dirección del ERP, `LINKS_URL` permite apuntar a otra (de entrada es la del catálogo + `/links`).
 
-## Cargar el PIN (instalación nueva o si te olvidás el PIN)
+## Cambiar el PIN (o si te lo olvidás)
 
-Desde el 22/12/2026 no hay código de instalación ni pantalla para crear o recuperar el PIN: solo se carga a mano.
+Desde el 22/12/2026 el PIN se escribe en Dokploy:
 
-1. En una computadora con el repositorio: `npm run clave -- 123456` (con el PIN que quieras, de 4 a 8 números).
-   Imprime una orden `INSERT INTO ajustes …` con el PIN cifrado (el número no queda escrito).
-2. En Dokploy, servicio de la base (**db**) › **Terminal**: `psql -U marketing marketing`, pegá la orden y Enter.
-3. Entrá a la plataforma con ese PIN. Después lo podés cambiar en **Configuración › Seguridad**.
+1. **Dokploy › Marketing › plataforma › Environment**: cambiá la línea `PIN=…` (de 4 a 8 números) y guardá.
+2. Tocá **Deploy**. Cuando termina, el PIN nuevo ya vale. Los celulares y computadoras que ya entraron siguen adentro.
+
+Si te olvidás el PIN, lo mirás en esa misma pantalla. Mientras la línea `PIN` esté, **Configuración › Seguridad**
+no deja cambiarlo (dice que está en Dokploy). Si borrás la línea, vale el último PIN guardado desde Configuración
+(si hay uno); para cargarlo sin la línea: `npm run clave -- 123456` y pegar el `INSERT` en Dokploy › db › Terminal ›
+`psql -U marketing marketing`.
 
 ## Copias de seguridad
 

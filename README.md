@@ -9,7 +9,7 @@ Necesita Node 22 o más nuevo y PostgreSQL 16.
 1. Copiá `.env.example` a `.env` y completá `DATABASE_URL` y `CLAVE_HASH` (`npm run clave -- 123456`).
 2. Instalá las dependencias: `npm install`
 3. Levantá la app: `npm run dev`. Las tablas se crean solas al arrancar.
-4. Entrá con ese PIN. En el servidor el PIN se carga a mano en la base (ver `docs/INSTALACION.md`).
+4. Entrá con ese PIN. En el servidor el PIN va en Dokploy › Environment (`PIN=…`, ver `docs/INSTALACION.md`).
 
 ## Instalación en el servidor
 

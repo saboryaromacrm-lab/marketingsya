@@ -161,7 +161,11 @@ Poner contador visible y corte automático al llegar al tope.
   **Desde el 22/12/2026 (pedido de Lucas: «solamente dejame el PIN de ingreso»):** se sacaron el `CODIGO_INSTALACION`, la pantalla
   de crear PIN y `REINICIAR_CLAVE`. El PIN está solo en la base (`clave_hash`) y se cambia en Configuración › Seguridad; sin PIN, la
   pantalla de ingreso solo avisa. Instalación nueva u olvido: se carga a mano (`npm run clave -- 123456` da el `INSERT` para psql;
-  `docs/INSTALACION.md`, «Cargar el PIN»). `CLAVE_HASH` del entorno solo vale en desarrollo. Los dos frenos siguen igual.
+  `docs/INSTALACION.md`, «Cambiar el PIN»). `CLAVE_HASH` del entorno solo vale en desarrollo. Los dos frenos siguen igual.
+  **Desde el 22/12/2026, más tarde (Lucas: «crear un pin en environments nomás, fácil y práctico»):** variable **`PIN`** en
+  Dokploy › Environment (4 a 8 números; `entorno.pin`, `origenPin`/`pinCorrecto` en `src/lib/auth/clave-guardada.ts`). Si está,
+  **manda**: se cambia ahí + Deploy, y Configuración › Seguridad no deja cambiarlo (lo dice). Mal escrita, no se entra y la pantalla
+  avisa (nunca cae al de la base sin decir). Sin la variable, vale el de la base. Cambiar el PIN no cierra las sesiones abiertas.
 - **Catálogo:** campo «nombre para piezas» editable con sugerencia automática; el nombre del ERP no se toca.
   Etiquetas y subcategorías repetidas se unifican al importar. Los productos que desaparecen de la API
   se marcan «dado de baja», no se borran. Si Lucas sube una foto, gana la suya y se guardan las dos.
