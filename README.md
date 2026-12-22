@@ -6,10 +6,10 @@ Contexto del proyecto en [`CLAUDE.md`](CLAUDE.md) y sistema de diseño de la int
 
 Necesita Node 22 o más nuevo y PostgreSQL 16.
 
-1. Copiá `.env.example` a `.env` y completá `DATABASE_URL` y `CODIGO_INSTALACION`.
+1. Copiá `.env.example` a `.env` y completá `DATABASE_URL` y `CLAVE_HASH` (`npm run clave -- 123456`).
 2. Instalá las dependencias: `npm install`
 3. Levantá la app: `npm run dev`. Las tablas se crean solas al arrancar.
-4. Entrá: la primera vez te pide el código de instalación y que crees el PIN (de 4 a 8 números).
+4. Entrá con ese PIN. En el servidor el PIN se carga a mano en la base (ver `docs/INSTALACION.md`).
 
 ## Instalación en el servidor
 
@@ -25,7 +25,7 @@ Ver [`docs/INSTALACION.md`](docs/INSTALACION.md): Dokploy con `docker-compose.ym
 | `npm run lint` | Revisa los tipos de TypeScript |
 | `npm run db:generar` | Genera una migración nueva a partir de `src/lib/db/esquema.ts` |
 | `npm run db:migrar` | Aplica las migraciones pendientes (también se aplican solas al arrancar) |
-| `npm run clave -- "…"` | Genera un hash de contraseña (solo para desarrollo, `CLAVE_HASH`) |
+| `npm run clave -- 123456` | Cifra un PIN: la línea `CLAVE_HASH` para desarrollo y la orden para cargarlo en la base del servidor |
 
 ## Probar desde una sesión de Claude Code en la nube
 

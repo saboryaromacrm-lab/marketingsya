@@ -16,8 +16,8 @@ export default async function Seguridad() {
         <h2 className="titulo-seccion">PIN de ingreso</h2>
         <CambiarClave />
         <p className="texto-chico">
-          La sesión dura {entorno.sesionDias} días en cada dispositivo. ¿Te olvidaste el PIN? En Dokploy poné la variable
-          <code>REINICIAR_CLAVE=si</code>, volvé a publicar y entrá: te va a pedir crear uno nuevo con el código de instalación. Después sacá esa variable.
+          La sesión dura {entorno.sesionDias} días en cada dispositivo. Guardá bien el PIN: si te lo olvidás, hay que cargar uno
+          nuevo a mano en el servidor.
         </p>
       </section>
       <section className="tarjeta">

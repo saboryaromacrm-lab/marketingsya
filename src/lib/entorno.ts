@@ -11,13 +11,9 @@ export const entorno = {
   get databaseUrl() {
     return requerida('DATABASE_URL', 'Ejemplo: postgres://usuario:clave@host:5432/marketing')
   },
-  // Opcional, solo para desarrollo: si no se creó la contraseña desde la pantalla, se acepta este hash.
+  // Solo para desarrollo: si la base no tiene PIN, se acepta este hash. En producción no se lee (el PIN está solo en la base).
   get claveHashEntorno() {
-    return process.env.CLAVE_HASH || null
-  },
-  // Código que pide la pantalla de primera vez para crear la contraseña (lo escribe Lucas en Dokploy).
-  get codigoInstalacion() {
-    return process.env.CODIGO_INSTALACION || null
+    return process.env.NODE_ENV === 'production' ? null : process.env.CLAVE_HASH || null
   },
   // Si viene vacío, se genera solo al arrancar y se guarda en la base (ver instrumentation.ts).
   get sesionSecreto() {

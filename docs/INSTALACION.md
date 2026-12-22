@@ -30,15 +30,14 @@ La IP la ves en el panel de Hostinger, en el VPS.
 
 Puede tardar de unos minutos a un par de horas en propagarse.
 
-## 2. Inventar dos claves
+## 2. Inventar la clave de la base
 
 Anotalas en un lugar seguro (por ejemplo, tu gestor de contraseñas). **No las mandes por chat.**
 
 - **`DB_CLAVE`**: contraseña de la base. **Solo letras y números**, 32 caracteres.
   Un generador de contraseñas con los símbolos desactivados sirve.
-- **`CODIGO_INSTALACION`**: un código que te va a pedir la plataforma la primera vez, para que
-  nadie más pueda crear el PIN antes que vos. Cualquier frase larga que no se adivine.
-  Guardalo: también sirve para recuperar el PIN.
+
+El PIN de ingreso no va en Dokploy: se carga a mano en la base (ver «Cargar el PIN», más abajo).
 
 ## 3. Crear el servicio en Dokploy
 
@@ -51,7 +50,6 @@ Anotalas en un lugar seguro (por ejemplo, tu gestor de contraseñas). **No las m
 
    ```
    DB_CLAVE=la-clave-de-la-base
-   CODIGO_INSTALACION=tu-codigo-de-instalacion
    ```
 
    Guardá.
@@ -70,7 +68,7 @@ Anotalas en un lugar seguro (por ejemplo, tu gestor de contraseñas). **No las m
 ## 4. Primera entrada
 
 1. Abrí `https://marketing.saboryaroma.com`.
-2. Te pide el **código de instalación** y que crees tu **PIN** (de 4 a 8 números).
+2. Antes, cargá tu **PIN** en la base (ver «Cargar el PIN», más abajo) y entrá con él.
 3. Andá a **Catálogo › Sincronizar ahora**. La primera vez tarda unos **6 minutos**, porque copia
    las más de 2.000 fotos del ERP de a poco para no sobrecargarlo. Podés seguir usando la plataforma mientras tanto.
 4. En **Configuración** subí el logo.
@@ -168,12 +166,14 @@ plataforma comparten una clave. Sin la clave todo anda igual, con el link direct
 
 Si algún día cambia la dirección del ERP, `LINKS_URL` permite apuntar a otra (de entrada es la del catálogo + `/links`).
 
-## Si te olvidás el PIN
+## Cargar el PIN (instalación nueva o si te olvidás el PIN)
 
-1. En Dokploy › Environment agregá `REINICIAR_CLAVE=si` y apretá **Deploy**.
-2. Entrá a la plataforma: te pide crear un PIN nuevo con el código de instalación.
-3. **Sacá** `REINICIAR_CLAVE=si` de Environment y volvé a apretar **Deploy**.
-   (Si queda puesta, cada publicación borra el PIN.)
+Desde el 22/12/2026 no hay código de instalación ni pantalla para crear o recuperar el PIN: solo se carga a mano.
+
+1. En una computadora con el repositorio: `npm run clave -- 123456` (con el PIN que quieras, de 4 a 8 números).
+   Imprime una orden `INSERT INTO ajustes …` con el PIN cifrado (el número no queda escrito).
+2. En Dokploy, servicio de la base (**db**) › **Terminal**: `psql -U marketing marketing`, pegá la orden y Enter.
+3. Entrá a la plataforma con ese PIN. Después lo podés cambiar en **Configuración › Seguridad**.
 
 ## Copias de seguridad
 

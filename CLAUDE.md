@@ -158,6 +158,10 @@ Poner contador visible y corte automático al llegar al tope.
   la pantalla de ingreso con el `CODIGO_INSTALACION`; se cambia en Configuración; se recupera con
   `REINICIAR_CLAVE=si` + publicar. Antes de conectar Meta (etapas 5 y 6), recomendar un PIN más largo.
   El secreto de sesión se genera solo.
+  **Desde el 22/12/2026 (pedido de Lucas: «solamente dejame el PIN de ingreso»):** se sacaron el `CODIGO_INSTALACION`, la pantalla
+  de crear PIN y `REINICIAR_CLAVE`. El PIN está solo en la base (`clave_hash`) y se cambia en Configuración › Seguridad; sin PIN, la
+  pantalla de ingreso solo avisa. Instalación nueva u olvido: se carga a mano (`npm run clave -- 123456` da el `INSERT` para psql;
+  `docs/INSTALACION.md`, «Cargar el PIN»). `CLAVE_HASH` del entorno solo vale en desarrollo. Los dos frenos siguen igual.
 - **Catálogo:** campo «nombre para piezas» editable con sugerencia automática; el nombre del ERP no se toca.
   Etiquetas y subcategorías repetidas se unifican al importar. Los productos que desaparecen de la API
   se marcan «dado de baja», no se borran. Si Lucas sube una foto, gana la suya y se guardan las dos.
