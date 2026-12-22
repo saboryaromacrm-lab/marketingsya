@@ -3,8 +3,7 @@
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { entorno } from '@/lib/entorno'
-import { verificarClave } from '@/lib/auth/clave'
-import { hashDeClave } from '@/lib/auth/clave-guardada'
+import { origenPin, pinCorrecto } from '@/lib/auth/clave-guardada'
 import { COOKIE_SESION, crearToken } from '@/lib/auth/sesion'
 import { minutosDeBloqueo, registrarIntento } from '@/lib/auth/limite'
 import { asegurarSecretoDeSesion } from '@/lib/arranque'
@@ -46,10 +45,10 @@ export async function ingresar(_previo: EstadoIngreso, form: FormData): Promise<
   const bloqueo = await minutosDeBloqueo(ip)
   if (bloqueo > 0) return { error: mensajeBloqueo(bloqueo) }
 
-  const guardado = await hashDeClave()
-  if (!guardado) return { error: 'Todavía no hay un PIN cargado en el servidor.' }
-  const clave = String(form.get('clave') ?? '')
-  const ok = clave.length > 0 && (await verificarClave(clave, guardado))
+  const origen = await origenPin()
+  if (origen === 'ninguno') return { error: 'Todavía no hay un PIN cargado. Escribilo en Dokploy › Environment (PIN=…) y tocá Deploy.' }
+  if (origen === 'entorno-mal') return { error: 'El PIN de Dokploy › Environment tiene que tener de 4 a 8 números.' }
+  const ok = await pinCorrecto(String(form.get('clave') ?? ''))
   await registrarIntento(ip, ok, navegador)
   if (!ok) return { error: 'El PIN no es correcto.' }
 

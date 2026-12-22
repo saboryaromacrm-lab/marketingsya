@@ -1,6 +1,7 @@
 # Plataforma de marketing · Sabor y Aroma — para Dokploy (tipo «Docker Compose»).
 # Variables que se cargan en Dokploy, pestaña «Environment» (ver docs/INSTALACION.md):
 #   DB_CLAVE            contraseña de la base (solo letras y números, 24 o más)
+#   PIN                 PIN de ingreso, de 4 a 8 números (se cambia acá y Deploy)
 
 services:
   app:
@@ -9,6 +10,8 @@ services:
     environment:
       DATABASE_URL: postgres://marketing:${DB_CLAVE:?Falta DB_CLAVE en Environment}@db:5432/marketing
       SESION_DIAS: ${SESION_DIAS:-30}
+      # PIN de ingreso (4 a 8 números). Si está, manda sobre el guardado en la base.
+      PIN: ${PIN:-}
       # Link medible de las piezas con ofertas (la misma clave que MARKETING_CLAVE_LINKS en el ERP). Sin ella, va el link directo.
       ERP_CLAVE_LINKS: ${ERP_CLAVE_LINKS:-}
     volumes:

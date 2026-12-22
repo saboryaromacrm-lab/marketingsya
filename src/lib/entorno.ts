@@ -15,6 +15,12 @@ export const entorno = {
   get claveHashEntorno() {
     return process.env.NODE_ENV === 'production' ? null : process.env.CLAVE_HASH || null
   },
+  // PIN de ingreso escrito en Dokploy › Environment (22/12/2026, pedido de Lucas): si está, manda sobre el de la base.
+  // Se le sacan espacios y comillas por si se pegó así.
+  get pin() {
+    const v = (process.env.PIN ?? '').trim().replace(/^(["'])(.*)\1$/, '$2').trim()
+    return v || null
+  },
   // Si viene vacío, se genera solo al arrancar y se guarda en la base (ver instrumentation.ts).
   get sesionSecreto() {
     const s = requerida('SESION_SECRETO', 'Se genera solo al arrancar el servidor; si ves esto, el arranque falló.')
