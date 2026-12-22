@@ -7,7 +7,7 @@ import { partirWeb, type ContactoPieza } from '@/lib/configuracion-tipos'
 import { bloqueEnlace } from '@/lib/piezas/enlace'
 import type { EstiloCarrusel } from '@/lib/db/esquema'
 import { cssTitulos, formaDe, type Tema } from '@/lib/disenos/reglas'
-import { etiquetaDeCategoria, fraseSugerida, lineaChica, nombreCorto, nombreEnPlaca, renglones, textoIngrediente, textosGrupo } from './textos'
+import { etiquetaDeCategoria, fraseSugerida, lineaPieza, nombreCorto, nombreEnPlaca, renglones, textoIngrediente, textosGrupo } from './textos'
 import { hojas } from './plantilla-hojas'
 import { nutriHojas } from './plantilla-nutri-hojas'
 import { recetasPapel } from './plantilla-recetas-papel'
@@ -15,6 +15,7 @@ import { claveBase, MAX, numeroTanda, repartoNutri, repartoParejo, tandas, type 
 import { renglonDetalle } from './mecanica'
 import { el } from '@/lib/disenos/libre-reglas'
 import type { MarcaPieza } from './plantilla-catalogo'
+import { pastillasHtml } from '@/lib/piezas/pastillas'
 
 export type ProductoPieza = {
   id: number
@@ -26,6 +27,8 @@ export type ProductoPieza = {
   presentaciones: { tamano: string; kg: number | null }[]
   frase: string | null
   fraseGrande?: string | null // la de «Hojas y letra grande» (3 renglones)
+  pastillas?: string[] // cualidades elegidas por Lucas («Sin TACC»): hasta 3, cerca del nombre
+  uso?: string | null // uso elegido («Ideal para el desayuno»): reemplaza la línea chica automática
 }
 // detalle y sello: solo con pack, 3×2 o 2.ª unidad (la mecánica va en `texto`, en grande; `detalle` es lo que cuesta cada uno)
 // pago: el medio de pago de la oferta («Pagando en efectivo»): va en el mismo renglón de abajo de la pastilla (`renglonDetalle`)
@@ -173,6 +176,7 @@ function lanzamiento(ctx: ContextoPlaca): string {
         const etiqueta = it.etiqueta || etiquetaDeCategoria(p?.categoria)
         return `<div${el(`producto-${i + 1}`)} style="position: absolute; left: ${g.l}px; top: ${g.t}px; width: ${g.s}px; height: ${g.s}px;">
     <div style="position: absolute; inset: 0; border-radius: ${FORMAS[(i + Math.floor(r() * 3)) % 3]}; overflow: hidden; background: #fff; ${SOMBRA}">${foto(p, g.s, { margen: '22px' })}</div>
+    ${pastillasHtml(p?.pastillas, { tam: g.s > 300 ? 24 : 20, max: 1, alinear: 'center', estilo: 'position: absolute; left: -20px; right: -20px; bottom: -18px;', clave: `pastillas-${i + 1}` })}
     <div class="una"${el(`etiqueta-${i + 1}`)} style="position: absolute; left: ${g.el}px; top: -20px; max-width: ${g.s + 30}px; padding: 8px 22px; background: ${colores[i]}; color: #fff; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: 32px; transform: rotate(${(r() * 12 - 6).toFixed(1)}deg); box-shadow: 0 4px 10px rgba(90,60,20,0.15);">${e(etiqueta)}</div>
   </div>`
       }).join('')
@@ -371,7 +375,7 @@ function nutriofertas(ctx: ContextoPlaca): string {
     // Con el plato a la izquierda, lo movido a mano en el diseño va en espejo
     espejo = !derecha
     const nombre = it.nombre || (p ? nombreEnPlaca(p) : 'Producto')
-    const linea = it.linea ?? (p ? lineaChica(p) : '')
+    const linea = it.linea ?? (p ? lineaPieza(p) : '')
     const frase = it.frase || p?.frase || fraseSugerida(p?.categoria)
     const precio = ctx.precio(it)
     const alinear = derecha ? 'left' : 'right'
@@ -382,7 +386,8 @@ function nutriofertas(ctx: ContextoPlaca): string {
     <div${el('kicker')} data-texto-fijo="kicker" style="${FRAUNCES} font-style: italic; font-weight: 800; font-size: 44px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
     <h2 class="una"${el('nombre')} ${aj(56, 1, false, [3, 48])} style="margin: 6px 0 0; max-width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${T.t(renglones(nombre).length > 2 ? 86 : 104)}px; line-height: 1; color: ${V.oscuro};">${conCortes(nombre)}</h2>
     ${linea ? bajada(linea, 'margin-top: 16px; max-width: 100%;', 'linea') : ''}
-    <div${el('precio')} style="margin-top: 40px; display: flex; flex-direction: column; gap: 8px; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
+    ${pastillasHtml(p?.pastillas, { tam: 26, ancho: derecha ? 640 : 600, alinear, estilo: 'margin-top: 18px;' })}
+    <div${el('precio')} style="margin-top: ${p?.pastillas?.length ? 26 : 40}px; display: flex; flex-direction: column; gap: 8px; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
       ${precio?.antes ? `<span style="font-size: 30px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
       <span${el('rotulo')} data-texto-fijo="rotuloPrecio" style="font-size: 24px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; color: ${V.naranja};">${e(T.texto('rotuloPrecio'))}</span>
       <span class="una" ${aj(30)} style="max-width: 520px; padding: 10px 30px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(48)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(28)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
@@ -408,6 +413,7 @@ function nutriGrupo(ctx: ContextoPlaca, items: ProductoNutri[], grupo: { titulo:
     return `<div${el(`producto-${i + 1}`)} style="width: ${n === 2 ? 440 : 310}px; display: flex; flex-direction: column; align-items: center; text-align: center; ${baja}">
       <div${el(`foto-${i + 1}`)} style="width: ${tam}px; height: ${tam}px; border-radius: 50%; overflow: hidden; background: #fff; border: 14px solid #fff; box-shadow: 0 22px 44px rgba(40,60,30,0.24);">${foto(p, tam - 28, { zoom: 1.2, margen: '18px' })}</div>
       <div${el(`nombre-${i + 1}`)} ${aj(24, 2)} style="margin-top: 22px; width: 100%; ${FRAUNCES} font-style: italic; font-weight: 800; font-size: ${n === 2 ? 52 : 42}px; line-height: 1.02; color: ${V.oscuro};">${conCortes(nombres[i])}</div>
+      ${pastillasHtml(p?.pastillas, { tam: 22, max: 1, ancho: n === 2 ? 440 : 310, alinear: 'center', estilo: 'margin-top: 12px;', clave: `pastillas-${i + 1}` })}
       ${precio?.antes ? `<span style="margin-top: 10px; font-size: 24px; font-weight: 800; color: ${V.gris};">antes <s style="text-decoration-thickness: 3px;">${e(precio.antes)}</s></span>` : ''}
       <span class="una"${el(`precio-${i + 1}`)} ${aj(24)} style="margin-top: 12px; max-width: 100%; padding: 8px 24px; border-radius: 999px; background: ${V.oscuro}; color: #fff; font-size: ${T.p(n === 2 ? 46 : 40)}px; font-weight: 900;">${precio ? `${e(precio.texto)}${precio.unidad && precio.unidad !== 'c/u' ? ` <small style="font-size: ${T.p(24)}px; font-weight: 800;">${e(precio.unidad)}</small>` : ''}` : 'Consultá'}</span>
       ${renglonDetalle(precio) ? `<span class="una" ${aj(16)} style="margin-top: 8px; max-width: 100%; font-size: 22px; font-weight: 900; color: ${V.oscuro};">${renglonDetalle(precio)}</span>` : ''}

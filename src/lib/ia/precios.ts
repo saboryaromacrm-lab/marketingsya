@@ -9,12 +9,15 @@ export const PRECIOS: Record<ModeloIA, { entrada: number; salida: number; cacheL
   'claude-haiku-5-5': { entrada: 0.1, salida: 0.5, cacheLectura: 0.01 },
 }
 
-export type Uso = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number }
+// Búsqueda en internet de la IA (cualidades): US$ 10 cada 1.000 búsquedas, aparte de los tokens
+export const PRECIO_BUSQUEDA = 0.01
+
+export type Uso = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number; busquedas?: number }
 
 export function costo(modelo: string, u: Uso): number {
   // Si respondió otro modelo (respaldo ante un rechazo), se cobra al precio de Opus 5.5 por las dudas
   const p = PRECIOS[modelo as ModeloIA] ?? PRECIOS['claude-opus-5-5']
-  return (u.entrada * p.entrada + u.salida * p.salida + u.cacheLectura * p.cacheLectura + u.cacheEscritura * p.entrada * 1.25) / 1_000_000
+  return (u.entrada * p.entrada + u.salida * p.salida + u.cacheLectura * p.cacheLectura + u.cacheEscritura * p.entrada * 1.25) / 1_000_000 + (u.busquedas ?? 0) * PRECIO_BUSQUEDA
 }
 
 // Tokens típicos de cada pedido, para mostrar cuánto sale aproximadamente antes de apretar
@@ -31,8 +34,12 @@ const TIPICO: Record<TipoPedido, Uso> = {
   // Importar captura: con las imágenes (~1.600 tokens cada una)
   capturaAjuste: { entrada: 9000, salida: 900, cacheLectura: 0, cacheEscritura: 0 },
   capturaNuevo: { entrada: 12000, salida: 16000, cacheLectura: 0, cacheEscritura: 0 },
+  // Cualidades de un producto (siempre con Haiku): resultados de 3 búsquedas en internet y la foto del envase
+  cualidades: { entrada: 30000, salida: 2000, cacheLectura: 0, cacheEscritura: 0, busquedas: 3 },
+  // Web y redes oficiales de una marca (la primera vez)
+  fuentesMarca: { entrada: 20000, salida: 800, cacheLectura: 0, cacheEscritura: 0, busquedas: 2 },
 }
-export type TipoPedido = 'sugerencias' | 'semana' | 'receta' | 'texto' | 'chat' | 'pauta' | 'retoque' | 'retoqueIA' | 'capturaAjuste' | 'capturaNuevo'
+export type TipoPedido = 'sugerencias' | 'semana' | 'receta' | 'texto' | 'chat' | 'pauta' | 'retoque' | 'retoqueIA' | 'capturaAjuste' | 'capturaNuevo' | 'cualidades' | 'fuentesMarca'
 export const costoEstimado = (modelo: ModeloIA, tipo: TipoPedido) => costo(modelo, TIPICO[tipo])
 
 export const dolares = (n: number) => `US$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

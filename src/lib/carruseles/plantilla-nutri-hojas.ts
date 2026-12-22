@@ -5,12 +5,13 @@
 
 import { ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { FONDOS, type Tema } from '@/lib/disenos/reglas'
-import { fraseSugerida, lineaChica, nombreEnPlaca, renglones, textosGrupo } from './textos'
+import { fraseSugerida, lineaPieza, nombreEnPlaca, renglones, textosGrupo } from './textos'
 import { repartoNutri, tandas, type DatosNutriofertas, type ProductoNutri } from './tipos'
 import type { ContextoPlaca, PrecioPieza } from './plantillas'
 import { azar, cabeza, cierre, final, foto, lineasTitulo, pie, prod, ramas, TIT, V } from './plantilla-hojas'
 import { renglonDetalle } from './mecanica'
 import { el } from '@/lib/disenos/libre-reglas'
+import { pastillasHtml } from '@/lib/piezas/pastillas'
 
 // El fondo de esta forma (durazno, de la perilla «Fondo» de Hojas): fondo y ramas
 export const [FONDO, HOJAS] = FONDOS.hojas.durazno.colores
@@ -81,7 +82,7 @@ function uno(ctx: ContextoPlaca, d: DatosNutriofertas, it: ProductoNutri, placa:
   const giro = Math.round((7 + r() * 6) * (derecha ? 1 : -1))
   const nombre = it.nombre || (p ? nombreEnPlaca(p) : 'Producto')
   const lineas = renglones(nombre, 4)
-  const linea = it.linea ?? (p ? lineaChica(p) : '')
+  const linea = it.linea ?? (p ? lineaPieza(p) : '')
   const frase = it.frase || p?.frase || fraseSugerida(p?.categoria)
   const precio = ctx.precio(it)
   const desc = !it.precioFijo && (it.descuento ?? 0) > 0 ? it.descuento! : 0
@@ -95,6 +96,7 @@ function uno(ctx: ContextoPlaca, d: DatosNutriofertas, it: ProductoNutri, placa:
     <div class="una"${el('kicker')} data-texto-fijo="kicker" ${aj(28)} style="${CURSIVA} max-width: 560px; font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
     <div${el('nombre')} style="${TIT} margin-top: 10px; font-size: ${T.t(lineas.length > 3 ? 96 : 118)}px; display: flex; flex-direction: column; align-items: ${al};">${lineas.map((x) => `<div class="una" ${aj(48)} data-evitar="#foto-uno" data-evitar-min="44" style="max-width: 580px;">${e(x)}</div>`).join('')}</div>
     ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="margin-top: 16px; max-width: 560px; font-size: 30px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: ${V.verde};">${e(linea)}</div>` : ''}
+    ${pastillasHtml(p?.pastillas, { tam: 26, ancho: 560, alinear: derecha ? 'left' : 'right', estilo: 'margin-top: 16px;' })}
     ${frase ? `<div${el('frase')} ${aj(20, 2)} data-evitar="#foto-uno" data-evitar-min="20" style="margin-top: 12px; width: 470px; font-size: 28px; font-weight: 600; line-height: 1.3; color: ${V.gris};">${e(frase)}</div>` : ''}
   </div>
   <div${el('precio')} style="position: absolute; top: 880px; ${lado} width: 600px; display: flex; flex-direction: column; align-items: ${al}; gap: 6px;">
@@ -115,7 +117,9 @@ function grupo(ctx: ContextoPlaca, items: ProductoNutri[], g: { titulo: string |
   const sellos = [...new Set(items.map((it) => ctx.precio(it)?.sello ?? ''))]
   const selloComun = sellos.length === 1 && sellos[0] ? sellos[0] : null
   const ancho = n === 2 ? 440 : 330
-  const alto = n === 2 ? 430 : 380
+  // Con cualidades elegidas va la primera de cada producto abajo del nombre: las fotos se achican lo que ocupa
+  const conPastillas = ps.some((p) => p?.pastillas?.length)
+  const alto = (n === 2 ? 430 : 380) - (conPastillas ? 50 : 0)
   return `${ramas(1350, T, r, HOJAS)}
   <div class="una"${el('kicker')} data-texto-fijo="kicker" style="position: absolute; left: 80px; top: 160px; ${CURSIVA} font-size: 52px; color: ${V.naranja};">${e(T.texto('kicker'))}</div>
   <div style="position: absolute; left: 80px; top: 235px; width: 720px;">${lineasTitulo(titulo, T.t(124), 60, 720)}</div>
@@ -125,6 +129,7 @@ function grupo(ctx: ContextoPlaca, items: ProductoNutri[], g: { titulo: string |
     ${items.map((it, i) => `<div${el(`producto-${i + 1}`)} style="width: ${ancho}px; display: flex; flex-direction: column; align-items: center; text-align: center;${i === 1 ? ' margin-top: 30px;' : ''}">
       <div style="position: relative; width: ${ancho + 10}px; height: ${alto}px;">${foto(ps[i], 'left: 0; top: 0; width: 100%; height: 100%;', [-6, 4, -3][i] ?? 0, '', `foto-${i + 1}`)}</div>
       <div${el(`nombre-${i + 1}`)} ${aj(22, 2)} style="width: 100%; margin-top: 6px; font-weight: 900; font-size: ${n === 2 ? 40 : 34}px; line-height: 1.05; min-height: 72px;">${e(renglones(nombres[i], 2).join(' '))}</div>
+      ${conPastillas ? `<div style="height: 40px; margin-top: 8px;">${pastillasHtml(ps[i]?.pastillas, { tam: 22, max: 1, ancho, alinear: 'center', clave: `pastillas-${i + 1}` })}</div>` : ''}
       <div${el(`precio-${i + 1}`)} style="margin-top: 10px; max-width: 100%;">${precioGrande(ctx.precio(it), n === 2 ? 72 : 60, T, true, 'center')}</div>
     </div>`).join('')}
   </div>

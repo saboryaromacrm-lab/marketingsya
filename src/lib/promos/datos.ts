@@ -20,7 +20,7 @@ import { qrContacto } from '@/lib/piezas/qr'
 const { promos, promoFilas, productos, listas } = esquema
 
 export type FilaPromo = typeof promoFilas.$inferSelect
-export type ProductoPromo = { id: number; nombre: string; foto: string | null; erp: ProductoNormalizado; tipo: string; dadoDeBaja: boolean }
+export type ProductoPromo = { id: number; nombre: string; foto: string | null; erp: ProductoNormalizado; tipo: string; dadoDeBaja: boolean; pastillas?: string[] }
 
 export async function cargarPromo(id: number) {
   const [promo] = await db.select().from(promos).where(eq(promos.id, id))
@@ -29,7 +29,7 @@ export async function cargarPromo(id: number) {
   const ids = [...new Set(filas.flatMap((f) => f.productos.map((p) => p.id)))]
   const prods = ids.length
     ? await db
-        .select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})`, foto: fotoEfectiva, erp: productos.erp, tipo: productos.tipo, dadoDeBaja: productos.dadoDeBaja })
+        .select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})`, foto: fotoEfectiva, erp: productos.erp, tipo: productos.tipo, dadoDeBaja: productos.dadoDeBaja, pastillas: productos.pastillas })
         .from(productos)
         .where(inArray(productos.id, ids))
     : []
@@ -51,7 +51,7 @@ function itemFlyer(p: ProductoPromo | undefined, item: ItemFila, fila: FilaPromo
   const det = p ? detalleBase(p.erp, p.tipo === 'granel', listaId, item.presentacion) : null
   const base = det?.precio ?? null
   const promo = precioPromo(base, fila)
-  const comun = { nombre: item.nombre || corto.nombre, tam: item.tam ?? corto.tam, foto: p?.foto ?? null, pago: fila.pago ?? null }
+  const comun = { nombre: item.nombre || corto.nombre, tam: item.tam ?? corto.tam, foto: p?.foto ?? null, pago: fila.pago ?? null, pastillas: p?.pastillas ?? [] }
   // Promo del ERP por cantidad: un solo precio, entero y claro («3 × $ 2.300»)
   if (fila.precioFijo != null && fila.cantidadMinima && fila.cantidadMinima > 1) {
     const n = fila.cantidadMinima

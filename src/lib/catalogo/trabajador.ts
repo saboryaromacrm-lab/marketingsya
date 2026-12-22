@@ -4,6 +4,7 @@ import { db, esquema } from '@/lib/db'
 import { cola, COLA_IA, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
 import { ejecutarCaptura, limpiarCapturas, recuperarCapturas } from '@/lib/disenos/captura'
 import { limpiarFotosLibre } from '@/lib/disenos/fotos-libre'
+import { ejecutarCualidades, recuperarCualidades } from '@/lib/cualidades/buscar'
 import { ejecutarRevision, type TrabajoRevision } from '@/lib/disenos/revision'
 import { ejecutarExportacion } from '@/lib/piezas/exportar'
 import { ejecutarSincronizacion } from './sincronizar'
@@ -27,6 +28,7 @@ export async function arrancarTrabajador() {
 
   await recuperarAlArrancar()
   await recuperarCapturas().catch((e) => console.error('[captura] recuperar', e))
+  await recuperarCualidades().catch((e) => console.error('[cualidades] recuperar', e))
 
   const boss = await cola()
   await boss.work<{ id: number }>(COLA_SINCRONIZAR, async ([trabajo]) => {
@@ -40,9 +42,11 @@ export async function arrancarTrabajador() {
     else if (trabajo.data.id) await ejecutarExportacion(trabajo.data.id)
   })
   await recuperarVideos().catch((e) => console.error('[videos] recuperar', e))
-  // Diseños desde una captura (la IA tarda hasta un par de minutos): cola propia, así no frena las exportaciones
-  await boss.work<{ captura: number }>(COLA_IA, async ([trabajo]) => {
-    await ejecutarCaptura(trabajo.data.captura)
+  // Diseños desde una captura (la IA tarda hasta un par de minutos) y cualidades de los productos (buscan en internet):
+  // cola propia, así no frenan las exportaciones
+  await boss.work<{ captura?: number; cualidades?: number }>(COLA_IA, async ([trabajo]) => {
+    if (trabajo.data.cualidades) await ejecutarCualidades(trabajo.data.cualidades)
+    else if (trabajo.data.captura) await ejecutarCaptura(trabajo.data.captura)
   })
   await boss.work<{ id: number }>(COLA_PUBLICAR, async ([trabajo]) => {
     await ejecutarPublicacion(trabajo.data.id)

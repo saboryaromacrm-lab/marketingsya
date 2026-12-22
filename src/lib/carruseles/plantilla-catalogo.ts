@@ -13,6 +13,7 @@ import { cabeza, pie, prod, V, webResaltada, type ContextoPlaca, type ProductoPi
 import { comoOracion, renglones, sinMarca } from './textos'
 import { chipsPortada, grillaCatalogo, MODELOS, nombreDeMarca, placasCatalogo } from './catalogo'
 import { placasDe, type DatosCatalogo } from './tipos'
+import { pastillasHtml } from '@/lib/piezas/pastillas'
 
 export type AltoCatalogo = 1350 | 1920
 export type MarcaPieza = { id: number; nombre: string; logo: string | null }
@@ -81,6 +82,9 @@ function grilla(ctx: ContextoPlaca, ids: number[], top: number, abajo: number, a
   const h = Math.min((libre - gap * (filas - 1)) / filas, w * 1.5)
   const y0 = top + (libre - (h * filas + gap * (filas - 1))) / 2
   const fs = cols === 3 ? 31 : 38
+  // Con cualidades elegidas va la primera de cada producto abajo del nombre: las fotos de la placa se achican parejo
+  const tamPas = cols === 3 ? 20 : 24
+  const conPastillas = ids.some((id) => prod(ctx, id)?.pastillas?.length)
   return ids.map((id, i) => {
     const c = i % cols
     const f = Math.floor(i / cols)
@@ -89,7 +93,7 @@ function grilla(ctx: ContextoPlaca, ids: number[], top: number, abajo: number, a
     const p = prod(ctx, id)
     const it = d.productos.find((x) => x.id === id)
     const { nombre, medida } = nombreYMedida(p, it?.nombre ?? null)
-    const fotoAlto = Math.max(120, h - (fs * 2.3 + (medida ? fs * 0.78 + 14 : 0) + 30))
+    const fotoAlto = Math.max(120, h - (fs * 2.3 + (medida ? fs * 0.78 + 14 : 0) + 30 + (conPastillas ? tamPas * 1.8 + 12 : 0)))
     const fotoAncho = Math.min(w - 20, fotoAlto * 1.15)
     const foto = p?.foto
       ? `<img id="foto-${i}" src="${e(p.foto)}" alt="" style="width: ${fotoAncho}px; height: ${fotoAlto}px;">`
@@ -99,6 +103,7 @@ function grilla(ctx: ContextoPlaca, ids: number[], top: number, abajo: number, a
       <div class="caja" style="width: ${w - 20}px; height: ${fotoAlto}px;">${foto}</div>
       <div class="nom" ${aj(20, 3)} style="font-size: ${fs}px; max-width: ${w}px; max-height: ${Math.round(fs * 1.08 * 3 + 4)}px;">${e(nombre)}</div>
       ${medida ? `<div class="med una" ${aj(18)} style="font-size: ${Math.round(fs * 0.78)}px; max-width: ${w}px;">${e(medida)}</div>` : ''}
+      ${pastillasHtml(p?.pastillas, { tam: tamPas, max: 1, ancho: w, alinear: 'center', estilo: 'margin-top: 10px;', clave: `pastillas-${i + 1}` })}
     </div>`
   }).join('')
 }

@@ -6,7 +6,7 @@ import { AJUSTE, escaparHtml as e } from '@/lib/piezas/html'
 import { cssTitulos, type Tema } from '@/lib/disenos/reglas'
 import { llenarPlaca, type PlantillaIA, type TipoPlacaIA } from '@/lib/disenos/plantilla-ia'
 import { cantidadHojas, fraseDe, nombresTrio, nombreUno, prod } from './plantilla-hojas'
-import { lineaChica, renglones } from './textos'
+import { lineaPieza, renglones } from './textos'
 import type { DatosHojas } from './tipos'
 import type { ContextoPlaca, PrecioPieza, ProductoPieza } from './plantillas'
 import { renglonDetalle } from './mecanica'
@@ -106,7 +106,7 @@ export function hojasIA(ctx: ContextoPlaca, plantilla: PlantillaIA): string {
       const it = placa.productos[0]
       const p = prod(ctx, it?.id ?? null)
       const [a, b, c] = tresRenglones(fraseDe(placa, p))
-      textos = { frase1: a, frase2: b, frase3: c, linea: it?.linea ?? (p ? lineaChica(p) : '') }
+      textos = { frase1: a, frase2: b, frase3: c, linea: it?.linea ?? (p ? lineaPieza(p) : '') }
       nombres = [renglones(nombreUno(it, p), 2).join(' ')]
       fotos = [foto(p, 0)]
       precios = [d.conPrecio && it ? precio(ctx.precio(it), 0) : '']
