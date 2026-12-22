@@ -940,6 +940,19 @@ Poner contador visible y corte automático al llegar al tope.
     publicar «Ahora» y apagar el servidor con SIGTERM mientras arma (retoma sola y publica los 12 destinos una sola vez), matar Chromium en medio
     (reintenta y termina), matarlo siempre (error en castellano a los ~62 s) y el arranque con exportaciones viejas o con 3 intentos. Un reel real
     se arma bien y, matando Chromium en medio, se reintenta sin dejar ffmpeg colgado.
+- **Cabecera del catálogo de marca y logos del ERP, hecho el 22/12/2026** (Lucas, con el catálogo de Cuarto Creciente: «eliminame la
+  palabra catálogo, que quede la categoría y el logo un poco más grande»; aprobó las respuestas y el borrador):
+  - **Placas de productos** (`productos()` en `plantilla-catalogo.ts`, feed e historia): sin la línea «Catálogo {marca}» (se sacó el texto
+    fijo `catalogo` del diseño), la categoría grande arriba con el subrayado y «2/10» al lado, el logo en un lugar de **300 × 200** pegado
+    arriba a la derecha (`logoMarca(…, { arribaDerecha })`) y la grilla de productos empieza más arriba (270 en el feed, 440 en la historia).
+    La portada, el cierre y la imagen sola no cambiaron de lugar.
+  - **Logos del ERP** (`src/lib/catalogo/logos.ts`, regla pura `cajaDelLogo` en `logos-reglas.ts` con pruebas): además del borde vacío, se
+    saca el **recuadro finito** con blanco adentro (Cuarto Creciente) y el **blanco alrededor** (Natuzen y otros; en las placas el logo va con
+    `multiply`, así que el blanco no se veía igual). Un logo blanco sobre transparente o que ya llega al borde queda como viene. Si queda
+    chico se **agranda** con buen filtro hasta 600 px del lado largo (la placa no agranda imágenes: un logo de 182 px quedaba chico en su
+    lugar). Los recortes llevan `-r2` en el nombre, así se rehacen solos. De los 76 logos del ERP cambian 40 (revisados uno por uno).
+    El logo propio que sube Lucas no se toca.
+  - Prueba de desbordes sin avisos en tres catálogos (Cuarto Creciente, Natuzen y Vitaminway sin logo, 52 placas).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

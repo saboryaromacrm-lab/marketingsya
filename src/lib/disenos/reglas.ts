@@ -154,7 +154,6 @@ export const DEF_BASES: Record<BaseDiseno, DefBase> = {
     conPrecio: false,
     adornos: [{ clave: 'ramas', nombre: 'Ramas de hojas' }, { clave: 'olivo', nombre: 'Ramitas de olivo junto al logo de la portada' }],
     textos: [
-      { clave: 'catalogo', nombre: 'Placas de productos: antes del nombre de la marca', defecto: 'Catálogo', max: 24 },
       { clave: 'publico', nombre: 'Portada: renglón de abajo', defecto: 'Minorista y mayorista · Formosa', max: 50 },
       { clave: 'pieProductos', nombre: 'Placas de productos: al lado de la tienda', defecto: 'Minorista y mayorista', max: 30 },
       { clave: 'online', nombre: 'Cierre: título de la tarjeta del QR', defecto: 'Comprá online', max: 24 },
