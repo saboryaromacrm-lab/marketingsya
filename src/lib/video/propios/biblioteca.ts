@@ -86,7 +86,8 @@ export async function procesarVideo(id: number) {
     let ultimo = 0
     await correrFfmpeg(args, info.duracion, (pct) => {
       const avance = Math.round(pct * 95)
-      if (avance >= ultimo + 5) { ultimo = avance; void db.update(videos).set({ avance }).where(eq(videos.id, id)) }
+      // Con `.catch` el pedido sale de verdad (con `void` solo, Drizzle no lo mandaba y la barra no se movía)
+      if (avance >= ultimo + 5) { ultimo = avance; db.update(videos).set({ avance }).where(and(eq(videos.id, id), eq(videos.estado, 'procesando'))).catch(() => {}) }
     })
     const final = await sondearVideo(temporal)
     if (!final) { await rm(temporal, { force: true }); return fallar('No se pudo preparar la copia del video.') }

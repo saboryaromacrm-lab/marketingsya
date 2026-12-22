@@ -1,8 +1,8 @@
 import 'server-only'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { conNavegador } from './navegador'
+import { cerrarContexto, conNavegador, nuevaPagina } from './navegador'
 import { bajarPrioridad } from './prioridad'
 import { FPS } from '@/lib/video/tipos'
 
@@ -15,10 +15,10 @@ export type OpcionesGrabar = { salida: string; portada: string; segundoPortada: 
 
 export function grabarVideo(url: string, o: OpcionesGrabar): Promise<{ duracion: number }> {
   return conNavegador(async (b) => {
-    const ctx = await b.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 })
+    const { ctx, page } = await nuevaPagina(b, { width: 1080, height: 1920 })
     const temporal = `${o.salida}.${process.pid}.tmp.mp4`
+    let proceso: ChildProcess | undefined
     try {
-      const page = await ctx.newPage()
       const res = await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 })
       if (!res?.ok()) throw new Error(`El video respondió ${res?.status() ?? 'sin respuesta'}`)
       if (new URL(page.url()).pathname !== new URL(url).pathname) throw new Error('El video se redirigió a otra página (¿firma vencida?)')
@@ -48,6 +48,7 @@ export function grabarVideo(url: string, o: OpcionesGrabar): Promise<{ duracion:
         '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', ...fundido,
         '-movflags', '+faststart', '-f', 'mp4', temporal,
       ], { stdio: ['pipe', 'ignore', 'pipe'] })
+      proceso = ff
       bajarPrioridad(ff.pid)
       let error = ''
       ff.stderr.on('data', (x) => { error = (error + x).slice(-2000) })
@@ -68,8 +69,10 @@ export function grabarVideo(url: string, o: OpcionesGrabar): Promise<{ duracion:
       await rename(temporal, o.salida)
       return { duracion: meta.dur }
     } finally {
+      // Si se cortó en medio (por ejemplo, se cayó el navegador), ffmpeg no se queda esperando cuadros
+      if (proceso && proceso.exitCode === null) proceso.kill('SIGKILL')
       await rm(temporal, { force: true }).catch(() => {})
-      await ctx.close()
+      await cerrarContexto(b, ctx)
     }
   })
 }

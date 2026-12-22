@@ -1,7 +1,7 @@
 import 'server-only'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { conNavegador } from './navegador'
+import { cerrarContexto, conNavegador, nuevaPagina } from './navegador'
 import { bajarPrioridad } from './prioridad'
 
 // Herramientas del motor para los videos propios: leer un video (ffprobe), correr ffmpeg con avance,
@@ -86,9 +86,8 @@ export type CapaCapturada = { id: string; archivo: string; x: number; y: number 
  */
 export function capturarCapas(url: string, carpeta: string): Promise<CapaCapturada[]> {
   return conNavegador(async (b) => {
-    const ctx = await b.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 })
+    const { ctx, page } = await nuevaPagina(b, { width: 1080, height: 1920 })
     try {
-      const page = await ctx.newPage()
       const res = await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 })
       if (!res?.ok()) throw new Error(`Las capas respondieron ${res?.status() ?? 'sin respuesta'}`)
       if (new URL(page.url()).pathname !== new URL(url).pathname) throw new Error('Las capas se redirigieron a otra página (¿firma vencida?)')
@@ -118,7 +117,7 @@ export function capturarCapas(url: string, carpeta: string): Promise<CapaCaptura
       }
       return r
     } finally {
-      await ctx.close()
+      await cerrarContexto(b, ctx)
     }
   })
 }

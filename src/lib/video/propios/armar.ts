@@ -3,7 +3,7 @@ import { copyFile, mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { and, desc, eq } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
-import { encolarExportacion } from '@/lib/piezas/exportar'
+import { avanzar, encolarExportacion } from '@/lib/piezas/exportar'
 import { rutaSegura, urlMedia } from '@/lib/media'
 import { firmaDeRuta, rutaCanonica } from '@/lib/render/firma'
 import { grabarVideo } from '@/lib/render/video'
@@ -96,7 +96,7 @@ export async function ejecutarVideoPropio(exp: typeof exportaciones.$inferSelect
   if (rev.bloquean.length) throw new Error(rev.bloquean[0])
   const fv = FORMATOS_VIDEO[formato]
   const c = d.contenido
-  const avance = (n: number) => void db.update(exportaciones).set({ avance: Math.round(n) }).where(eq(exportaciones.id, exp.id))
+  const avance = (n: number) => avanzar(exp.id, Math.round(n))
   const carpeta = `piezas/${exp.id}`
   const video = `${carpeta}/${formato}.mp4`, portada = `${carpeta}/${formato}-portada.jpg`
   const destino = rutaSegura(video), destinoPortada = rutaSegura(portada), tmp = rutaSegura(`tmp/armar-${exp.id}`)

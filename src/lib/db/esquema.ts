@@ -205,6 +205,8 @@ export const exportaciones = pgTable('exportaciones', {
   huella: text('huella'),
   // null = imágenes (placas JPEG); si no, el video que se armó: reel, historiaVideo o videoFeed
   formato: text('formato'),
+  // Cuántas veces se empezó a armar: al reiniciarse el servidor se retoma sola, hasta 3 veces (ver render/reintento)
+  intentos: integer('intentos').notNull().default(0),
   creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
   terminadoEn: timestamp('terminado_en', { withTimezone: true }),
 })

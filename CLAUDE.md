@@ -917,6 +917,29 @@ Poner contador visible y corte automático al llegar al tope.
   - Pruebas: 10 de reglas (`cualidades/__tests__/cualidades.test.ts`) y una de punta a punta (57 de 57) contra un servidor que imita la API
     (búsqueda pausada que sigue sola, fuente inventada, promesa de salud, sinónimos, confirmar fuentes, elegir, a mano, falla y reintento, gasto,
     todas las plantillas, la promo y celular). **La búsqueda real con Haiku se prueba en producción** (acá no hay clave).
+- **Reintento del navegador, hecho el 22/12/2026** (Lucas: la publicación «Catálogo Carilo · imagen» falló con «browserType.launch: Target
+  page, context or browser has been closed»; causa: Dokploy reinició la plataforma al instalar una versión nueva justo mientras armaba las
+  imágenes, y a Meta no había llegado nada). Aprobó «Programalo así»:
+  - **Si Chromium se cae** (reinicio o falta de memoria) en medio de una exportación (exportar, publicar o armar videos), se vuelve a abrir y se
+    reintenta la pieza hasta 2 veces, a los 30 s (`REINTENTOS_NAVEGADOR`, `ESPERA_REINTENTO_MS` en `src/lib/render/reintento.ts`, puro y con
+    pruebas). Lo demás (placa que no carga, 500) no se reintenta. Si falla igual, el error en castellano («Se cerró el navegador que arma las
+    imágenes (el servidor se reinició o se quedó sin memoria), también en los 2 reintentos»); el aviso de la publicación sale solo entonces.
+  - **Al apagarse** (SIGTERM/SIGINT, `src/lib/apagado.ts`): lo que se estaba armando vuelve a «en cola» (`dejarParaElServidorNuevo`), la
+    publicación no empieza ni sigue con el destino siguiente y no se revisan vencidas. Al arrancar, `recuperarExportaciones` retoma las de los
+    últimos 15 min que se empezaron menos de 3 veces (columna `exportaciones.intentos`, migración 0030; así una pieza que tumba el servidor no lo
+    hace reiniciar sin fin) y marca las demás «Se interrumpió porque se reinició el servidor». Una publicación que quedó «publicando» sin nada
+    mandado a Meta sigue enseguida (`recuperarAlArrancar`), sin esperar los 5 min de un reintento. Nunca sale dos veces.
+  - **Nada queda trabado** (`src/lib/render/navegador.ts`): abrir Chromium tiene 60 s de límite (antes 3 min); abrir contexto o página y cerrar
+    (que en Playwright no tienen límite) cortan a los 20 s (`aTiempo`, `nuevaPagina`, `cerrarContexto`); si el navegador se cae en medio, el turno
+    se corta enseguida. Un Chromium trabado se mata por su número de proceso (lo anota el guion de `nice`, `pidDeChromium`, comprobando que sea un
+    Chromium) y el próximo render abre otro; un navegador viejo que termina de cerrarse no hace olvidar al nuevo; uno muerto no se reusa. Esperar
+    fuentes y fotos tiene tope de 20 s. En los videos, si se corta, ffmpeg se mata (antes quedaba esperando cuadros para siempre).
+  - Arreglado de paso: el avance de las exportaciones y de Mis videos no se guardaba (Drizzle no manda el pedido con `void` solo): la barra quedaba
+    en 5 % hasta el final. Ahora `avanzar()` con `.catch`, y solo mientras corre.
+  - Pruebas: 4 de reglas (`render/__tests__/reintento.test.ts`) y una de punta a punta (26 de 26, dos veces seguidas) contra un Meta de prueba:
+    publicar «Ahora» y apagar el servidor con SIGTERM mientras arma (retoma sola y publica los 12 destinos una sola vez), matar Chromium en medio
+    (reintenta y termina), matarlo siempre (error en castellano a los ~62 s) y el arranque con exportaciones viejas o con 3 intentos. Un reel real
+    se arma bien y, matando Chromium en medio, se reintenta sin dejar ffmpeg colgado.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
