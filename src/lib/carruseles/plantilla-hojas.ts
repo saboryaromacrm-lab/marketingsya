@@ -8,10 +8,11 @@ import { partirWeb } from '@/lib/configuracion-tipos'
 import { bloqueEnlace } from '@/lib/piezas/enlace'
 import { cssTitulos, type Tema } from '@/lib/disenos/reglas'
 import { el } from '@/lib/disenos/libre-reglas'
-import { comienzoComun, fraseGrande, lineaChica, lineaTrio, nombreCorto, renglones, sinComienzo, tituloTrio } from './textos'
+import { comienzoComun, fraseGrande, lineaPieza, lineaTrio, nombreCorto, renglones, sinComienzo, tituloTrio } from './textos'
 import type { DatosHojas, Id, PlacaHojas, ProductoNutri } from './tipos'
 import type { ContextoPlaca, PrecioPieza, ProductoPieza } from './plantillas'
 import { renglonDetalle } from './mecanica'
+import { altoPastillas, pastillasHtml } from '@/lib/piezas/pastillas'
 
 // Colores de la marca y los dos del fondo (el fondo y las hojas: los cambia la perilla «Fondo»)
 export const V = { oscuro: '#0b3b2e', verde: '#137a52', oliva: '#6E9A35', naranja: '#ff8f00', gris: '#3e564c' }
@@ -151,10 +152,13 @@ function uno(ctx: ContextoPlaca, d: DatosHojas, placa: PlacaHojas, k: number, r:
     const x = renglones(fraseDe(placa, p), 3)
     return x.length === 3 ? x : x.length === 2 ? [x[0], x[1], ''] : ['', x[0] ?? '', '']
   })()
-  const linea = it?.linea ?? (p ? lineaChica(p) : '')
+  const linea = it?.linea ?? (p ? lineaPieza(p) : '')
   // Con renglón abajo de la pastilla (lo que sale cada uno o el medio de pago), nombre y precio suben un poco: así no tocan el logo
   const precio = d.conPrecio && it ? ctx.precio(it) : null
   const sube = renglonDetalle(precio) ? 50 : 0
+  // Las cualidades elegidas van arriba del nombre: el nombre y la línea suben lo que ocupan
+  const opPas = { tam: 26, ancho: 520, alinear: alinear as 'left' | 'right', estilo: 'margin-bottom: 12px;' }
+  const subeTexto = sube + (altoPastillas(p?.pastillas ?? [], opPas) ? altoPastillas(p?.pastillas ?? [], opPas) + 12 : 0)
   // Cada renglón de la frase se achica también hasta no tapar el producto (frases largas: «rico y sano»)
   const fila = (t: string, tam: number, min: number, color = '', clave = '') => (t ? `<div class="una"${el(clave)} ${aj(min)} data-evitar="#foto-uno" data-evitar-min="${Math.round(min * 0.8)}" style="max-width: ${p?.granel ? 540 : 600}px; font-size: ${T.t(tam)}px;${color ? ` color: ${color};` : ''}">${e(t)}</div>` : '')
   return `${ramas(1350, T, r)}
@@ -165,8 +169,8 @@ function uno(ctx: ContextoPlaca, d: DatosHojas, placa: PlacaHojas, k: number, r:
   <div${el('frase')} style="position: absolute; top: 210px; ${lado} width: 600px; ${TIT} display: flex; flex-direction: column; align-items: ${derecha ? 'flex-start' : 'flex-end'};">
     ${fila(a, 118, 60, '', 'frase-1')}${fila(b, 190, 90, V.naranja, 'frase-2')}${fila(c, 110, 56, '', 'frase-3')}
   </div>
-  <div style="position: absolute; top: ${d.conPrecio ? 900 - sube : 1000}px; ${lado} width: 520px;">
-    <div${el('nombre')} ${aj(26, 2)} data-evitar="#foto-uno" data-evitar-min="24" style="font-weight: 800; font-size: 36px; line-height: 1.15; text-align: ${alinear};">${e(renglones(nombreUno(it, p), 2).join(' '))}</div>
+  <div style="position: absolute; top: ${(d.conPrecio ? 900 : 1000) - subeTexto}px; ${lado} width: 520px;">
+    ${pastillasHtml(p?.pastillas, opPas)}<div${el('nombre')} ${aj(26, 2)} data-evitar="#foto-uno" data-evitar-min="24" style="font-weight: 800; font-size: 36px; line-height: 1.15; text-align: ${alinear};">${e(renglones(nombreUno(it, p), 2).join(' '))}</div>
     ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="margin-top: 6px; font-weight: 700; font-size: 30px; color: ${V.verde}; text-align: ${alinear};">${e(linea)}</div>` : ''}
   </div>
   ${d.conPrecio && it ? `<div${el('precio')} style="position: absolute; top: ${1040 - sube}px; ${lado}">${pastillaPrecio(precio, 76, T)}</div>` : ''}
@@ -178,13 +182,16 @@ function trio(ctx: ContextoPlaca, d: DatosHojas, placa: PlacaHojas, r: () => num
   const { titulo, linea, nombres, ps } = nombresTrio(placa, ctx)
   const cuantos = placa.productos.length
   const ancho = cuantos === 1 ? 560 : cuantos === 2 ? 440 : 330
-  const alto = cuantos === 1 ? 560 : 500
+  // Con cualidades elegidas va la primera de cada producto abajo del nombre: las fotos se achican lo que ocupa
+  const conPastillas = ps.some((p) => p?.pastillas?.length)
+  const alto = (cuantos === 1 ? 560 : 500) - (conPastillas ? 56 : 0)
   return `${ramas(1350, T, r)}
   <div style="position: absolute; left: 80px; top: 200px; width: 920px;">${lineasTitulo(titulo, T.t(120), 64, 920)}</div>
   <div style="position: absolute; left: 40px; right: 40px; top: 430px; display: flex; justify-content: ${cuantos === 3 ? 'space-between' : 'center'}; gap: 40px;">
     ${placa.productos.map((it, i) => `<div${el(`producto-${i + 1}`)} style="width: ${ancho}px; display: flex; flex-direction: column; align-items: center; text-align: center;">
       <div style="position: relative; width: ${ancho + 10}px; height: ${alto}px;">${foto(ps[i], 'left: 0; top: 0; width: 100%; height: 100%;', 0, '', `foto-${i + 1}`)}</div>
       <div${el(`nombre-${i + 1}`)} ${aj(22, 2)} style="width: 100%; margin-top: 8px; font-weight: 900; font-size: 33px; line-height: 1.05; min-height: 70px;">${e(renglones(nombres[i], 2).join(' '))}</div>
+      ${conPastillas ? `<div style="height: 44px; margin-top: 10px;">${pastillasHtml(ps[i]?.pastillas, { tam: 24, max: 1, ancho, alinear: 'center', clave: `pastillas-${i + 1}` })}</div>` : ''}
       ${d.conPrecio ? `<div${el(`precio-${i + 1}`)} style="margin-top: 14px;">${pastillaPrecio(ctx.precio(it), 44, T, false)}</div>` : ''}
     </div>`).join('')}
   </div>
@@ -251,9 +258,13 @@ export function historiaHojas(ctx: ContextoPlaca): string {
     // Con renglón abajo de la pastilla, el precio sube y la foto se achica un poco: así no tocan el logo del pie
     const precio = d.conPrecio && it ? ctx.precio(it) : null
     const sube = renglonDetalle(precio) ? 60 : 0
+    // Con cualidades, van abajo de la foto (que se achica) y arriba del precio
+    const pas = p?.pastillas?.length ? 130 : 0
+    const fin = 870 - sube / 2 + 760 - sube - pas
     cuerpo = `${cartel(renglones(fraseDe(placa, p), 3).join(' '), T, 'frase')}
   <div${el('nombre')} ${aj(56, 2)} style="position: absolute; left: 60px; right: 60px; top: 650px; text-align: center; font-family: Fraunces, Georgia, serif; font-style: italic; font-weight: 800; font-size: 100px; line-height: 1.05; color: ${V.verde};">${e(renglones(nombreUno(it, p), 2).join(' '))}</div>
-  ${foto(p, `left: ${160 + sube / 2}px; top: ${870 - sube / 2}px; width: ${760 - sube}px; height: ${760 - sube}px;`, Math.round(r() * 10 - 5))}
+  ${foto(p, `left: ${160 + (sube + pas) / 2}px; top: ${870 - sube / 2}px; width: ${760 - sube - pas}px; height: ${760 - sube - pas}px;`, Math.round(r() * 10 - 5))}
+  ${pas ? pastillasHtml(p?.pastillas, { tam: 32, ancho: 960, alinear: 'center', estilo: `position: absolute; left: 60px; right: 60px; top: ${fin + 14}px; margin: 0 auto;` }) : ''}
   ${d.conPrecio && it ? `<div style="position: absolute; left: 0; right: 0; top: ${1580 - sube}px; text-align: center;"><div${el('precio')} style="display: inline-block;">${pastillaPrecio(precio, 86, T)}</div></div>` : ''}`
   } else {
     const { titulo, linea, nombres, ps } = nombresTrio(placa, ctx)
@@ -263,6 +274,7 @@ export function historiaHojas(ctx: ContextoPlaca): string {
       <div style="position: relative; flex: none; width: 340px; height: 300px;">${foto(ps[i], 'left: 0; top: 0; width: 100%; height: 100%;', 0, '', `foto-${i + 1}`)}</div>
       <div style="display: flex; flex-direction: column; gap: 18px; align-items: flex-start; min-width: 0;">
         <div${el(`nombre-${i + 1}`)} ${aj(30, 2)} style="font-weight: 900; font-size: 50px; line-height: 1.05;">${e(renglones(nombres[i], 2).join(' '))}</div>
+        ${pastillasHtml(ps[i]?.pastillas, { tam: 26, max: 1, clave: `pastillas-${i + 1}` })}
         ${d.conPrecio ? `<div${el(`precio-${i + 1}`)}>${pastillaPrecio(ctx.precio(it), 56, T)}</div>` : ''}
       </div>
     </div>`).join('')}

@@ -20,6 +20,8 @@ import { ElegirDiseno, formaElegida } from '../../creacion/disenos/ElegirDiseno'
 import { formaSinVideo } from '@/lib/disenos/reglas'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
 import { CuadroEnlace } from '@/app/(panel)/creacion/enlace/CuadroEnlace'
+import { CuadroCualidades } from '@/app/(panel)/creacion/cualidades/CuadroCualidades'
+import type { VistaCualidades } from '@/app/(panel)/creacion/cualidades/acciones'
 import type { VistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 
 type PlacaVista = { formato: 'historia' | 'feed' | 'uno'; pagina: number; paginas: number; ruta: string }
@@ -40,6 +42,7 @@ type Props = {
   ia: DisponibilidadIA
   musica: Tema[]
   diseno: DisenoDePieza | null
+  cualidades: VistaCualidades
 }
 
 const FORMATOS = [
@@ -87,7 +90,7 @@ function revisar(d: DatosEditor, info: Record<number, InfoProducto>, erpSinFoto:
   return { bloquean, avisos }
 }
 
-export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, erpFaltantes, erpSinFoto, descuentoInicial, contacto: contactoInicial, enlace, hashtags, ia, musica, diseno }: Props) {
+export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, erpFaltantes, erpSinFoto, descuentoInicial, contacto: contactoInicial, enlace, hashtags, ia, musica, diseno, cualidades }: Props) {
   const [datos, setDatos] = useState(inicial)
   // El contacto de la pieza, con su link (cambia desde el cuadro «Link de la pieza»)
   const [contacto, setContacto] = useState(contactoInicial)
@@ -366,6 +369,7 @@ export function EditorPromo({ id, inicial, infoInicial, placasIniciales, listas,
               }}
             />
           ))}
+          {datos.filas.length > 0 && <CuadroCualidades productoIds={[...presentes]} inicial={cualidades} alCambiar={() => setVersion((x) => x + 1)} />}
           {datos.filas.length > 0 && (
             <CuadroEnlace tipo="promo" id={id} inicial={enlace} productoIds={[...presentes]} antes={guardarYa} alCambiar={(v) => {
               setContacto(v.contacto)

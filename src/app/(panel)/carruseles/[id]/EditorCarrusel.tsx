@@ -15,7 +15,7 @@ import { ElegirDiseno, formaElegida } from '../../creacion/disenos/ElegirDiseno'
 import type { DisenoDePieza } from '@/lib/disenos/datos'
 import { FORMATOS_VIDEO, sinVideos, videosDe, type FormatoVideo } from '@/lib/video/tipos'
 import { pesosPromo, precioPromo } from '@/lib/promos/calculo'
-import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaChica, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, textosGrupo, tituloTrio } from '@/lib/carruseles/textos'
+import { comienzoComun, etiquetaDeCategoria, fraseGrande, fraseSugerida, lineaPieza, lineaTrio, nombreCorto, nombreEnPlaca, sinComienzo, textoIngrediente, textosGrupo, tituloTrio } from '@/lib/carruseles/textos'
 import { posteoCarrusel } from '@/lib/carruseles/posteo'
 import { cambiarUna, conDetalles, detallesDe, esUna, muestraPrecios, productosParaUna, productoUna, tieneOfertas, type DetalleProducto } from '@/lib/carruseles/tipos'
 import { muestraPrecio, tituloUnaAuto } from '@/lib/carruseles/una'
@@ -27,12 +27,14 @@ import { borrarCarrusel, duplicarCarrusel, exportarCarrusel, guardarCarrusel, in
 import { imagenMini } from '@/lib/miniaturas'
 import { precioMecanica } from '@/lib/carruseles/mecanica'
 import { CuadroEnlace } from '@/app/(panel)/creacion/enlace/CuadroEnlace'
+import { CuadroCualidades } from '@/app/(panel)/creacion/cualidades/CuadroCualidades'
+import type { VistaCualidades } from '@/app/(panel)/creacion/cualidades/acciones'
 import type { VistaEnlace } from '@/app/(panel)/creacion/enlace/acciones'
 
 type Form = { titulo: string; estilo: EstiloCarrusel; listaId: number; datos: DatosCarrusel; textoPosteo: string | null; formatos: FormatosCarrusel; animacion: AnimacionPieza }
 type PlacaVista = { numero: number; nombre: string; ruta: string }
 type Info = Record<number, InfoCarrusel>
-type Props = { id: number; inicial: Form; infoInicial: Info; placasIniciales: PlacaVista[]; listas: { id: number; nombre: string }[]; exportacionInicial: Exportacion; elegidos: number; contacto: ContactoTexto; enlace: VistaEnlace; hashtags: string[]; ia: DisponibilidadIA; musica: Tema[]; diseno: DisenoDePieza | null }
+type Props = { id: number; inicial: Form; infoInicial: Info; placasIniciales: PlacaVista[]; listas: { id: number; nombre: string }[]; exportacionInicial: Exportacion; elegidos: number; contacto: ContactoTexto; enlace: VistaEnlace; hashtags: string[]; ia: DisponibilidadIA; musica: Tema[]; diseno: DisenoDePieza | null; cualidades: VistaCualidades }
 type Ruta = (string | number)[]
 
 /** Copia con un cambio en la ruta indicada (sin tocar el original). */
@@ -107,7 +109,7 @@ function revisar(f: Form, info: Info, forma: string | null): { bloquean: string[
   return { bloquean, avisos }
 }
 
-export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, contacto: contactoInicial, enlace, hashtags, ia, musica, diseno }: Props) {
+export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, listas, exportacionInicial, elegidos, contacto: contactoInicial, enlace, hashtags, ia, musica, diseno, cualidades }: Props) {
   const [form, setForm] = useState(inicial)
   // El contacto de la pieza, con su link (cambia desde el cuadro «Link de la pieza»)
   const [contacto, setContacto] = useState(contactoInicial)
@@ -383,6 +385,8 @@ export function EditorCarrusel({ id, inicial, infoInicial, placasIniciales, list
               <PanelPlaca key={`${form.estilo}-${placa.clave}`} form={form} info={info} clave={placa.clave} set={set} elegir={elegirProducto} irA={setElegida} indice={indice} forma={forma} />
             </div>
           )}
+          {/* Las pastillas de cualidades van en todos los estilos menos Recetas (que tiene sus propios sellos) */}
+          {form.estilo !== 'recetas' && ids.length > 0 && <CuadroCualidades productoIds={ids} inicial={cualidades} alCambiar={() => setVersion((x) => x + 1)} />}
           <CuadroEnlace tipo="carrusel" id={id} inicial={enlace} productoIds={ids} antes={guardarYa} alCambiar={(v) => {
             setContacto(v.contacto)
             if (v.textoPosteo !== undefined) setForm((f) => (f.textoPosteo === v.textoPosteo ? f : { ...f, textoPosteo: v.textoPosteo ?? null }))
@@ -696,7 +700,7 @@ function PanelPlaca({ form, info, clave, set, elegir, irA, indice, forma }: { fo
       <>
         <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir(['productos', k, 'id'], pid)} />
         <Campo rotulo="Nombre en la placa" valor={it.nombre} placeholder={p ? nombreEnPlaca(p) : ''} alCambiar={(v) => set(['productos', k, 'nombre'], v || null)} ayuda={`${corte} Vacío: sale solo del nombre para piezas.`} max={60} />
-        <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set(['productos', k, 'linea'], v || null)} max={50} />
+        <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaPieza(p) : ''} alCambiar={(v) => set(['productos', k, 'linea'], v || null)} max={50} />
         <PrecioProducto it={it} p={p} ruta={['productos', k]} set={set} textoPrecio="Precio NutriOferta" />
         <Campo rotulo="Frase" valor={it.frase} area placeholder={p?.frase || fraseSugerida(p?.categoria)} alCambiar={(v) => set(['productos', k, 'frase'], v || null)} ayuda="Queda guardada en el producto para la próxima." ia={{ campo: 'frase', contexto: `placa NutriOfertas del producto ${p?.nombre ?? ''}` }} />
         {botones(k, 'Sacar esta placa')}
@@ -848,7 +852,7 @@ function PanelHojas({ form, info, clave, set, elegir, irA, indice }: { form: For
           ayuda={`3 renglones con «/»: el del medio va enorme y en naranja. Queda guardada en el producto para la próxima.`}
           ia={{ campo: 'fraseGrande', contexto: `placa de títulos enormes del producto ${p?.nombre ?? ''}` }} />
         <Campo rotulo="Nombre" valor={it.nombre} placeholder={p ? nombreCorto(p) : ''} alCambiar={(v) => set([...ruta, 'productos', 0, 'nombre'], v || null)} ayuda="Vacío: sale solo del nombre para piezas." max={60} />
-        <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set([...ruta, 'productos', 0, 'linea'], v || null)} max={50} />
+        <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaPieza(p) : ''} alCambiar={(v) => set([...ruta, 'productos', 0, 'linea'], v || null)} max={50} />
         {d.conPrecio && <PrecioProducto it={it} p={p} ruta={[...ruta, 'productos', 0]} set={set} />}
         {acciones}
       </>
@@ -936,7 +940,7 @@ function PanelUna({ form, info, set, elegir, forma }: { form: Form; info: Info; 
         ia={{ campo: form.estilo === 'hojas' ? 'fraseGrande' : 'titulo', contexto: `imagen de un solo producto (${p?.nombre ?? ''})${form.estilo === 'hojas' ? ' con títulos enormes' : ''}` }} />
       <Producto id={it.id} info={info} listaId={form.listaId} alElegir={(pid) => elegir([...ruta, 'id'], pid)} />
       <Campo rotulo="Nombre" valor={it.nombre} placeholder={p ? nombreCorto(p) : ''} alCambiar={(v) => set([...ruta, 'nombre'], v || null)} ayuda="Vacío: sale solo del nombre para piezas." max={60} />
-      <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaChica(p) : ''} alCambiar={(v) => set([...ruta, 'linea'], v || null)} max={50} />
+      <Campo rotulo="Línea chica" valor={it.linea} placeholder={p ? lineaPieza(p) : ''} alCambiar={(v) => set([...ruta, 'linea'], v || null)} max={50} />
       {muestraPrecio(form.estilo, form.datos) ? <PrecioProducto it={it} p={p} ruta={ruta} set={set} /> : <p className="texto-chico">Sin precio: {form.estilo === 'hojas' ? 'prendé «Con precio» a la izquierda' : 'tildá «Con precio» a la izquierda'} para mostrarlo (con la oferta del ERP si tiene).</p>}
       <p className="texto-chico">Abajo van siempre la tienda (o el link de la oferta), el WhatsApp y el Instagram.</p>
     </>

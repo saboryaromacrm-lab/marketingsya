@@ -6,7 +6,7 @@
 import { ajustar as aj, escaparHtml as e } from '@/lib/piezas/html'
 import { enlaceResaltado } from '@/lib/piezas/enlace'
 import { formaDe } from '@/lib/disenos/reglas'
-import { lineaChica, nombreCorto, renglones } from './textos'
+import { lineaPieza, nombreCorto, renglones } from './textos'
 import { productoUna, type DatosLanzamiento, type ProductoNutri } from './tipos'
 import { cabeza as cabezaPapel, foto as fotoForma, FRAUNCES, pie as finalPapel, SOMBRA, type ContextoPlaca, type PrecioPieza } from './plantillas'
 import { azar, cabeza, final, foto, pastillaPrecio, prod, ramas, TIT, V } from './plantilla-hojas'
@@ -14,6 +14,7 @@ import { CURSIVA, FONDO as FONDO_DURAZNO, HOJAS as HOJAS_DURAZNO, interiorDescue
 import { renglonDetalle } from './mecanica'
 import { etiquetaLanzamiento, muestraPrecio, tituloUna } from './una'
 import { el } from '@/lib/disenos/libre-reglas'
+import { altoPastillas, pastillasHtml } from '@/lib/piezas/pastillas'
 
 export type AltoUna = 1350 | 1920
 
@@ -35,9 +36,15 @@ const bloqueAbajo = (alto: AltoUna, contenido: string, alinear: 'left' | 'center
   `<div style="position: absolute; left: 70px; right: 70px; bottom: ${alto - CONTACTO[alto] + 26}px; display: flex; flex-direction: column; align-items: ${alinear === 'center' ? 'center' : 'flex-start'}; text-align: ${alinear}; gap: 8px;">${contenido}</div>`
 
 /** Alto aproximado de lo de abajo (nombre, línea y precio), para que la foto termine antes y nunca los tape. */
-export function altoBloque(o: { nombre: string; fs: number; letra: number; linea: boolean; lineaFs: number; precio: number; detalle: boolean }): number {
+export function altoBloque(o: { nombre: string; fs: number; letra: number; linea: boolean; lineaFs: number; precio: number; detalle: boolean; pastillas?: number }): number {
   const renglonesNombre = o.nombre.length * o.fs * o.letra > 940 ? 2 : 1
-  return renglonesNombre * o.fs * 1.05 + (o.linea ? 8 + o.lineaFs * 1.3 : 0) + (o.precio ? 20 + o.precio * 1.2 + (o.detalle ? 50 : 0) : 0)
+  return (o.pastillas ? o.pastillas + 14 : 0) + renglonesNombre * o.fs * 1.05 + (o.linea ? 8 + o.lineaFs * 1.3 : 0) + (o.precio ? 20 + o.precio * 1.2 + (o.detalle ? 50 : 0) : 0)
+}
+
+/** Las cualidades que eligió Lucas, arriba del nombre (en la historia, un poco más grandes). */
+const pastillasUna = (p: { pastillas?: string[] } | undefined, largo: boolean, alinear: 'left' | 'center' = 'left') => {
+  const o = { tam: largo ? 32 : 28, ancho: 940, alinear, estilo: 'margin-bottom: 6px;' } as const
+  return { html: pastillasHtml(p?.pastillas, o), alto: altoPastillas(p?.pastillas ?? [], o) }
 }
 
 /** Lugar y tamaño de la foto: entre lo de arriba (desde «arriba») y lo de abajo, lo más grande posible hasta «max». */
@@ -68,9 +75,10 @@ function hojasUna(ctx: ContextoPlaca, alto: AltoUna): string {
     return x.length === 3 ? x : x.length === 2 ? [x[0], x[1], ''] : ['', x[0] ?? '', '']
   })()
   const fila = (t: string, tam: number, min: number, color = '', clave = '') => (t ? `<div class="una"${el(clave)} ${aj(min)} data-evitar="#foto-una" data-evitar-min="${Math.round(min * 0.8)}" style="max-width: 940px; font-size: ${T.t(tam)}px;${color ? ` color: ${color};` : ''}">${e(t)}</div>` : '')
-  const linea = it?.linea ?? (p ? lineaChica(p) : '')
+  const linea = it?.linea ?? (p ? lineaPieza(p) : '')
   const nombre = it?.nombre || (p ? nombreCorto(p) : 'Producto')
-  const bloque = altoBloque({ nombre, fs: largo ? 64 : 54, letra: 0.58, linea: !!linea, lineaFs: largo ? 34 : 30, precio: conPrecio && it ? T.p(largo ? 104 : 88) : 0, detalle: !!renglonDetalle(precio) })
+  const pas = pastillasUna(p, largo)
+  const bloque = altoBloque({ nombre, fs: largo ? 64 : 54, letra: 0.58, linea: !!linea, lineaFs: largo ? 34 : 30, precio: conPrecio && it ? T.p(largo ? 104 : 88) : 0, detalle: !!renglonDetalle(precio), pastillas: pas.alto })
   const { top: fotoTop, tam } = lugarFoto(alto, bloque, largo ? { arriba: 600, minimo: 600, max: 860, tope: 520 } : { arriba: 400, minimo: 440, max: 600, tope: 340 })
   return `${cabeza(alto, T)}<div class="placa">${ramas(alto, T, r)}
   ${logoHorizontal(`right: 64px; top: ${largo ? 80 : 56}px;`, largo ? 300 : 250)}
@@ -78,7 +86,7 @@ function hojasUna(ctx: ContextoPlaca, alto: AltoUna): string {
   <div${el('frase')} style="position: absolute; left: 70px; top: ${largo ? 220 : 130}px; ${TIT} display: flex; flex-direction: column; align-items: flex-start;">
     ${fila(a, largo ? 120 : 96, 52, '', 'frase-1')}${fila(b, largo ? 210 : 168, 80, V.naranja, 'frase-2')}${fila(c, largo ? 120 : 96, 48, '', 'frase-3')}
   </div>
-  ${bloqueAbajo(alto, `<div${el('nombre')} ${aj(30, 2)} data-evitar="#foto-una" data-evitar-min="28" style="max-width: 940px; font-weight: 1000; font-size: ${largo ? 64 : 54}px; line-height: 1.02;">${e(renglones(nombre, 2).join(' '))}</div>
+  ${bloqueAbajo(alto, `${pas.html}<div${el('nombre')} ${aj(30, 2)} data-evitar="#foto-una" data-evitar-min="28" style="max-width: 940px; font-weight: 1000; font-size: ${largo ? 64 : 54}px; line-height: 1.02;">${e(renglones(nombre, 2).join(' '))}</div>
     ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="max-width: 940px; font-weight: 800; font-size: ${largo ? 34 : 30}px; color: ${V.verde};">${e(linea)}</div>` : ''}
     ${conPrecio && it ? `<div${el('precio')} style="margin-top: 12px; max-width: 940px;">${pastillaPrecio(precio, largo ? 104 : 88, T)}</div>` : ''}`)}
   ${contacto(ctx, alto, { fondo: V.oscuro, color: '#fff', borde: `4px solid ${V.naranja}`, pie: V.oscuro })}
@@ -99,9 +107,10 @@ function nutriUna(ctx: ContextoPlaca, alto: AltoUna): string {
   const desc = it && !it.precioFijo && (it.descuento ?? 0) > 0 ? it.descuento! : 0
   const tamSello = largo ? 220 : 180
   const interior = precio?.sello ? interiorMecanica(precio.sello, tamSello) : desc ? interiorDescuento(desc, tamSello) : interiorTexto(T.texto('selloOferta'), tamSello)
-  const linea = it?.linea ?? (p ? lineaChica(p) : '')
+  const linea = it?.linea ?? (p ? lineaPieza(p) : '')
   const nombre = it?.nombre || (p ? nombreCorto(p) : 'Producto')
-  const bloque = altoBloque({ nombre, fs: T.t(largo ? 76 : 62), letra: 0.46, linea: !!linea, lineaFs: largo ? 34 : 30, precio: T.p(largo ? 110 : 90), detalle: !!renglonDetalle(precio) })
+  const pas = pastillasUna(p, largo)
+  const bloque = altoBloque({ nombre, fs: T.t(largo ? 76 : 62), letra: 0.46, linea: !!linea, lineaFs: largo ? 34 : 30, precio: T.p(largo ? 110 : 90), detalle: !!renglonDetalle(precio), pastillas: pas.alto })
   const { top: fotoTop, tam } = lugarFoto(alto, bloque, largo ? { arriba: 520, minimo: 600, max: 760, tope: 480 } : { arriba: 330, minimo: 440, max: 560, tope: 300 })
   return `${cabeza(alto, T, FONDO_DURAZNO)}<div class="placa">${ramas(alto, T, r, HOJAS_DURAZNO, false)}
   ${logoHorizontal(`left: 70px; top: ${largo ? 80 : 56}px;`, largo ? 290 : 240)}
@@ -111,7 +120,7 @@ function nutriUna(ctx: ContextoPlaca, alto: AltoUna): string {
   </div>
   ${foto(p, `left: ${(1080 - tam) / 2 + 60}px; top: ${fotoTop}px; width: ${tam}px; height: ${tam}px;`, Math.round(r() * 8 - 4), 'foto-una')}
   ${sello(T, interior, `right: ${largo ? 90 : 80}px; top: ${fotoTop - 30}px;`, tamSello, 8, V.oscuro)}
-  ${bloqueAbajo(alto, `<div${el('nombre')} ${aj(32, 2)} data-evitar="#foto-una" data-evitar-min="30" style="${TIT} max-width: 940px; font-size: ${T.t(largo ? 76 : 62)}px; line-height: 0.95;">${e(renglones(nombre, 2).join(' '))}</div>
+  ${bloqueAbajo(alto, `${pas.html}<div${el('nombre')} ${aj(32, 2)} data-evitar="#foto-una" data-evitar-min="30" style="${TIT} max-width: 940px; font-size: ${T.t(largo ? 76 : 62)}px; line-height: 0.95;">${e(renglones(nombre, 2).join(' '))}</div>
     ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="max-width: 940px; font-size: ${largo ? 34 : 30}px; font-weight: 800; color: ${V.verde};">${e(linea)}</div>` : ''}
     <div${el('precio')} style="margin-top: 12px; max-width: 940px;">${precioGrande(precio, largo ? 110 : 90, T, false)}</div>`)}
   ${contacto(ctx, alto, { fondo: V.oscuro, color: '#fff', borde: `4px solid ${V.naranja}`, pie: V.oscuro })}
@@ -131,9 +140,10 @@ function lanzamientoUna(ctx: ContextoPlaca, alto: AltoUna): string {
   const conPrecio = muestraPrecio('lanzamiento', d) && !!it
   const precio = precioDe(ctx, it)
   const lineas = renglones(tituloUna('lanzamiento', formaDe(T), d, p), 3)
-  const linea = it?.linea ?? (p ? lineaChica(p) : '')
+  const linea = it?.linea ?? (p ? lineaPieza(p) : '')
   const nombre = it?.nombre || (p ? nombreCorto(p) : 'Producto')
-  const bloque = altoBloque({ nombre, fs: T.t(largo ? 76 : 62), letra: 0.52, linea: !!linea, lineaFs: largo ? 34 : 30, precio: conPrecio ? T.p(largo ? 100 : 84) : 0, detalle: !!renglonDetalle(precio) })
+  const pas = pastillasUna(p, largo, 'center')
+  const bloque = altoBloque({ nombre, fs: T.t(largo ? 76 : 62), letra: 0.52, linea: !!linea, lineaFs: largo ? 34 : 30, precio: conPrecio ? T.p(largo ? 100 : 84) : 0, detalle: !!renglonDetalle(precio), pastillas: pas.alto })
   // La foto arranca abajo del título (que puede tener 1 a 3 renglones)
   const bajoTitulo = (largo ? 290 : 190) + lineas.length * T.t(largo ? 118 : 96) * 0.98 + 30
   const { top: fotoTop, tam } = lugarFoto(alto, bloque, largo ? { arriba: Math.max(560, bajoTitulo), minimo: 520, max: 700, tope: bajoTitulo } : { arriba: Math.max(380, bajoTitulo), minimo: 380, max: 540, tope: bajoTitulo })
@@ -148,7 +158,7 @@ function lanzamientoUna(ctx: ContextoPlaca, alto: AltoUna): string {
   <h1${el('titulo')} style="position: absolute; left: 80px; top: ${largo ? 290 : 190}px; margin: 0; width: 920px; ${FRAUNCES} font-weight: 900; font-size: ${T.t(largo ? 118 : 96)}px; line-height: 0.98; letter-spacing: -1.5px; color: ${V.oscuro};">${lineas.map((x, i) => `<div class="una" ${aj(48)} style="max-width: 920px;${lineas.length > 1 && i === lineas.length - 1 ? ` font-style: italic; color: ${V.verde};` : ''}">${e(x)}</div>`).join('')}</h1>
   <div${el('foto')} style="position: absolute; left: ${fotoLeft}px; top: ${fotoTop}px; width: ${tam}px; height: ${tam}px; border-radius: 58% 42% 55% 45% / 48% 58% 42% 52%; overflow: hidden; background: #fff; ${marco}">${fotoForma(p, tam, { margen: '40px', zoom: 1.15 })}</div>
   <div class="una"${el('etiqueta')} ${aj(20)} style="position: absolute; left: ${fotoLeft + tam - 190}px; top: ${fotoTop + 30}px; max-width: 260px; padding: 10px 30px; background: rgba(110,154,53,0.85); color: #fff; font-size: 30px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; transform: rotate(8deg);">${e(etiquetaLanzamiento(d))}</div>
-  ${bloqueAbajo(alto, `<div${el('nombre')} ${aj(32, 2)} style="max-width: 940px; ${FRAUNCES} font-weight: 800; font-size: ${T.t(largo ? 76 : 62)}px; line-height: 1;">${e(renglones(nombre, 2).join(' '))}</div>
+  ${bloqueAbajo(alto, `${pas.html}<div${el('nombre')} ${aj(32, 2)} style="max-width: 940px; ${FRAUNCES} font-weight: 800; font-size: ${T.t(largo ? 76 : 62)}px; line-height: 1;">${e(renglones(nombre, 2).join(' '))}</div>
     ${linea ? `<div class="una"${el('linea')} ${aj(20)} style="max-width: 940px; font-size: ${largo ? 34 : 30}px; font-weight: 800; color: ${V.verde};">${e(linea)}</div>` : ''}
     ${conPrecio ? `<div${el('precio')} style="margin-top: 12px; max-width: 940px;">${pastillaPrecio(precio, largo ? 100 : 84, T, true)}</div>` : ''}`, 'center')}
   ${contacto(ctx, alto, { fondo: V.verde, color: '#fff', pie: V.oscuro })}

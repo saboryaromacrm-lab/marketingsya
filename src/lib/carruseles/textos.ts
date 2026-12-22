@@ -71,6 +71,9 @@ export function lineaChica(p: ProductoTexto): string {
   return [p.marca ? comoOracion(p.marca.charAt(0) + p.marca.slice(1).toLowerCase()) : null, tam].filter(Boolean).join(' · ')
 }
 
+/** La línea chica de las placas: el uso que eligió Lucas en «Buscar cualidades» o, si no hay, la automática. */
+export const lineaPieza = (p: ProductoTexto & { uso?: string | null }) => p.uso || lineaChica(p)
+
 /** Etiqueta washi del estilo Lanzamiento, a partir de la categoría: «Frutos Secos y Semillas» → «frutos secos». */
 export function etiquetaDeCategoria(categoria: string | null | undefined): string {
   if (!categoria) return 'natural'

@@ -889,6 +889,34 @@ Poner contador visible y corte automático al llegar al tope.
     o la foto de un producto (`accionFotoProducto`). La prueba de desbordes no las cuenta como foto del producto.
     **Limpieza** (cada hora, `limpiarFotosLibre`): se borran las subidas que no usa ninguna versión de ningún diseño (aunque sea vieja:
     lo exportado no pierde su foto) a los 7 días (`fotosParaBorrar`, con prueba). Volver a subir la misma reinicia el plazo.
+- **Buscar cualidades, hecho el 22/12/2026** (pedido de Lucas: «buscar info del producto para destacar cualidades y que yo elija
+  cuál va al diseño»; aprobó las respuestas y el borrador; probado con CARILO):
+  - **Dónde:** cuadro «Cualidades» en el editor del carrusel (todos los estilos menos Recetas) y en el de la promo, con «Buscar cualidades de
+    N productos» (≈ US$ 0,03 por producto). Lo elegido se guarda **en el producto** (`productos.pastillas`, hasta 3, y `productos.uso_piezas`):
+    sirve para todas las piezas donde aparezca. Lo encontrado queda en `productos.cualidades` (jsonb) y las fuentes de la marca en
+    `marcas.fuentes` (migración 0029).
+  - **Qué busca:** «Sellos y beneficios» (Sin TACC, Sin azúcar agregada, Fuente de fibra…) y «Usos y momentos» («Ideal para el desayuno y la
+    merienda»). La IA es **Haiku fija** (la más barata, esfuerzo bajo, sin respaldo: Haiku no lo acepta) con la búsqueda de internet de
+    Anthropic (`web_search`, llamada directa, ubicación Formosa; US$ 0,01 por búsqueda, sumado al gasto en `ia_consumos` con los tipos
+    `cualidades` y `fuentesMarca`) y la **foto del envase** (la propia o la del ERP), que cuenta como fuente oficial. Va por la cola `ia-disenos`
+    (de a uno, hasta 30 por pedido); la pantalla mira cada 2 s y lo que queda colgado más de 10 min pasa a error.
+  - **Fuentes de la marca:** la primera vez se buscan solas la web, el Instagram, el Facebook y el nombre que dice el envase (CARILO → Molinos del
+    Bosque). Lucas las confirma o las corrige en el cuadro; confirmadas, lo que sale de ahí dice «de la web oficial» / «de las redes oficiales».
+  - **Reglas** (`src/lib/cualidades/reglas.ts`, puras y con pruebas): solo cuentan las fuentes que **vinieron de la búsqueda** (resultados y citas,
+    nunca una dirección que la IA escribió: `investigarConClaude` en `src/lib/ia/claude.ts`); «del envase» solo si se mandó foto; lo que no tiene
+    fuente se descarta; **las promesas de salud se descartan** (colesterol, cura, previene, defensas, digestión… más las palabras prohibidas de
+    Configuración) y se avisa cuántas; sinónimos juntos (Sin T.A.C.C. = libre de gluten = apto celíacos). También suma las del ERP (nombre y
+    etiquetas: Integral, Light, Sin sal…). Cada una dice de dónde salió: escrita por vos, del envase, de la web oficial, del ERP, «en N sitios» o
+    «1 solo sitio: revisá el envase», con sus enlaces. Se pueden escribir a mano (pasan por las mismas reglas).
+  - **En las piezas** (`src/lib/piezas/pastillas.ts`): pastillas chicas verde oscuro en mayúscula. Hojas uno (encima del nombre), trío (la
+    primera de cada uno) e historias; NutriOfertas ondas y hojas (y la primera en las placas de grupo); la imagen sola (encima del nombre, la foto
+    se achica sola); Lanzamiento (la primera, abajo de la forma de la foto); Catálogo (la primera, abajo de la medida); flyer de Promos (la
+    primera en las filas de producto y variantes; hasta 3 en «uno por producto»; los grupos no llevan). El **uso** reemplaza la línea chica
+    (`lineaPieza` en `textos.ts`) y **no va en el texto del posteo**. Los videos no los llevan. Con las pastillas, la prueba de desbordes da
+    todo bien en todas las piezas de prueba.
+  - Pruebas: 10 de reglas (`cualidades/__tests__/cualidades.test.ts`) y una de punta a punta (57 de 57) contra un servidor que imita la API
+    (búsqueda pausada que sigue sola, fuente inventada, promesa de salud, sinónimos, confirmar fuentes, elegir, a mano, falla y reintento, gasto,
+    todas las plantillas, la promo y celular). **La búsqueda real con Haiku se prueba en producción** (acá no hay clave).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

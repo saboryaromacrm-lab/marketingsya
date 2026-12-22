@@ -1165,3 +1165,33 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .libre-propiedades .libre-formas button { flex: 1 0 33%; border-top: 1px solid var(--borde); margin-top: -1px; }
 .libre-propiedades .segmentado button { flex: 1; padding: 4px 6px; font-size: 12px; white-space: normal; line-height: 1.2; }
 @media (max-width: 900px) { .editor-diseno.editor-a-mano { grid-template-columns: minmax(0, 1fr); } }
+/* Cualidades (22/12/2026): lo que encontró la IA de cada producto, para elegir las pastillas y el uso */
+.panel-cualidades { gap: 10px; padding: 16px; }
+.panel-cualidades .rotulo-columna { display: inline-flex; align-items: center; gap: 6px; }
+.cualidades-buscar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aviso-texto { color: var(--ambar); }
+.cualidades-marca { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radio); background: var(--aviso-neutro); }
+.cualidades-marca > b { font-size: 13px; font-weight: 600; }
+.cualidades-enlaces { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.cualidades-enlaces a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.cualidades-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cualidades-cabeza { display: flex; align-items: center; gap: 10px; }
+.cualidades-cabeza b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.cualidades-cabeza .miniatura { width: 44px; height: 44px; flex: none; }
+.cualidades-lista { display: grid; gap: 4px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.cualidad { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: var(--radio); border: 1px solid transparent; }
+.cualidad > label { display: flex; flex: 1 1 220px; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.cualidad input { width: 18px; height: 18px; flex: none; accent-color: var(--verde); }
+.cualidad:has(input:disabled) > label { cursor: not-allowed; opacity: .55; }
+.cualidad-elegida { border-color: var(--aviso-verde-borde); background: var(--aviso-verde); }
+.cualidad-texto { font-size: 14px; font-weight: 600; }
+.cualidad-fuentes { font-size: 12px; }
+.cualidad-fuentes summary { cursor: pointer; color: var(--teal); }
+.cualidad-fuentes ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.cualidad-fuentes li { overflow-wrap: anywhere; }
+.cualidades-mano { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .cualidades-campos { grid-template-columns: minmax(0, 1fr); }
+  .cualidades-mano { grid-template-columns: minmax(0, 1fr) auto; }
+  .cualidades-mano .segmentado, .cualidades-mano .input { grid-column: 1 / -1; }
+}

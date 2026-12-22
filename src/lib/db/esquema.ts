@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { ProductoNormalizado } from '@/lib/catalogo/tipos'
 import type { BaseDiseno } from '@/lib/disenos/reglas'
 import type { EnlacePieza } from '@/lib/enlaces/reglas'
+import type { CualidadesProducto, FuentesMarca } from '@/lib/cualidades/reglas'
 
 // Precio principal de un producto en cada lista (clave: id de lista). Ver precioDeLista().
 export type PreciosPorLista = Record<string, { precio: number; unidades: number; presentacion: string | null }>
@@ -47,6 +48,8 @@ export const marcas = pgTable('marcas', {
   logoArchivo: text('logo_archivo'),
   // Logo que sube Lucas para las marcas sin logo en el ERP (o para reemplazarlo): gana sobre el del ERP (15/12/2026)
   logoPropio: text('logo_propio'),
+  // Web y redes oficiales (las busca la IA la primera vez y Lucas las confirma): la búsqueda de cualidades empieza por ahí (22/12/2026)
+  fuentes: jsonb('fuentes').$type<FuentesMarca>(),
   cantidadProductos: integer('cantidad_productos').notNull().default(0),
   huella: text('huella').notNull(),
   dadaDeBaja: boolean('dada_de_baja').notNull().default(false),
@@ -67,6 +70,11 @@ export const productos = pgTable(
     frasePiezas: text('frase_piezas'),
     // Frase grande del estilo «Hojas y letra grande» (3 renglones con «/»): la que escribe Lucas queda para la próxima
     fraseGrande: text('frase_grande'),
+    // Cualidades (22/12/2026): lo que encontró la IA (sellos y usos con sus fuentes) y lo que eligió Lucas para las piezas:
+    // hasta 3 pastillas («Sin TACC») y un uso que reemplaza la línea chica («Ideal para el desayuno»). La sincronización no los toca.
+    cualidades: jsonb('cualidades').$type<CualidadesProducto>(),
+    pastillas: text('pastillas').array().notNull().default(sql`'{}'::text[]`),
+    usoPiezas: text('uso_piezas'),
     marcaId: integer('marca_id').references(() => marcas.id),
     categoria: text('categoria'),
     subcategoria: text('subcategoria'),

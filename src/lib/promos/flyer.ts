@@ -10,6 +10,7 @@ import { enlaceResaltado } from '@/lib/piezas/enlace'
 import { aplicarTema, cssTitulos, FONDOS, formaDe, type Tema } from '@/lib/disenos/reglas'
 import { ramas } from '@/lib/carruseles/plantilla-hojas'
 import { el, type ContextoLibre } from '@/lib/disenos/libre-reglas'
+import { pastillasHtml } from '@/lib/piezas/pastillas'
 
 export type ItemFlyer = {
   nombre: string
@@ -20,6 +21,7 @@ export type ItemFlyer = {
   antes: string | null
   desde?: boolean // variantes con precios distintos: se muestra el más bajo con «desde»
   pago?: string | null // «Pagando en efectivo» (05/12/2026): va pegado al precio, en el renglón de la unidad («c/u · en efectivo»)
+  pastillas?: string[] // cualidades elegidas (22/12/2026): la primera va abajo del nombre; en «uno por producto», hasta 3
 }
 export type BloqueFlyer =
   | { tipo: 'producto'; nombre: string; tam: string | null; oferta: string; item: ItemFlyer }
@@ -120,7 +122,7 @@ function bloqueHtml(b: BloqueFlyer, k: number, rotulo: string, hojas: boolean, n
   const variantes = b.tipo === 'variantes' && b.variantes.length
     ? `<div class="variantes">${b.variantes.slice(0, 4).map((v) => `<span ${aj(18)}>${e(v)}</span>`).join('')}${b.variantes.length > 4 ? `<span>y ${b.variantes.length - 4} más</span>` : ''}</div>`
     : ''
-  return `<div class="fila"${el(`fila-${n}`)}>${caja(b.item, '', `foto-${n}`)}<div class="centro"${el(`nombre-${n}`)}>${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : 4)}${variantes}</div><div class="divisor"></div><div class="lado"${el(`precio-${n}`)}><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${hojas ? precioHojas(b.item, null) : cuadroPrecio(b.item, rotulo)}</div></div>`
+  return `<div class="fila"${el(`fila-${n}`)}>${caja(b.item, '', `foto-${n}`)}<div class="centro"${el(`nombre-${n}`)}>${nombreYMedida(b.nombre, b.tam, 'nombre', 20, variantes ? 2 : b.item.pastillas?.length ? 3 : 4)}${variantes}${pastillasHtml(b.item.pastillas, { tam: 20, max: 1, estilo: 'margin-top: 8px;', clave: `pastillas-${n}` })}</div><div class="divisor"></div><div class="lado"${el(`precio-${n}`)}><div class="${claseOferta(b.oferta)}" ${aj(26)}>${e(b.oferta)}</div>${hojas ? precioHojas(b.item, null) : cuadroPrecio(b.item, rotulo)}</div></div>`
 }
 
 function cabezaHojas(d: DatosFlyer) {
@@ -174,7 +176,7 @@ function uno(d: DatosFlyer) {
   // Ocupa todo el alto entre la cabeza y el pie, centrado (sin hueco abajo)
   const alto = MEDIDAS.uno.alto - ALTO.cabeza[claveCabeza(d.diseno, formaDe(d.tema))] - ALTO.pie
   const precio = esHojas(d) ? precioHojas(item, d.tema.texto('rotuloPrecio'), true) : cuadroPrecio(item, d.tema.texto('rotuloPrecio'), true)
-  return `<div class="uno" style="height:${alto}px">${caja(item, 'caja-grande')}<div class="texto-grande"${el('nombre')}>${nombreYMedida(nombre, tam, 'nombre-grande', 34, 2)}</div><div class="fila-precio"><div class="${claseOferta(b.oferta)}"${el('oferta')} ${aj(40)}>${e(b.oferta)}</div><div class="cuadro-uno"${el('precio')}>${precio}</div></div></div>`
+  return `<div class="uno" style="height:${alto}px">${caja(item, 'caja-grande')}<div class="texto-grande"${el('nombre')}>${nombreYMedida(nombre, tam, 'nombre-grande', 34, 2)}${pastillasHtml(item.pastillas, { tam: 28, alinear: 'center', estilo: 'margin-top: 14px;' })}</div><div class="fila-precio"><div class="${claseOferta(b.oferta)}"${el('oferta')} ${aj(40)}>${e(b.oferta)}</div><div class="cuadro-uno"${el('precio')}>${precio}</div></div></div>`
 }
 
 
