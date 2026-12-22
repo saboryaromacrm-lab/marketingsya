@@ -44,13 +44,15 @@ export const nombreMarcaPieza = (d: DatosCatalogo, m: MarcaPieza | null) => d.no
 const conMarca = (t: string, marca: string) => t.split('{marca}').join(marca)
 
 /** El logo de la marca (sin tarjeta, fundido con el papel) o, si no tiene, su nombre en letras grandes. */
-function logoMarca(ctx: ContextoPlaca, w: number, h: number, o: { tarjeta?: boolean; colorNombre?: string; clave?: string } = {}): string {
+function logoMarca(ctx: ContextoPlaca, w: number, h: number, o: { tarjeta?: boolean; colorNombre?: string; clave?: string; arribaDerecha?: boolean } = {}): string {
   const m = marcaDe(ctx)
   const nombre = nombreMarcaPieza(ctx.datos as DatosCatalogo, m)
   const interior = m?.logo
     ? `<img src="${e(m.logo)}" alt="${e(nombre)}" style="max-width: 100%; max-height: 100%; object-fit: contain; mix-blend-mode: multiply; display: block;">`
     : `<div class="una" ${aj(18)} style="${TIT} text-transform: uppercase; font-size: ${Math.round(h * 0.42)}px; line-height: 1; color: ${o.colorNombre ?? C.oscuro}; max-width: ${w}px;">${e(nombre)}</div>`
-  return `<div${o.clave ? el(o.clave) : ''} style="width: ${w}px; height: ${h}px; display: flex; align-items: center; justify-content: center; ${o.tarjeta ? `background: ${C.panel}; border-radius: 22px; padding: ${Math.round(h * 0.12)}px ${Math.round(h * 0.16)}px;` : ''}">${interior}</div>`
+  // Arriba a la derecha (cabecera de las placas de productos): un logo apaisado queda a la altura del título y pegado al margen
+  const lugar = o.arribaDerecha ? 'align-items: flex-start; justify-content: flex-end;' : 'align-items: center; justify-content: center;'
+  return `<div${o.clave ? el(o.clave) : ''} style="width: ${w}px; height: ${h}px; display: flex; ${lugar} ${o.tarjeta ? `background: ${C.panel}; border-radius: 22px; padding: ${Math.round(h * 0.12)}px ${Math.round(h * 0.16)}px;` : ''}">${interior}</div>`
 }
 
 const rama = (estilo: string, clave = 'ramas') => `<img class="abs"${el(clave)} src="/piezas/adornos/rama-hojas.svg" alt="" aria-hidden="true" style="${estilo}">`
@@ -168,18 +170,18 @@ function productos(ctx: ContextoPlaca, alto: AltoCatalogo): string {
   const k = Number(ctx.placa.clave.split('-')[1])
   const placa = placasCatalogo(d.productos, d.titulos)[k]
   if (!placa) return ''
-  const marca = nombreMarcaPieza(d, marcaDe(ctx))
   const total = placasDe('catalogo', d).length
   const sigue = placa.parte > 1 ? ` <span style="font-size: 0.45em; color: ${C.oliva};">(sigue)</span>` : ''
+  // Desde el 22/12/2026 (Lucas): sin la línea «Catálogo {marca}» arriba (el logo ya dice la marca), el logo más grande
+  // (300 × 200) y el número de placa al lado del subrayado; lo que queda libre es para los productos.
+  const numero = total > 1 ? `<div${el('numero')} style="${TIT} font-size: 28px; line-height: 1; color: ${C.verde};">${ctx.indice + 1}/${total}</div>` : ''
   return `${ramasAbajo(ctx, alto)}
-  <div class="abs"${el('cabeza')} style="left: 56px; top: ${L ? 170 : 64}px; width: 730px;">
-    <div class="una"${el('kicker')} ${aj(24)} style="${FR} font-style: italic; font-weight: 800; font-size: ${L ? 52 : 44}px; color: ${C.verde}; max-width: 730px;">${e(`${T.texto('catalogo')} ${marca}`)}</div>
-    <div class="titulo"${el('titulo')} ${aj(48, 2)} style="${TIT} font-size: ${T.t(L ? 112 : 92)}px; line-height: 0.95; max-width: 720px; color: ${C.oscuro};">${e(placa.titulo)}${sigue}</div>
-    ${subrayado}
+  <div class="abs"${el('cabeza')} style="left: 56px; top: ${L ? 170 : 64}px; width: 640px;">
+    <div class="titulo"${el('titulo')} ${aj(48, 2)} style="${TIT} font-size: ${T.t(L ? 112 : 92)}px; line-height: 0.95; max-width: 640px; color: ${C.oscuro};">${e(placa.titulo)}${sigue}</div>
+    <div style="display: flex; align-items: center; gap: 20px; margin-top: 16px;">${subrayado.replace('margin-top: 16px;', '')}${numero}</div>
   </div>
-  <div class="abs"${el('logo-marca')} style="right: 56px; top: ${L ? 170 : 64}px;">${logoMarca(ctx, 230, 150)}</div>
-  ${total > 1 ? `<div class="abs"${el('numero')} style="right: 56px; top: ${L ? 340 : 226}px; ${TIT} font-size: 28px; color: ${C.verde};">${ctx.indice + 1}/${total}</div>` : ''}
-  ${grilla(ctx, placa.ids, L ? 520 : 300, 118 + (L ? 140 : 44), alto)}
+  <div class="abs"${el('logo-marca')} style="right: 56px; top: ${L ? 166 : 60}px;">${logoMarca(ctx, 300, 200, { arribaDerecha: true })}</div>
+  ${grilla(ctx, placa.ids, L ? 440 : 270, 118 + (L ? 140 : 44), alto)}
   ${franja(ctx, `<span class="una"${el('texto')} data-texto-fijo="pieProductos" ${aj(20)}>${e(T.texto('pieProductos'))}</span>`)}`
 }
 
