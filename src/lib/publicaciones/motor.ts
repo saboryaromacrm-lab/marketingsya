@@ -1,4 +1,6 @@
 import 'server-only'
+import { estaApagando } from '@/lib/apagado'
+import { minusculaInicial } from '@/lib/render/reintento'
 import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import type { EstadoDestino } from '@/lib/db/esquema'
@@ -157,6 +159,8 @@ async function despachar(id: number, segundos = 0) {
 const dudoso = 'Se cortó en el momento de publicar y no sabemos si salió. Fijate en Instagram o Facebook antes de reintentar.'
 
 export async function ejecutarPublicacion(id: number) {
+  // Si el servidor se está apagando no se empieza: sigue «programada» y la manda el servidor nuevo
+  if (estaApagando()) return
   // Se toma la publicación de forma atómica: si dos tareas llegan juntas, solo una la publica
   const [pub] = await db
     .update(publicaciones)
@@ -173,7 +177,7 @@ export async function ejecutarPublicacion(id: number) {
     return
   }
   if (!exp || exp.estado !== 'ok') {
-    await terminarTodo(id, `No se pudieron armar las imágenes${exp?.error ? ` (${exp.error})` : ''}. Tocá «Reintentar».`)
+    await terminarTodo(id, `No se pudieron armar las imágenes${exp?.error ? ` (${minusculaInicial(exp.error)})` : ''}. Tocá «Reintentar».`)
     return
   }
 
@@ -195,6 +199,12 @@ export async function ejecutarPublicacion(id: number) {
   const destinos = await db.select().from(publicacionDestinos).where(and(eq(publicacionDestinos.publicacionId, id), eq(publicacionDestinos.estado, 'pendiente'))).orderBy(asc(publicacionDestinos.id))
   let cortarCon: string | null = null
   for (const d of destinos) {
+    // Si el servidor se empieza a apagar, lo que falta no se empieza: vuelve a quedar programado y lo manda el servidor
+    // nuevo (lo que ya salió no se repite; lo que estaba saliendo termina acá o queda como «no sabemos si salió»)
+    if (estaApagando()) {
+      await db.update(publicaciones).set({ estado: estadoAnterior, intentos: pub.intentos, proximoIntento: new Date() }).where(eq(publicaciones.id, id))
+      return
+    }
     if (cortarCon) {
       await db.update(publicacionDestinos).set({ estado: 'error', error: cortarCon }).where(eq(publicacionDestinos.id, d.id))
       continue
@@ -254,6 +264,7 @@ async function terminarTodo(id: number, error: string) {
 
 /** Busca lo que ya tiene que salir (programado o reintento) y lo manda a la cola. */
 export async function revisarVencidas() {
+  if (estaApagando()) return
   const vencidas = await db
     .select({ id: publicaciones.id })
     .from(publicaciones)
@@ -267,8 +278,13 @@ export async function recuperarAlArrancar() {
   await db.update(publicacionDestinos).set({ estado: 'error', error: dudoso }).where(eq(publicacionDestinos.estado, 'publicando'))
   const colgadas = await db.select({ id: publicaciones.id }).from(publicaciones).where(eq(publicaciones.estado, 'publicando'))
   for (const c of colgadas) {
-    await db.update(publicaciones).set({ proximoIntento: new Date() }).where(eq(publicaciones.id, c.id))
-    await cerrar(c.id)
+    const ds = await db.select({ estado: publicacionDestinos.estado }).from(publicacionDestinos).where(eq(publicacionDestinos.publicacionId, c.id))
+    // Lo que todavía no se mandó a Meta sigue enseguida (por ejemplo, si el servidor se apagó mientras armaba las imágenes):
+    // no hay riesgo de que salga dos veces, así que no espera los minutos de un reintento.
+    if (estadoGeneral(ds.map((d) => d.estado as EstadoDestino)) === 'reintentando') {
+      await db.update(publicaciones).set({ estado: 'reintentando', proximoIntento: new Date() }).where(eq(publicaciones.id, c.id))
+      console.log(`[publicaciones] ${c.id} sigue después del reinicio`)
+    } else await cerrar(c.id)
   }
 }
 

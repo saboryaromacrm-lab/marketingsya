@@ -6,7 +6,8 @@ import { ejecutarCaptura, limpiarCapturas, recuperarCapturas } from '@/lib/disen
 import { limpiarFotosLibre } from '@/lib/disenos/fotos-libre'
 import { ejecutarCualidades, recuperarCualidades } from '@/lib/cualidades/buscar'
 import { ejecutarRevision, type TrabajoRevision } from '@/lib/disenos/revision'
-import { ejecutarExportacion } from '@/lib/piezas/exportar'
+import { ejecutarExportacion, recuperarExportaciones } from '@/lib/piezas/exportar'
+import { escucharApagado } from '@/lib/apagado'
 import { ejecutarSincronizacion } from './sincronizar'
 import { ejecutarPublicacion, recuperarAlArrancar, revisarVencidas } from '@/lib/publicaciones/motor'
 import { sincronizarPautas } from '@/lib/pautas/motor'
@@ -15,16 +16,16 @@ import { limpiarMiniaturas } from '@/lib/miniaturas-servidor'
 
 // Arranca con el servidor (ver src/instrumentation.ts) y atiende la cola de sincronización.
 export async function arrancarTrabajador() {
+  // Al apagarse (por ejemplo, al instalar una versión nueva), lo que se estaba armando queda para el servidor nuevo
+  escucharApagado()
   // Si el servidor se reinició en medio de una sincronización, esa quedó colgada:
   // se marca con error para que el botón vuelva a funcionar.
   await db
     .update(esquema.sincronizaciones)
     .set({ estado: 'error', error: 'Se interrumpió porque se reinició el servidor. Volvé a sincronizar.', etapa: null, terminadaEn: new Date() })
     .where(inArray(esquema.sincronizaciones.estado, ['en_cola', 'corriendo']))
-  await db
-    .update(esquema.exportaciones)
-    .set({ estado: 'error', error: 'Se interrumpió porque se reinició el servidor. Volvé a exportar.', terminadoEn: new Date() })
-    .where(inArray(esquema.exportaciones.estado, ['en_cola', 'corriendo']))
+  // Las piezas que se estaban armando: si se pidieron hace poco se retoman solas (ver render/reintento); si no, quedan con error
+  await recuperarExportaciones().catch((e) => console.error('[exportaciones] recuperar', e))
 
   await recuperarAlArrancar()
   await recuperarCapturas().catch((e) => console.error('[captura] recuperar', e))
