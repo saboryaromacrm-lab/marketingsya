@@ -1,10 +1,8 @@
 import type { Metadata } from 'next'
 import { FormularioIngreso } from './FormularioIngreso'
-import { FormularioCrearClave } from './FormularioCrearClave'
 import { Logo } from '@/components/Logo'
 import { leerAjuste } from '@/lib/ajustes'
 import { hashDeClave } from '@/lib/auth/clave-guardada'
-import { entorno } from '@/lib/entorno'
 import { urlMedia } from '@/lib/media'
 
 export const metadata: Metadata = { title: 'Ingresar' }
@@ -22,7 +20,13 @@ export default async function PaginaIngreso({ searchParams }: { searchParams: Pr
             <p className="texto-suave">Sabor y Aroma</p>
           </div>
         </div>
-        {hash ? <FormularioIngreso volver={volver ?? '/'} /> : <FormularioCrearClave faltaCodigo={!entorno.codigoInstalacion} />}
+        {hash ? <FormularioIngreso volver={volver ?? '/'} /> : (
+          // El PIN solo se carga a mano en el servidor (22/12/2026: sin código de instalación ni pantalla para crearlo)
+          <p className="ingreso-error" role="alert">
+            <span className="material-icons">error_outline</span>
+            Todavía no hay un PIN cargado. Se carga a mano en el servidor.
+          </p>
+        )}
       </div>
     </main>
   )

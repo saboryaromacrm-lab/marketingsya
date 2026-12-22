@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { db } from '@/lib/db'
-import { borrarAjuste, guardarAjusteSiFalta, leerAjuste } from '@/lib/ajustes'
+import { guardarAjusteSiFalta, leerAjuste } from '@/lib/ajustes'
 
 // Lo que hace el servidor al arrancar, antes de atender a nadie.
 
@@ -12,16 +12,6 @@ export async function aplicarMigraciones() {
   const carpeta = process.env.MIGRACIONES_DIR || path.join(process.cwd(), 'drizzle')
   await migrate(db, { migrationsFolder: carpeta })
   console.log('[arranque] base de datos al día')
-}
-
-/**
- * Recuperar el PIN: en Dokploy se pone REINICIAR_CLAVE=si y se vuelve a publicar.
- * El PIN se borra y la pantalla de ingreso pide crear uno nuevo (con el código de instalación).
- */
-export async function reiniciarClaveSiSePide() {
-  if (process.env.REINICIAR_CLAVE?.toLowerCase() !== 'si') return
-  await borrarAjuste('clave_hash')
-  console.warn('[arranque] REINICIAR_CLAVE=si: se borró el PIN. Entrá a crear uno nuevo y después sacá esa variable en Dokploy.')
 }
 
 /** El secreto que firma las sesiones: si no vino en el entorno, se genera una vez y queda en la base. */
