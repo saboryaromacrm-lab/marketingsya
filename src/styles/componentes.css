@@ -1189,6 +1189,15 @@ code { background: var(--superficie-sutil); border: 1px solid var(--borde); bord
 .cualidad-fuentes summary { cursor: pointer; color: var(--teal); }
 .cualidad-fuentes ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .cualidad-fuentes li { overflow-wrap: anywhere; }
+/* Cualidades de la marca (24/12/2026): la tarjeta de la marca y sus productos abajo */
+.cualidades-grupo { display: grid; gap: 8px; }
+.cualidades-de-marca { display: grid; gap: 8px; padding: 12px; border-radius: var(--radio); border: 1px solid var(--aviso-verde-borde); background: #fbfdfb; }
+.cualidades-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cualidades-titulo b { font-size: 14px; font-weight: 700; }
+.cualidades-titulo .material-icons { color: var(--verde); }
+.cualidades-nota { padding: 6px 10px; border-radius: var(--radio); background: var(--aviso-neutro); }
+.como-marca { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pastilla-marca { display: inline-block; background: #0b3b2e; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .3px; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; }
 .cualidades-mano { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 @media (max-width: 640px) {
   .cualidades-campos { grid-template-columns: minmax(0, 1fr); }

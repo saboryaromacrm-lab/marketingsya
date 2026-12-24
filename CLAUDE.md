@@ -892,7 +892,7 @@ Poner contador visible y corte automático al llegar al tope.
 - **Buscar cualidades, hecho el 22/12/2026** (pedido de Lucas: «buscar info del producto para destacar cualidades y que yo elija
   cuál va al diseño»; aprobó las respuestas y el borrador; probado con CARILO):
   - **Dónde:** cuadro «Cualidades» en el editor del carrusel (todos los estilos menos Recetas) y en el de la promo, con «Buscar cualidades de
-    N productos» (≈ US$ 0,03 por producto). Lo elegido se guarda **en el producto** (`productos.pastillas`, hasta 3, y `productos.uso_piezas`):
+    N productos» (≈ US$ 0,03 por producto; desde el 24/12/2026 se busca **por marca**: ver «Cualidades de la marca»). Lo elegido se guarda **en el producto** (`productos.pastillas`, hasta 3, y `productos.uso_piezas`):
     sirve para todas las piezas donde aparezca. Lo encontrado queda en `productos.cualidades` (jsonb) y las fuentes de la marca en
     `marcas.fuentes` (migración 0029).
   - **Qué busca:** «Sellos y beneficios» (Sin TACC, Sin azúcar agregada, Fuente de fibra…) y «Usos y momentos» («Ideal para el desayuno y la
@@ -953,6 +953,28 @@ Poner contador visible y corte automático al llegar al tope.
     lugar). Los recortes llevan `-r2` en el nombre, así se rehacen solos. De los 76 logos del ERP cambian 40 (revisados uno por uno).
     El logo propio que sube Lucas no se toca.
   - Prueba de desbordes sin avisos en tres catálogos (Cuarto Creciente, Natuzen y Vitaminway sin logo, 52 placas).
+- **Cualidades de la marca, hecho el 24/12/2026** (pedido de Lucas: «las cualidades las comparten todos los productos, buscar la marca en
+  general para todos, y si quiero algún producto en especial, buscar por producto»; aprobó las respuestas y el borrador):
+  - **Cuadro:** una tarjeta por marca de la pieza (en el orden de la pieza) con sus productos abajo; los de granel sin marca van aparte y se
+    buscan de a uno. Sin el botón grande «Buscar cualidades de N productos».
+  - **Buscar la marca** («Buscar cualidades de CARILO», ≈ US$ 0,05 una sola vez, ≈ 0,06 la primera porque suma su web y sus redes): Haiku con
+    la búsqueda de internet, la **lista de los productos** de la marca (hasta 25, los de la pieza primero) y **hasta 3 envases** de la pieza;
+    pide solo lo que vale para **toda la línea** (lo de algunas variedades se busca por producto). Cada cosa dice «en N envases» (nunca más que
+    las fotos mandadas), «del envase», «de la web oficial», «en N sitios»… con las mismas reglas de siempre (sin fuente no va, sin promesas de
+    salud). Tipo de pedido `cualidadesMarca`; va por la cola `ia-disenos` (`ejecutarCualidadesMarca` en `src/lib/cualidades/buscar.ts`).
+  - **Lo elegido en la marca** (hasta 3 pastillas y el uso de la línea chica) lo llevan **todos sus productos**, en esta pieza y en las que se
+    armen después; lo exportado queda como estaba. Base: `marcas.cualidades`, `marcas.pastillas`, `marcas.uso_piezas` y
+    `productos.cualidades_propias` (migración 0031; lo que ya estaba elegido producto por producto quedó como «cambiado en este producto»).
+  - **Cada producto:** «Como la marca» (muestra las pastillas de la marca) con «Cambiar en este producto» y «Buscar solo este producto»
+    (≈ US$ 0,03). Al marcar algo queda «Cambiado en este producto» (lo suyo: puede mezclar lo de la marca —chip «de la marca»—, lo del ERP
+    —que ahora se ve sin buscar— y lo de su envase; hasta 3 en total) y «Volver a lo de la marca» lo devuelve. Si la marca cambia después,
+    los «como la marca» cambian solos y los cambiados no.
+  - **Reglas puras** (`src/lib/cualidades/reglas.ts`, con pruebas): `efectivas` / `eleccionDe` (lo que lleva cada producto en las piezas;
+    las usan `carruseles/datos.ts` y `promos/datos.ts`), `eleccionValida` (solo se elige lo que está en las listas del producto, del ERP o
+    de la marca), `marcaEligio` y `muestraMarca` (qué envases y qué nombres van a la búsqueda).
+  - Pruebas: 4 de reglas y una de punta a punta (59 de 59) contra la IA de prueba: buscar CARILO, elegir en la marca y verlo en Hojas,
+    Lanzamiento y Catálogo, cambiar un producto, cambiar la marca, volver, buscar un producto solo, escribir a mano en la marca, tres marcas
+    en una NutriOfertas (con una falla y reintento), granel en una promo y celular. Prueba de desbordes sin avisos en todas.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

@@ -4,7 +4,7 @@ import { db, esquema } from '@/lib/db'
 import { cola, COLA_IA, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
 import { ejecutarCaptura, limpiarCapturas, recuperarCapturas } from '@/lib/disenos/captura'
 import { limpiarFotosLibre } from '@/lib/disenos/fotos-libre'
-import { ejecutarCualidades, recuperarCualidades } from '@/lib/cualidades/buscar'
+import { ejecutarCualidades, ejecutarCualidadesMarca, recuperarCualidades } from '@/lib/cualidades/buscar'
 import { ejecutarRevision, type TrabajoRevision } from '@/lib/disenos/revision'
 import { ejecutarExportacion, recuperarExportaciones } from '@/lib/piezas/exportar'
 import { escucharApagado } from '@/lib/apagado'
@@ -45,8 +45,9 @@ export async function arrancarTrabajador() {
   await recuperarVideos().catch((e) => console.error('[videos] recuperar', e))
   // Diseños desde una captura (la IA tarda hasta un par de minutos) y cualidades de los productos (buscan en internet):
   // cola propia, así no frenan las exportaciones
-  await boss.work<{ captura?: number; cualidades?: number }>(COLA_IA, async ([trabajo]) => {
+  await boss.work<{ captura?: number; cualidades?: number; cualidadesMarca?: { marca: number; productos: number[] } }>(COLA_IA, async ([trabajo]) => {
     if (trabajo.data.cualidades) await ejecutarCualidades(trabajo.data.cualidades)
+    else if (trabajo.data.cualidadesMarca) await ejecutarCualidadesMarca(Number(trabajo.data.cualidadesMarca.marca), (trabajo.data.cualidadesMarca.productos ?? []).map(Number).filter(Number.isInteger))
     else if (trabajo.data.captura) await ejecutarCaptura(trabajo.data.captura)
   })
   await boss.work<{ id: number }>(COLA_PUBLICAR, async ([trabajo]) => {

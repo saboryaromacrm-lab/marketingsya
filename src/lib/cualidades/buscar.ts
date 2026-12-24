@@ -1,7 +1,8 @@
 import 'server-only'
 // Buscar cualidades (22/12/2026): la IA más barata (Haiku) busca en internet y lee la foto del envase.
 // Primero, una sola vez por marca, sus fuentes oficiales (web, Instagram y Facebook, y con qué nombre sale en el envase);
-// después, por producto, los sellos y los usos con sus fuentes. Va por la cola de la IA (de a uno).
+// después los sellos y los usos con sus fuentes: de toda la línea de la marca (24/12/2026) o de un producto.
+// Va por la cola de la IA (de a uno).
 
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
@@ -15,13 +16,15 @@ import { disponibilidad } from '@/lib/ia/disponibilidad'
 import { aprox, costoEstimado } from '@/lib/ia/precios'
 import {
   colgada, cualidadesDelErp, limpiarCualidades, limpiarFuentesMarca, limpiarRespuestaIA, limpiarUrlMarca, limpiarTexto,
-  unirCualidades, type Cualidad, type CualidadesProducto, type FuentesMarca,
+  muestraMarca, unirCualidades, type Cualidad, type CualidadesProducto, type FuentesMarca,
 } from './reglas'
 
 const { productos, marcas } = esquema
 const MODELO = 'claude-haiku-5-5' as const
 
 export const costoCualidades = () => aprox(costoEstimado(MODELO, 'cualidades'))
+/** La de la marca (la primera vez también se buscan su web y sus redes). */
+export const costoCualidadesMarca = (conFuentes: boolean) => aprox(costoEstimado(MODELO, 'cualidadesMarca') + (conFuentes ? 0 : costoEstimado(MODELO, 'fuentesMarca')))
 
 /** La foto del envase en JPEG (la original que subió Lucas si está, que se lee mejor; si no, la del ERP). */
 async function fotoEnvase(archivos: (string | null)[]): Promise<string | null> {
@@ -208,6 +211,9 @@ export async function recuperarCualidades() {
   await db.update(marcas)
     .set({ fuentes: sql`jsonb_set(${marcas.fuentes}, '{estado}', '"error"')` })
     .where(sql`${marcas.fuentes} ->> 'estado' = 'buscando'`)
+  await db.update(marcas)
+    .set({ cualidades: sql`jsonb_set(${marcas.cualidades}, '{estado}', '"error"') || '{"error": "Se interrumpió porque se reinició el servidor. Probá de nuevo."}'::jsonb` })
+    .where(sql`${marcas.cualidades} ->> 'estado' = 'buscando'`)
 }
 
 /** Lo que Lucas confirma o corrige de las fuentes de una marca. */
@@ -234,5 +240,118 @@ export async function sumarAMano(productoId: number, texto: unknown, tipo: 'sell
   const limpias = limpiarCualidades({ ...c, items })
   if (!limpias || limpias.items.length === c.items.length) return { error: tipo === 'sello' ? 'Escribí un sello corto (hasta 26 letras), sin promesas de salud, que no esté ya.' : 'Escribí un uso corto (hasta 50 letras), sin promesas de salud, que no esté ya.' }
   await guardar(productoId, limpias)
+  return { ok: true }
+}
+
+// ---------------------------------------------------------------------------
+// Cualidades de toda la línea de una marca (24/12/2026, pedido de Lucas: «las cualidades las comparten todos los productos»)
+
+const ESQUEMA_CUALIDADES_MARCA = {
+  type: 'object', additionalProperties: false, required: ['cualidades'],
+  properties: {
+    cualidades: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['texto', 'tipo', 'envases', 'fuentes'],
+        properties: {
+          texto: { type: 'string', description: 'Sello: hasta 26 letras («Sin TACC»). Uso: hasta 50 letras («Ideal para el desayuno»)' },
+          tipo: { type: 'string', enum: ['sello', 'uso'] },
+          envases: { type: 'integer', description: 'En cuántas de las fotos de envases que te pasaron se lee (0 si en ninguna)' },
+          fuentes: {
+            type: 'array', description: 'Páginas donde lo encontraste, tal cual aparecieron en la búsqueda',
+            items: { type: 'object', additionalProperties: false, required: ['url', 'titulo'], properties: { url: { type: 'string' }, titulo: { type: 'string' } } },
+          },
+        },
+      },
+    },
+  },
+}
+
+function sistemaCualidadesMarca(prohibidas: string[]) {
+  return `Ayudás a Sabor y Aroma, una dietética y distribuidora de Formosa (Argentina), a destacar las cualidades de las marcas que vende en sus piezas de Instagram.
+Te pasan una marca, la lista de sus productos que vende Sabor y Aroma y, si hay, fotos de algunos envases. Buscá lo que vale para TODA la línea de esa lista:
+1. Sellos y atributos: «Sin TACC», «Sin conservantes», «Sin azúcar agregada», «Vegano», «Orgánico», «Kosher», «Fuente de fibra»…
+2. Usos y momentos: «Ideal para el desayuno y la merienda», «Para la vianda», «Para picar»…
+
+Dónde mirar, en este orden:
+1. Las fotos de los envases: lo que se lee ahí es lo más seguro. En «envases» poné en cuántas de las fotos se lee (0 si en ninguna). No adivines lo que no se lee bien.
+2. La web y las redes oficiales de la marca o del fabricante (te las pasan si se conocen).
+3. Otras páginas (tiendas, dietéticas, supermercados) solo para confirmar.
+Hacé como mucho 3 búsquedas (con el nombre de la marca, el del envase y el del fabricante). Si hay una web oficial conocida, podés abrir una página que haya salido en la búsqueda.
+
+Reglas:
+- Solo lo que vale para TODOS los productos de la lista. Si algo es solo de algunas variedades (la «Sin sal», la «Integral», la de chocolate), no lo pongas: eso se busca producto por producto.
+- Cada cosa con su fuente: la dirección tal cual salió en la búsqueda, o que se lea en los envases. Sin fuente y sin estar en los envases, no la pongas.
+- Nada de promesas de salud ni de efectos en el cuerpo (bajar el colesterol, adelgazar, prevenir, curar, digestión, defensas, «antioxidante»…). Tampoco los sellos negros de advertencia («Exceso en…»).${prohibidas.length ? `\n- Nunca uses estas palabras: ${prohibidas.map((p) => `«${p}»`).join(', ')}.` : ''}
+- Textos cortos, en español, como irían en una etiqueta. Hasta 8 sellos y 4 usos; si no hay nada confiable, devolvé la lista vacía.
+Al terminar, usá la herramienta guardar_cualidades.`
+}
+
+const guardarMarca = (id: number, c: CualidadesProducto) => db.update(marcas).set({ cualidades: c }).where(eq(marcas.id, id))
+
+/** Lo corre la cola de la IA: busca lo que comparte toda la línea de la marca (mirando primero los envases de la pieza). */
+export async function ejecutarCualidadesMarca(marcaId: number, deLaPieza: number[]) {
+  const [m] = await db.select({ id: marcas.id, nombre: marcas.nombre, fuentes: marcas.fuentes, cualidades: marcas.cualidades }).from(marcas).where(eq(marcas.id, marcaId))
+  const antes = limpiarCualidades(m?.cualidades)
+  if (!m || antes?.estado !== 'buscando') return
+  let costo = 0
+  try {
+    const config = await leerConfig()
+    if (!m.fuentes || limpiarFuentesMarca(m.fuentes)?.estado === 'error') costo += await buscarFuentesMarca(marcaId)
+    const [mf] = await db.select({ fuentes: marcas.fuentes }).from(marcas).where(eq(marcas.id, marcaId))
+    const fuentes = limpiarFuentesMarca(mf?.fuentes)
+    const lista = await db.select({ id: productos.id, nombre: productos.nombreErp, propia: productos.imagenPropiaArchivo, erp: productos.imagenArchivo })
+      .from(productos).where(and(eq(productos.marcaId, marcaId), eq(productos.dadoDeBaja, false))).orderBy(sql`${productos.stockTotal} desc nulls last`, productos.id).limit(200)
+    const muestra = muestraMarca(deLaPieza, lista.map((x) => ({ ...x, foto: !!(x.propia || x.erp) })))
+    const fotos: string[] = []
+    for (const x of muestra.fotos) { const f = await fotoEnvase([x.propia, x.erp]); if (f) fotos.push(f) }
+    const oficiales = fuentes ? [fuentes.web, fuentes.instagram, fuentes.facebook].filter(Boolean) : []
+    const texto = [
+      `Marca en el sistema: «${m.nombre}»${fuentes?.nombreEnvase ? `; en el envase: «${fuentes.nombreEnvase}»` : ''}${fuentes?.fabricante ? `; fabricante: ${fuentes.fabricante}` : ''}.`,
+      `Sus productos (${lista.length}${lista.length > muestra.nombres.length ? `; van los primeros ${muestra.nombres.length}` : ''}): ${muestra.nombres.map((x) => `«${x.nombre}»`).join(', ') || '(sin productos)'}.`,
+      oficiales.length ? `Fuentes oficiales de la marca${fuentes?.confirmadas ? ' (confirmadas por el dueño)' : ' (encontradas antes, sin confirmar)'}: ${oficiales.join(' · ')}.` : '',
+      fotos.length ? `Las ${fotos.length === 1 ? 'imagen es la foto del envase' : `${fotos.length} imágenes son fotos de envases`} de ${fotos.length === 1 ? 'uno de esos productos' : 'distintos productos de la lista'}.` : 'No hay fotos de envases.',
+    ].filter(Boolean).join('\n')
+    const r = await investigarConClaude({
+      tipo: 'cualidadesMarca', modelo: MODELO, system: sistemaCualidadesMarca(config.ia.prohibidas), busquedas: 3, lecturas: oficiales.length ? 1 : 0, maxTokens: 6000,
+      contenido: [...fotos.map(imagen), { type: 'text', text: texto }],
+      herramienta: { nombre: 'guardar_cualidades', descripcion: 'Guarda los sellos y usos de toda la línea, con sus fuentes.', esquema: ESQUEMA_CUALIDADES_MARCA },
+    })
+    costo += r.costo
+    const limpio = limpiarRespuestaIA(r.json, { urlsVistas: r.urls, conFoto: fotos.length > 0, fotos: fotos.length, prohibidas: config.ia.prohibidas })
+    // Lo escrito a mano mientras buscaba también queda
+    const [ahora] = await db.select({ cualidades: marcas.cualidades }).from(marcas).where(eq(marcas.id, marcaId))
+    const items = unirCualidades(limpio.items, (limpiarCualidades(ahora?.cualidades)?.items ?? antes.items).filter((c) => c.mano))
+    await guardarMarca(marcaId, { estado: 'listo', pedidoEn: antes.pedidoEn, buscadoEn: new Date().toISOString(), items, descartadas: limpio.descartadas, costo })
+  } catch (e) {
+    const error = e instanceof ErrorIA ? e.message : 'No se pudo buscar. Probá de nuevo en un rato.'
+    if (!(e instanceof ErrorIA)) console.error('[cualidades] marca', e)
+    await guardarMarca(marcaId, { ...antes, estado: 'error', error, costo })
+  }
+}
+
+/** «Buscar cualidades de {marca}»: una vez (o de nuevo, con «Buscar de nuevo»). Lo escrito a mano se ve mientras busca. */
+export async function pedirCualidadesMarca(marcaId: number, deLaPieza: number[], deNuevo = false): Promise<{ ok: true } | { error: string }> {
+  const ia = disponibilidad(await estadoIA(), '')
+  if (!ia.disponible) return { error: ia.motivo ?? 'La IA no está disponible.' }
+  const [m] = await db.select({ cualidades: marcas.cualidades }).from(marcas).where(eq(marcas.id, marcaId))
+  if (!m) return { error: 'Esa marca ya no existe.' }
+  const c = limpiarCualidades(m.cualidades)
+  if (c?.estado === 'buscando' && !colgada(c.pedidoEn)) return { ok: true }
+  if (!deNuevo && c?.estado === 'listo' && c.buscadoEn) return { error: 'Esta marca ya tiene sus cualidades buscadas. Para buscar otra vez, usá «Buscar de nuevo».' }
+  await guardarMarca(marcaId, { estado: 'buscando', pedidoEn: new Date().toISOString(), buscadoEn: c?.buscadoEn ?? null, items: c?.items ?? [], descartadas: c?.descartadas ?? 0, costo: 0 })
+  await (await cola()).send(COLA_IA, { cualidadesMarca: { marca: marcaId, productos: deLaPieza.slice(0, 30) } })
+  return { ok: true }
+}
+
+/** Una cualidad de la marca escrita a mano por Lucas (vale para todos sus productos, como las encontradas). */
+export async function sumarAManoMarca(marcaId: number, texto: unknown, tipo: 'sello' | 'uso'): Promise<{ ok: true } | { error: string }> {
+  const [m] = await db.select({ cualidades: marcas.cualidades }).from(marcas).where(eq(marcas.id, marcaId))
+  if (!m) return { error: 'Esa marca ya no existe.' }
+  const c = limpiarCualidades(m.cualidades) ?? { estado: 'listo' as const, pedidoEn: new Date().toISOString(), buscadoEn: null, items: [], descartadas: 0, costo: 0 }
+  const nueva: Cualidad = { texto: String(texto ?? ''), tipo, fuentes: [], mano: true }
+  const limpias = limpiarCualidades({ ...c, items: unirCualidades(c.items, [nueva]) })
+  if (!limpias || limpias.items.length === c.items.length) return { error: tipo === 'sello' ? 'Escribí un sello corto (hasta 26 letras), sin promesas de salud, que no esté ya.' : 'Escribí un uso corto (hasta 50 letras), sin promesas de salud, que no esté ya.' }
+  await guardarMarca(marcaId, limpias)
   return { ok: true }
 }

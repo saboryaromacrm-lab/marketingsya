@@ -11,6 +11,7 @@ export type Cualidad = {
   tipo: TipoCualidad
   fuentes: FuenteCualidad[]
   envase?: boolean // se lee en la foto del envase
+  envases?: number // en la búsqueda de la marca: en cuántos de los envases se lee (2 o más)
   erp?: boolean // sale del nombre o las etiquetas del ERP
   mano?: boolean // la escribió Lucas
 }
@@ -133,7 +134,7 @@ export type Confianza = { texto: string; nivel: 'oficial' | 'varios' | 'uno' | '
 /** De dónde salió y cuánto creerle: «del envase», «de la web oficial», «en 3 sitios», «1 solo sitio: revisá el envase». */
 export function confianzaDe(c: Cualidad, m?: FuentesMarca | null): Confianza {
   if (c.mano) return { texto: 'escrita por vos', nivel: 'mano' }
-  if (c.envase) return { texto: 'del envase', nivel: 'oficial' }
+  if (c.envase) return { texto: (c.envases ?? 0) > 1 ? `en ${c.envases} envases` : 'del envase', nivel: 'oficial' }
   const oficiales = c.fuentes.filter((f) => esOficial(f.url, m))
   if (oficiales.length) return { texto: /instagram|facebook/.test(dominio(oficiales[0].url) ?? '') ? 'de las redes oficiales' : 'de la web oficial', nivel: 'oficial' }
   if (c.erp) return { texto: 'del ERP', nivel: 'erp' }
@@ -175,6 +176,7 @@ export function unirCualidades(...listas: Cualidad[][]): Cualidad[] {
     // El texto del ERP o de Lucas gana sobre el de la IA
     if ((c.erp || c.mano) && !(ya.erp || ya.mano)) ya.texto = c.texto
     if (c.envase) ya.envase = true
+    if ((c.envases ?? 0) > (ya.envases ?? 0)) ya.envases = c.envases
     if (c.erp) ya.erp = true
     if (c.mano) ya.mano = true
   }
@@ -183,13 +185,13 @@ export function unirCualidades(...listas: Cualidad[][]): Cualidad[] {
   return todas.map((c, i) => ({ c, i })).sort((a, b) => orden(a.c) - orden(b.c) || a.i - b.i).map((x) => x.c)
 }
 
-type ItemIA = { texto?: unknown; tipo?: unknown; fuentes?: unknown; envase?: unknown }
+type ItemIA = { texto?: unknown; tipo?: unknown; fuentes?: unknown; envase?: unknown; envases?: unknown }
 
 /**
  * Lo que devuelve la IA, limpio: solo sellos y usos cortos, sin promesas de salud, con fuentes que estén entre los
  * resultados que de verdad trajo la búsqueda (una dirección inventada se descarta) y «del envase» solo si se mandó la foto.
  */
-export function limpiarRespuestaIA(json: unknown, o: { urlsVistas: Set<string>; conFoto: boolean; prohibidas?: string[] }): { items: Cualidad[]; descartadas: number } {
+export function limpiarRespuestaIA(json: unknown, o: { urlsVistas: Set<string>; conFoto: boolean; prohibidas?: string[]; fotos?: number }): { items: Cualidad[]; descartadas: number } {
   const lista = Array.isArray((json as { cualidades?: unknown })?.cualidades) ? ((json as { cualidades: ItemIA[] }).cualidades) : []
   const vistas = new Set([...o.urlsVistas].map((u) => u.replace(/\/+$/, '')))
   const dominiosVistos = new Set([...o.urlsVistas].map(dominio).filter(Boolean))
@@ -210,9 +212,12 @@ export function limpiarRespuestaIA(json: unknown, o: { urlsVistas: Set<string>; 
       const titulo = limpiarTexto((f as { titulo?: unknown }).titulo, 120) ?? d
       fuentes.push({ url: url.slice(0, 400), titulo })
     }
-    const envase = o.conFoto && x.envase === true
+    // En la búsqueda de la marca llegan varias fotos: «envases» dice en cuántas se lee (nunca más que las que se mandaron)
+    const fotos = o.conFoto ? Math.max(1, o.fotos ?? 1) : 0
+    const envases = typeof x.envases === 'number' && Number.isFinite(x.envases) ? Math.min(fotos, Math.max(0, Math.round(x.envases))) : 0
+    const envase = o.conFoto && (x.envase === true || envases > 0)
     if (!fuentes.length && !envase) continue // sin respaldo no se muestra
-    items.push({ texto, tipo, fuentes: fuentes.slice(0, MAX_FUENTES), ...(envase ? { envase: true } : {}) })
+    items.push({ texto, tipo, fuentes: fuentes.slice(0, MAX_FUENTES), ...(envase ? { envase: true } : {}), ...(envases > 1 ? { envases } : {}) })
   }
   const unidas = unirCualidades(items)
   return {
@@ -232,7 +237,8 @@ export function limpiarCualidades(x: unknown): CualidadesProducto | null {
     const texto = tipo ? limpiarTexto(c.texto, tipo === 'sello' ? MAX_SELLO : MAX_USO) : null
     if (!tipo || !texto || esPromesaSalud(texto)) continue
     const fuentes = (Array.isArray(c.fuentes) ? c.fuentes : []).filter((f) => typeof f?.url === 'string' && dominio(f.url)).map((f) => ({ url: f.url, titulo: typeof f.titulo === 'string' ? f.titulo : dominio(f.url)! })).slice(0, MAX_FUENTES)
-    items.push({ texto, tipo, fuentes, ...(c.envase ? { envase: true } : {}), ...(c.erp ? { erp: true } : {}), ...(c.mano ? { mano: true } : {}) })
+    const envases = c.envase && typeof c.envases === 'number' && c.envases > 1 ? Math.min(10, Math.round(c.envases)) : 0
+    items.push({ texto, tipo, fuentes, ...(c.envase ? { envase: true } : {}), ...(envases ? { envases } : {}), ...(c.erp ? { erp: true } : {}), ...(c.mano ? { mano: true } : {}) })
   }
   return {
     estado,
@@ -286,3 +292,44 @@ export function limpiarFuentesMarca(x: unknown): FuentesMarca | null {
 
 /** Una búsqueda que quedó «buscando» más de 10 minutos se colgó (se reinició el servidor): se puede pedir de nuevo. */
 export const colgada = (pedidoEn: string | null | undefined, ahora = Date.now()) => !!pedidoEn && ahora - Date.parse(pedidoEn) > 10 * 60_000
+
+// ---------------------------------------------------------------------------
+// Cualidades de la marca (24/12/2026, pedido de Lucas): lo que se elige en la marca lo llevan todos sus productos, salvo los
+// que se cambiaron a mano. Cada producto tiene hasta 3 pastillas en total.
+
+export type Eleccion = { pastillas: string[]; uso: string | null }
+
+/** ¿La marca tiene algo elegido? (si no, cada producto muestra su lista para elegir). */
+export const marcaEligio = (m: Eleccion | null | undefined): boolean => !!m && (m.pastillas.length > 0 || m.uso != null)
+
+/** Lo que lleva el producto en las piezas: lo de su marca si no se cambió en el producto (y tiene marca), si no lo suyo. */
+export function efectivas(p: Eleccion & { propias: boolean }, m: Eleccion | null | undefined): Eleccion & { comoMarca: boolean } {
+  if (m && !p.propias) return { pastillas: limpiarPastillas(m.pastillas), uso: limpiarUso(m.uso), comoMarca: true }
+  return { pastillas: limpiarPastillas(p.pastillas), uso: limpiarUso(p.uso), comoMarca: false }
+}
+
+/** Pastillas y uso de una fila de la base (producto con los campos de su marca, de un leftJoin). */
+export function eleccionDe(p: Eleccion & { propias: boolean; marcaId: number | null; marcaPastillas: string[] | null; marcaUso: string | null }): Eleccion {
+  const { pastillas, uso } = efectivas(p, p.marcaId != null && p.marcaPastillas ? { pastillas: p.marcaPastillas, uso: p.marcaUso } : null)
+  return { pastillas, uso }
+}
+
+/**
+ * Lo que se puede elegir: solo lo que está en las listas (las del producto y las de su marca). Lo demás se descarta, así
+ * nunca llega a una pieza algo que no pasó por las reglas.
+ */
+export function eleccionValida(pastillas: unknown, uso: unknown, listas: Cualidad[][]): Eleccion {
+  const todas = listas.flat()
+  const sellos = new Set(todas.filter((x) => x.tipo === 'sello').map((x) => claveDe(x.texto)))
+  const usos = new Set(todas.filter((x) => x.tipo === 'uso').map((x) => claveDe(x.texto)))
+  const u = limpiarUso(uso)
+  const pedidas = (Array.isArray(pastillas) ? pastillas : []).filter((t) => typeof t === 'string' && sellos.has(claveDe(t)))
+  return { pastillas: limpiarPastillas(pedidas), uso: u && usos.has(claveDe(u)) ? u : null }
+}
+
+/** Los productos de la marca que van a la búsqueda: primero los de la pieza (sus envases se miran), después los demás. */
+export function muestraMarca<T extends { id: number; foto: boolean }>(deLaPieza: number[], todos: T[], o = { fotos: 3, nombres: 25 }): { fotos: T[]; nombres: T[] } {
+  const enPieza = new Set(deLaPieza)
+  const orden = [...todos.filter((x) => enPieza.has(x.id)), ...todos.filter((x) => !enPieza.has(x.id))]
+  return { fotos: orden.filter((x) => x.foto).slice(0, o.fotos), nombres: orden.slice(0, o.nombres) }
+}

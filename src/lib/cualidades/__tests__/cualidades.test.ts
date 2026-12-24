@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  claveDe, colgada, confianzaDe, cualidadesDelErp, esOficial, esPromesaSalud, limpiarCualidades, limpiarFuentesMarca,
+  claveDe, colgada, confianzaDe, cualidadesDelErp, efectivas, eleccionValida, esOficial, marcaEligio, muestraMarca, esPromesaSalud, limpiarCualidades, limpiarFuentesMarca,
   limpiarPastillas, limpiarRespuestaIA, limpiarTexto, limpiarUrlMarca, limpiarUso, unirCualidades, type Cualidad,
 } from '../reglas'
 
@@ -104,5 +104,56 @@ describe('cualidades', () => {
     expect(m).toMatchObject({ web: null, instagram: 'https://www.instagram.com/molinosdelbosque', confirmadas: false, nombreEnvase: 'Molinos del Bosque' })
     expect(colgada(new Date(Date.now() - 11 * 60_000).toISOString())).toBe(true)
     expect(colgada(new Date().toISOString())).toBe(false)
+  })
+})
+
+describe('cualidades de la marca', () => {
+  const marca = { pastillas: ['Sin TACC', 'Sin conservantes'], uso: 'Ideal para el desayuno' }
+
+  it('el producto lleva lo de la marca hasta que se cambia en el producto', () => {
+    expect(efectivas({ propias: false, pastillas: [], uso: null }, marca)).toEqual({ ...marca, comoMarca: true })
+    expect(efectivas({ propias: true, pastillas: ['Integral'], uso: null }, marca)).toEqual({ pastillas: ['Integral'], uso: null, comoMarca: false })
+    // Sin marca (granel), siempre lo suyo
+    expect(efectivas({ propias: false, pastillas: ['Sin sal agregada'], uso: null }, null)).toEqual({ pastillas: ['Sin sal agregada'], uso: null, comoMarca: false })
+    expect(marcaEligio(marca)).toBe(true)
+    expect(marcaEligio({ pastillas: [], uso: null })).toBe(false)
+    expect(marcaEligio(null)).toBe(false)
+  })
+
+  it('solo se elige lo que está en las listas del producto o de la marca, hasta 3', () => {
+    const delProducto: Cualidad[] = [{ texto: 'Integral', tipo: 'sello', fuentes: [], erp: true }]
+    const deLaMarca: Cualidad[] = [
+      { texto: 'Sin TACC', tipo: 'sello', fuentes: [], envase: true, envases: 3 },
+      { texto: 'Sin conservantes', tipo: 'sello', fuentes: [], envase: true },
+      { texto: 'Kosher', tipo: 'sello', fuentes: [], envase: true },
+      { texto: 'Ideal para el desayuno', tipo: 'uso', fuentes: [], envase: true },
+    ]
+    expect(eleccionValida(['Sin TACC', 'Integral', 'Baja el colesterol', 'Inventada', 'Kosher', 'Sin conservantes'], 'Ideal para el desayuno', [delProducto, deLaMarca]))
+      .toEqual({ pastillas: ['Sin TACC', 'Integral', 'Kosher'], uso: 'Ideal para el desayuno' })
+    expect(eleccionValida(['Integral'], 'Para la vianda', [deLaMarca])).toEqual({ pastillas: [], uso: null })
+  })
+
+  it('«en N envases» con las fotos que se mandaron (nunca más)', () => {
+    const urls = new Set(['https://www.molinosdelbosque.com.ar/productos'])
+    const r = limpiarRespuestaIA({ cualidades: [
+      { texto: 'Sin TACC', tipo: 'sello', envases: 7, fuentes: [] },
+      { texto: 'Kosher', tipo: 'sello', envases: 1, fuentes: [] },
+      { texto: 'Sin conservantes', tipo: 'sello', envases: 0, fuentes: [{ url: 'https://www.molinosdelbosque.com.ar/productos', titulo: 'Productos' }] },
+      { texto: 'Vegano', tipo: 'sello', envases: 0, fuentes: [] },
+    ] }, { urlsVistas: urls, conFoto: true, fotos: 3 })
+    expect(r.items.map((c) => [c.texto, confianzaDe(c, { estado: 'listo', confirmadas: true, web: 'https://molinosdelbosque.com.ar' }).texto])).toEqual([
+      ['Sin TACC', 'en 3 envases'], ['Kosher', 'del envase'], ['Sin conservantes', 'de la web oficial'],
+    ])
+    // Sin fotos, «envases» no cuenta
+    expect(limpiarRespuestaIA({ cualidades: [{ texto: 'Sin TACC', tipo: 'sello', envases: 2, fuentes: [] }] }, { urlsVistas: urls, conFoto: false }).items).toEqual([])
+    // Al leerlo de la base se conserva
+    expect(limpiarCualidades({ estado: 'listo', items: [{ texto: 'Sin TACC', tipo: 'sello', fuentes: [], envase: true, envases: 3 }] })?.items[0].envases).toBe(3)
+  })
+
+  it('para la búsqueda de la marca van primero los envases de la pieza', () => {
+    const todos = [{ id: 1, foto: true }, { id: 2, foto: false }, { id: 3, foto: true }, { id: 4, foto: true }, { id: 5, foto: true }]
+    const m = muestraMarca([5, 2], todos)
+    expect(m.fotos.map((x) => x.id)).toEqual([5, 1, 3])
+    expect(m.nombres.map((x) => x.id)).toEqual([2, 5, 1, 3, 4])
   })
 })
