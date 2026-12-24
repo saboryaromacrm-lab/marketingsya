@@ -50,6 +50,11 @@ export const marcas = pgTable('marcas', {
   logoPropio: text('logo_propio'),
   // Web y redes oficiales (las busca la IA la primera vez y Lucas las confirma): la búsqueda de cualidades empieza por ahí (22/12/2026)
   fuentes: jsonb('fuentes').$type<FuentesMarca>(),
+  // Cualidades de la marca (24/12/2026): lo que encontró la IA para toda la línea y lo que eligió Lucas (hasta 3 pastillas y el
+  // uso de la línea chica). Lo llevan todos sus productos que no se cambiaron a mano (productos.cualidades_propias).
+  cualidades: jsonb('cualidades').$type<CualidadesProducto>(),
+  pastillas: text('pastillas').array().notNull().default(sql`'{}'::text[]`),
+  usoPiezas: text('uso_piezas'),
   cantidadProductos: integer('cantidad_productos').notNull().default(0),
   huella: text('huella').notNull(),
   dadaDeBaja: boolean('dada_de_baja').notNull().default(false),
@@ -75,6 +80,8 @@ export const productos = pgTable(
     cualidades: jsonb('cualidades').$type<CualidadesProducto>(),
     pastillas: text('pastillas').array().notNull().default(sql`'{}'::text[]`),
     usoPiezas: text('uso_piezas'),
+    // false = lleva lo elegido en su marca; true = se cambió en este producto (pastillas y uso de arriba) (24/12/2026)
+    cualidadesPropias: boolean('cualidades_propias').notNull().default(false),
     marcaId: integer('marca_id').references(() => marcas.id),
     categoria: text('categoria'),
     subcategoria: text('subcategoria'),

@@ -16,8 +16,9 @@ import { formaDe } from '@/lib/disenos/reglas'
 import { conEnlace, limpiarEnlace } from '@/lib/enlaces/reglas'
 import { usaQR } from '@/lib/disenos/libre-reglas'
 import { qrContacto } from '@/lib/piezas/qr'
+import { eleccionDe } from '@/lib/cualidades/reglas'
 
-const { promos, promoFilas, productos, listas } = esquema
+const { promos, promoFilas, productos, listas, marcas } = esquema
 
 export type FilaPromo = typeof promoFilas.$inferSelect
 export type ProductoPromo = { id: number; nombre: string; foto: string | null; erp: ProductoNormalizado; tipo: string; dadoDeBaja: boolean; pastillas?: string[] }
@@ -29,14 +30,18 @@ export async function cargarPromo(id: number) {
   const ids = [...new Set(filas.flatMap((f) => f.productos.map((p) => p.id)))]
   const prods = ids.length
     ? await db
-        .select({ id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})`, foto: fotoEfectiva, erp: productos.erp, tipo: productos.tipo, dadoDeBaja: productos.dadoDeBaja, pastillas: productos.pastillas })
+        .select({
+          id: productos.id, nombre: sql<string>`coalesce(${productos.nombrePiezas}, ${productos.nombreSugerido})`, foto: fotoEfectiva, erp: productos.erp, tipo: productos.tipo, dadoDeBaja: productos.dadoDeBaja,
+          pastillas: productos.pastillas, uso: productos.usoPiezas, propias: productos.cualidadesPropias, marcaId: productos.marcaId, marcaPastillas: marcas.pastillas, marcaUso: marcas.usoPiezas,
+        })
         .from(productos)
+        .leftJoin(marcas, eq(marcas.id, productos.marcaId))
         .where(inArray(productos.id, ids))
     : []
   const [{ contacto }, diseno] = await Promise.all([leerConfig(), temaDePieza('promo', promo.disenoId, promo.disenoVersion)])
   // La variante (logo en círculo o cinta verde) sale del diseño elegido
   const variante: '1' | '2' = diseno.diseno ? (diseno.diseno.variante === '2' ? '2' : '1') : promo.diseno
-  return { promo, filas, contacto: conEnlace(contacto, limpiarEnlace(promo.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, variante, productos: new Map<number, ProductoPromo>(prods.map((p) => [p.id, { ...p, foto: p.foto ? urlMedia(p.foto) : null }])) }
+  return { promo, filas, contacto: conEnlace(contacto, limpiarEnlace(promo.enlace)), tema: diseno.tema, diseno: diseno.diseno, disenoVersion: diseno.version, variante, productos: new Map<number, ProductoPromo>(prods.map((p) => [p.id, { id: p.id, nombre: p.nombre, erp: p.erp, tipo: p.tipo, dadoDeBaja: p.dadoDeBaja, foto: p.foto ? urlMedia(p.foto) : null, pastillas: eleccionDe(p).pastillas }])) }
 }
 export type PromoCargada = NonNullable<Awaited<ReturnType<typeof cargarPromo>>>
 

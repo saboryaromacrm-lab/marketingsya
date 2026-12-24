@@ -23,6 +23,7 @@ import { aplicarTema, formaDe } from '@/lib/disenos/reglas'
 import { lugarDePlaca } from '@/lib/disenos/adornos-reglas'
 import { htmlCatalogo, type MarcaPieza } from './plantilla-catalogo'
 import { conEntradas } from './entradas'
+import { eleccionDe } from '@/lib/cualidades/reglas'
 
 const { carruseles, productos, marcas } = esquema
 
@@ -43,6 +44,10 @@ export async function productosPieza(ids: number[]): Promise<Map<number, Product
       fraseGrande: productos.fraseGrande,
       pastillas: productos.pastillas,
       uso: productos.usoPiezas,
+      propias: productos.cualidadesPropias,
+      marcaId: productos.marcaId,
+      marcaPastillas: marcas.pastillas,
+      marcaUso: marcas.usoPiezas,
       erp: productos.erp,
       dadoDeBaja: productos.dadoDeBaja,
       excluido: productos.excluirDePiezas,
@@ -53,7 +58,7 @@ export async function productosPieza(ids: number[]): Promise<Map<number, Product
   return new Map(
     filas.map((p) => [p.id, {
       id: p.id, nombre: p.nombre, marca: p.marca, foto: p.foto ? urlMedia(p.foto) : null, granel: p.tipo === 'granel',
-      categoria: p.categoria, frase: p.frase, fraseGrande: p.fraseGrande, pastillas: p.pastillas, uso: p.uso, erp: p.erp, dadoDeBaja: p.dadoDeBaja, excluido: p.excluido,
+      categoria: p.categoria, frase: p.frase, fraseGrande: p.fraseGrande, ...eleccionDe(p), erp: p.erp, dadoDeBaja: p.dadoDeBaja, excluido: p.excluido,
       presentaciones: p.erp.presentaciones.map((x) => ({ tamano: x.tamano, kg: x.kg ?? null })),
     }]),
   )
