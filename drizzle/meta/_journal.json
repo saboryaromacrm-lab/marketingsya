@@ -225,6 +225,13 @@
       "when": 1797580000000,
       "tag": "0031_cualidades_marca",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797660000000,
+      "tag": "0032_subidas",
+      "breakpoints": true
     }
   ]
 }

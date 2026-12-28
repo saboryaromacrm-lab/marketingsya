@@ -275,7 +275,7 @@ export function Publicar({ pieza, placas, exportacion, textoInicial, altInicial,
   )
 }
 
-function Destino({ red, titulo, detalle, valor, alCambiar, deshabilitado = false }: { red: 'instagram' | 'facebook'; titulo: string; detalle: string; valor: boolean; alCambiar: (v: boolean) => void; deshabilitado?: boolean }) {
+export function Destino({ red, titulo, detalle, valor, alCambiar, deshabilitado = false }: { red: 'instagram' | 'facebook'; titulo: string; detalle: string; valor: boolean; alCambiar: (v: boolean) => void; deshabilitado?: boolean }) {
   return (
     <label className={`destino-meta ${deshabilitado ? 'destino-meta-apagado' : ''}`}>
       <input type="checkbox" checked={valor} disabled={deshabilitado} onChange={(e) => alCambiar(e.target.checked)} />

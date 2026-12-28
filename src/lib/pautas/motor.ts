@@ -1,5 +1,6 @@
 import { destinoDePieza } from '@/lib/enlaces/piezas'
 import 'server-only'
+import { posterDe } from '@/lib/subidas/reglas'
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
 import type { EstadoPauta } from '@/lib/db/esquema'
@@ -72,15 +73,17 @@ export async function promocionable(publicacionId: number): Promise<Promocionabl
   // Feed o reel de Instagram (los reels también se pueden promocionar); de Facebook, solo posteos del feed
   const ds = await db.select().from(publicacionDestinos).where(and(eq(publicacionDestinos.publicacionId, publicacionId), inArray(publicacionDestinos.ubicacion, ['feed', 'reel']), eq(publicacionDestinos.estado, 'ok')))
   const ig = ds.find((d) => d.red === 'instagram' && d.metaId)
-  const fb = ds.find((d) => d.red === 'facebook' && d.ubicacion === 'feed' && d.metaId && pub.formato === 'imagenes')
-  if (!ig && !fb) return null
   const [exp] = pub.exportacionId ? await db.select({ archivos: exportaciones.archivos }).from(exportaciones).where(eq(exportaciones.id, pub.exportacionId)) : []
+  // En las subidas propias, un video del feed de Facebook va en su propio posteo de video: ese no se promociona desde acá
+  const fb = ds.find((d) => d.red === 'facebook' && d.ubicacion === 'feed' && d.metaId && pub.formato === 'imagenes' && !(exp?.archivos[d.placas[0] ?? 0] ?? '').endsWith('.mp4'))
+  if (!ig && !fb) return null
   const primera = pub.formato !== 'imagenes' ? 1 : (ig ?? fb)!.placas[0] ?? 0
   return {
     id: pub.id,
     titulo: pub.titulo,
     texto: pub.texto,
-    imagen: exp?.archivos[primera] ? urlMedia(exp.archivos[primera]) : null,
+    // Un video de una subida propia: su cuadro de portada (va al lado, con el mismo nombre)
+    imagen: exp?.archivos[primera] ? urlMedia(posterDe(exp.archivos[primera])) : null,
     publicadaEn: (ig ?? fb)!.publicadoEn,
     instagram: ig ? { media: ig.metaId!, enlace: ig.enlace } : null,
     facebook: fb ? { post: fb.metaId!, enlace: fb.enlace } : null,

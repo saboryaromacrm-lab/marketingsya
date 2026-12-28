@@ -2,7 +2,7 @@ import type { EstadoExportacion, EstadoPauta, EstadoPublicacion } from '@/lib/db
 
 // Reglas para borrar una pieza (carrusel, promo o video propio). Sin base de datos: se prueban solas.
 
-export type TipoPieza = 'carrusel' | 'promo' | 'video'
+export type TipoPieza = 'carrusel' | 'promo' | 'video' | 'subida'
 export type Bloqueo = { motivo: string; enlace: string | null }
 
 /** Publicaciones que todavía pueden salir: la pieza no se borra hasta cancelarlas. */
@@ -12,7 +12,7 @@ export const PAUTA_ACTIVA: readonly EstadoPauta[] = ['creando', 'en_revision', '
 /** Exportaciones que todavía están escribiendo archivos. */
 export const EXPORTANDO: readonly EstadoExportacion[] = ['en_cola', 'corriendo']
 
-export const NOMBRE_TIPO: Record<TipoPieza, string> = { carrusel: 'carrusel', promo: 'promo', video: 'video propio' }
+export const NOMBRE_TIPO: Record<TipoPieza, string> = { carrusel: 'carrusel', promo: 'promo', video: 'video propio', subida: 'subida' }
 
 /**
  * Por qué no se puede borrar (o null si se puede). Lo publicado sí se borra: en Instagram y Facebook queda,

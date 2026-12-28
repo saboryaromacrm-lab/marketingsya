@@ -10,30 +10,33 @@ import { limpiarFormatosCarrusel } from '@/lib/video/tipos'
 import { textoVigencia } from '@/lib/promos/fechas'
 import { MenuCreacion } from '../MenuCreacion'
 import { GrillaPiezas, type TarjetaPieza } from './GrillaPiezas'
+import { listarSubidas } from '@/lib/subidas/datos'
+import { cuentaArchivos, TIPOS as TIPOS_SUBIDA } from '@/lib/subidas/reglas'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Mis piezas' }
 
 const { carruseles, promos, exportaciones, publicaciones, piezasVideo, videos: biblioteca } = esquema
 
-const VER = { todas: 'Todas', carruseles: 'Carruseles', una: 'Una imagen', catalogos: 'Catálogos', historias: 'Historias', reels: 'Reels', promos: 'Promos', videos: 'Videos propios' } as const
+const VER = { todas: 'Todas', carruseles: 'Carruseles', una: 'Una imagen', catalogos: 'Catálogos', historias: 'Historias', reels: 'Reels', promos: 'Promos', videos: 'Videos propios', subidas: 'Subidas' } as const
 type Ver = keyof typeof VER
 const ESTADOS = { todos: 'Cualquier estado', borrador: 'Borrador', lista: 'Lista', programada: 'Programada', publicada: 'Publicada' } as const
 type Estado = Exclude<keyof typeof ESTADOS, 'todos'>
 const CLASE: Record<Estado, string> = { borrador: 'chip-en_cola', lista: '', programada: 'chip-en_cola', publicada: 'chip-ok' }
 
-type Pieza = { tipo: 'carrusel' | 'promo' | 'video'; una?: boolean; catalogo?: boolean; id: number; titulo: string; detalle: string; formatos: string[]; historia: boolean; reel: boolean; actualizado: Date; exportacionId: number | null; miniatura?: string | null }
+type Pieza = { tipo: 'carrusel' | 'promo' | 'video' | 'subida'; una?: boolean; productos?: string[]; estadoPropio?: Estado; catalogo?: boolean; id: number; titulo: string; detalle: string; formatos: string[]; historia: boolean; reel: boolean; actualizado: Date; exportacionId: number | null; miniatura?: string | null }
 
 export default async function MisPiezas({ searchParams }: { searchParams: Promise<{ ver?: string; q?: string; estado?: string }> }) {
   const q = await searchParams
   const ver: Ver = q.ver && q.ver in VER ? (q.ver as Ver) : 'todas'
   const estadoFiltro = q.estado && q.estado in ESTADOS && q.estado !== 'todos' ? (q.estado as Estado) : null
   const buscar = (q.q ?? '').trim().toLowerCase()
-  const [cs, ps, pubs, vs] = await Promise.all([
+  const [cs, ps, pubs, vs, ss] = await Promise.all([
     db.select().from(carruseles).orderBy(desc(carruseles.actualizadoEn)).limit(200),
     db.select().from(promos).orderBy(desc(promos.actualizadoEn)).limit(200),
     db.select({ tipo: publicaciones.tipo, ref: publicaciones.referenciaId, estado: publicaciones.estado }).from(publicaciones),
     db.select().from(piezasVideo).orderBy(desc(piezasVideo.actualizadoEn)).limit(200),
+    listarSubidas(),
   ])
   // Videos propios: de miniatura, la del primer clip (hasta que haya un video armado)
   const primeros = [...new Set(vs.map((v) => v.contenido.clips?.[0]?.videoId).filter((x): x is number => Number.isInteger(x)))]
@@ -63,6 +66,12 @@ export default async function MisPiezas({ searchParams }: { searchParams: Promis
         historia: !!f.historiaVideo, reel: !!f.reel, miniatura: mini ? urlMedia(mini) : null,
       }
     }),
+    // Subidas propias (fotos y videos que no armó la plataforma): su estado sale de sus publicaciones
+    ...ss.map((x): Pieza => ({
+      tipo: 'subida', id: x.id, titulo: x.titulo, detalle: `${TIPOS_SUBIDA[x.tipo].nombre.toLowerCase()} · ${cuentaArchivos(x.clases)}`, actualizado: x.actualizadoEn, exportacionId: null,
+      formatos: [x.tipo === 'reel' ? 'Reel' : x.tipo === 'historias' ? 'Historias' : x.tipo === 'foto' ? 'Foto de feed' : 'Carrusel'],
+      historia: x.tipo === 'historias', reel: x.tipo === 'reel', miniatura: x.miniatura ? urlMedia(x.miniatura) : null, productos: x.productos, estadoPropio: x.estado,
+    })),
   ].sort((a, b) => b.actualizado.getTime() - a.actualizado.getTime())
 
   const expIds = piezas.map((p) => p.exportacionId).filter((x): x is number => x != null)
@@ -70,6 +79,7 @@ export default async function MisPiezas({ searchParams }: { searchParams: Promis
   // Si no hay imágenes exportadas, la miniatura es la portada del último video armado
   const videos = await db.select({ tipo: exportaciones.tipo, ref: exportaciones.referenciaId, archivos: exportaciones.archivos }).from(exportaciones).where(sql`${exportaciones.formato} is not null and ${exportaciones.estado} = 'ok'`).orderBy(desc(exportaciones.id)).limit(400)
   const estadoDe = (p: Pieza): Estado => {
+    if (p.estadoPropio) return p.estadoPropio
     const mias = pubs.filter((x) => x.tipo === p.tipo && x.ref === p.id)
     if (mias.some((x) => x.estado === 'publicada' || x.estado === 'parcial')) return 'publicada'
     if (mias.some((x) => x.estado === 'programada' || x.estado === 'reintentando' || x.estado === 'publicando')) return 'programada'
@@ -80,8 +90,8 @@ export default async function MisPiezas({ searchParams }: { searchParams: Promis
     const v = videos.find((x) => x.tipo === p.tipo && x.ref === p.id)?.archivos[1]
     return a ? urlMedia(a) : v ? urlMedia(v) : p.miniatura ?? null
   }
-  const pasaVer = (p: Pieza, v: Ver) => v === 'todas' || (v === 'carruseles' && p.tipo === 'carrusel' && !p.una) || (v === 'una' && !!p.una) || (v === 'catalogos' && !!p.catalogo) || (v === 'promos' && p.tipo === 'promo') || (v === 'historias' && p.historia) || (v === 'reels' && p.reel) || (v === 'videos' && p.tipo === 'video')
-  const conBusqueda = piezas.filter((p) => !buscar || p.titulo.toLowerCase().includes(buscar)).map((p) => ({ ...p, estado: estadoDe(p) })).filter((p) => !estadoFiltro || p.estado === estadoFiltro)
+  const pasaVer = (p: Pieza, v: Ver) => v === 'todas' || (v === 'carruseles' && p.tipo === 'carrusel' && !p.una) || (v === 'una' && !!p.una) || (v === 'catalogos' && !!p.catalogo) || (v === 'promos' && p.tipo === 'promo') || (v === 'historias' && p.historia) || (v === 'reels' && p.reel) || (v === 'videos' && p.tipo === 'video') || (v === 'subidas' && p.tipo === 'subida')
+  const conBusqueda = piezas.filter((p) => !buscar || p.titulo.toLowerCase().includes(buscar) || !!p.productos?.some((n) => n.toLowerCase().includes(buscar))).map((p) => ({ ...p, estado: estadoDe(p) })).filter((p) => !estadoFiltro || p.estado === estadoFiltro)
   const lista = conBusqueda.filter((p) => pasaVer(p, ver))
   const enlace = (v: Ver) => `/creacion/piezas?${new URLSearchParams({ ...(v !== 'todas' ? { ver: v } : {}), ...(q.q ? { q: q.q } : {}), ...(estadoFiltro ? { estado: estadoFiltro } : {}) })}`
 
@@ -106,12 +116,12 @@ export default async function MisPiezas({ searchParams }: { searchParams: Promis
             <GrillaPiezas
               piezas={lista.map((p): TarjetaPieza => ({
                 tipo: p.tipo, id: p.id, titulo: p.titulo, detalle: p.detalle, formatos: p.formatos, reel: p.reel, imagen: miniatura(p),
-                editar: p.tipo === 'carrusel' ? `/carruseles/${p.id}` : p.tipo === 'promo' ? `/promos/${p.id}` : `/creacion/videos/${p.id}`,
+                editar: p.tipo === 'carrusel' ? `/carruseles/${p.id}` : p.tipo === 'promo' ? `/promos/${p.id}` : p.tipo === 'subida' ? `/publicaciones/subir/${p.id}` : `/creacion/videos/${p.id}`,
                 estado: ESTADOS[p.estado].toUpperCase(), claseEstado: CLASE[p.estado], publicada: p.estado === 'publicada', cuando: cuando(p.actualizado),
               }))}
             />
           ) : (
-            <div className="vacio"><b>No hay piezas acá.</b> Armá una nueva desde <Link prefetch={false} href="/creacion">Nueva pieza</Link>.</div>
+            <div className="vacio"><b>No hay piezas acá.</b> {ver === 'subidas' ? <>Subí tus fotos y videos desde <Link prefetch={false} href="/publicaciones/subir">Publicaciones › Subir fotos o videos</Link>.</> : <>Armá una nueva desde <Link prefetch={false} href="/creacion">Nueva pieza</Link>.</>}</div>
           )}
         </div>
       </div>

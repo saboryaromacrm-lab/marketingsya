@@ -10,8 +10,10 @@ export const ContextoIA = createContext<DisponibilidadIA>({ disponible: false, m
 type Respuesta = { ok: true; texto: string } | { error: string }
 
 /** Botón de IA: pide un texto y lo entrega con `alObtener`. Muestra el costo aproximado y los errores. */
-export function BotonIA({ texto, pedir, alObtener, chico = true }: { texto: string; pedir: () => Promise<Respuesta>; alObtener: (t: string) => void; chico?: boolean }) {
-  const ia = useContext(ContextoIA)
+/** `costo` cambia el costo que se muestra (cuando el pedido no es el típico, como escribir mirando las fotos). */
+export function BotonIA({ texto, pedir, alObtener, chico = true, costo }: { texto: string; pedir: () => Promise<Respuesta>; alObtener: (t: string) => void; chico?: boolean; costo?: string }) {
+  const contexto = useContext(ContextoIA)
+  const ia = costo ? { ...contexto, costo } : contexto
   const [pendiente, empezar] = useTransition()
   const [error, setError] = useState<string | null>(null)
   return (

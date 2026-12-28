@@ -46,20 +46,27 @@ async function publicarContenedor(g: Graph, ig: string, contenedor: string, inte
   return { metaId: id, enlace }
 }
 
-/** Feed de Instagram: una imagen sola, o un carrusel de 2 a 10. */
-export async function instagramFeed(b: Base, urls: string[], texto: string, alt: string | null): Promise<Publicado> {
+/**
+ * Feed de Instagram: una imagen sola, o un carrusel de 2 a 10. En el carrusel puede haber videos (`videos[i]`, las
+ * subidas propias): van como «VIDEO» y se espera a que Instagram los procese (como un reel).
+ */
+export async function instagramFeed(b: Base, urls: string[], texto: string, alt: string | null, videos: boolean[] = []): Promise<Publicado> {
   const ig = instagramDe(b.cuentas)
   if (urls.length < 1 || urls.length > 10) throw new ErrorMeta({ mensaje: 'Instagram acepta de 1 a 10 imágenes por posteo.', reintentable: false })
   let contenedor: string
   if (urls.length === 1) {
+    if (videos[0]) throw new ErrorMeta({ mensaje: 'Un video solo va como reel, no como foto del feed.', reintentable: false })
     contenedor = (await conAlt(alt, (a) => b.g.post<{ id: string }>(`${ig}/media`, { image_url: urls[0], caption: texto, alt_text: a }))).id
   } else {
     const hijos: string[] = []
-    for (const url of urls) hijos.push((await conAlt(alt, (a) => b.g.post<{ id: string }>(`${ig}/media`, { image_url: url, is_carousel_item: true, alt_text: a }))).id)
-    for (const h of hijos) await esperarContenedor(b.g, h)
+    for (const [i, url] of urls.entries()) {
+      if (videos[i]) hijos.push((await b.g.post<{ id: string }>(`${ig}/media`, { media_type: 'VIDEO', video_url: url, is_carousel_item: true })).id)
+      else hijos.push((await conAlt(alt, (a) => b.g.post<{ id: string }>(`${ig}/media`, { image_url: url, is_carousel_item: true, alt_text: a }))).id)
+    }
+    for (const [i, h] of hijos.entries()) await esperarContenedor(b.g, h, videos[i] ? ESPERA_VIDEO : 20)
     contenedor = (await b.g.post<{ id: string }>(`${ig}/media`, { media_type: 'CAROUSEL', children: hijos.join(','), caption: texto })).id
   }
-  return publicarContenedor(b.g, ig, contenedor)
+  return publicarContenedor(b.g, ig, contenedor, videos.some(Boolean) ? ESPERA_VIDEO : 20)
 }
 
 /** Historia de Instagram (una imagen; las historias no llevan texto). */

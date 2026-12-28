@@ -15,7 +15,7 @@ export class FotoInvalida extends Error {}
 
 // Las fotos HEIC del iPhone no se pueden abrir con esta herramienta: se reconocen por su firma
 // para dar un mensaje claro. (Desde Safari normalmente se suben ya convertidas a JPG.)
-function esHeic(b: Buffer) {
+export function esHeic(b: Buffer) {
   const marca = b.subarray(4, 12).toString('latin1')
   return marca.startsWith('ftyp') && ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(marca.slice(4))
 }

@@ -10,6 +10,8 @@ import { urlMedia } from '@/lib/media'
 import { estadoMeta } from '@/lib/meta/conexion'
 import { NOMBRE_QUE, textoCuando, type QuePublicar } from '@/lib/publicaciones/reglas'
 import { ListaPublicaciones, type FilaPublicacion } from './ListaPublicaciones'
+import { Icono } from '@/components/Icono'
+import { posterDe } from '@/lib/subidas/reglas'
 
 export const dynamic = 'force-dynamic'
 // Siempre al día al volver: lo que muestra cambia solo o desde otra pantalla (no se reusa lo visto, ver staleTimes en next.config)
@@ -58,14 +60,20 @@ export default async function Publicaciones({ searchParams }: { searchParams: Pr
     const primera = p.formato !== 'imagenes' ? 1 : ds[0]?.placas[0] ?? 0
     const feed = ds.find((d) => d.ubicacion === 'feed')
     const historias = new Set(ds.filter((d) => d.ubicacion === 'historia').flatMap((d) => d.placas)).size
+    const nombreTipo = p.tipo === 'carrusel' ? 'Carrusel' : p.tipo === 'promo' ? 'Promo' : p.tipo === 'subida' ? 'Subida' : 'Video propio'
+    // En las subidas puede haber videos en el feed o en las historias: se cuentan como «archivos»
+    const cosa = (n: number) => p.tipo === 'subida' ? `${n} ${n === 1 ? 'archivo' : 'archivos'}` : `${n} ${n === 1 ? 'imagen' : 'imágenes'}`
+    const mini = arch?.[primera] ? (arch[primera].endsWith('.mp4') ? posterDe(arch[primera]) : arch[primera]) : null
     return {
       id: p.id,
       titulo: p.titulo,
-      detalle: p.formato !== 'imagenes'
-        ? [p.tipo === 'carrusel' ? 'Carrusel' : p.tipo === 'promo' ? 'Promo' : 'Video propio', NOMBRE_QUE[p.formato as QuePublicar] ?? 'Video'].join(' · ')
-        : [p.tipo === 'carrusel' ? 'Carrusel' : p.tipo === 'promo' ? 'Promo' : 'Video propio', feed ? `${feed.placas.length} ${feed.placas.length === 1 ? 'imagen' : 'imágenes'}` : null, historias ? `${historias} ${historias === 1 ? 'historia' : 'historias'}` : null].filter(Boolean).join(' · '),
-      pieza: !existen.has(`${p.tipo}-${p.referenciaId}`) ? null : p.tipo === 'carrusel' ? `/carruseles/${p.referenciaId}` : p.tipo === 'promo' ? `/promos/${p.referenciaId}` : `/creacion/videos/${p.referenciaId}`,
-      miniatura: arch?.[primera] ? urlMedia(arch[primera]) : null,
+      detalle: p.tipo === 'subida'
+        ? [nombreTipo, p.formato === 'reel' ? 'Reel' : null, feed ? cosa(new Set(ds.filter((d) => d.ubicacion === 'feed' && d.red === feed.red).flatMap((d) => d.placas)).size) : null, historias ? `${historias} ${historias === 1 ? 'historia' : 'historias'}` : null].filter(Boolean).join(' · ')
+        : p.formato !== 'imagenes'
+        ? [nombreTipo, NOMBRE_QUE[p.formato as QuePublicar] ?? 'Video'].join(' · ')
+        : [nombreTipo, feed ? `${feed.placas.length} ${feed.placas.length === 1 ? 'imagen' : 'imágenes'}` : null, historias ? `${historias} ${historias === 1 ? 'historia' : 'historias'}` : null].filter(Boolean).join(' · '),
+      pieza: !existen.has(`${p.tipo}-${p.referenciaId}`) ? null : p.tipo === 'carrusel' ? `/carruseles/${p.referenciaId}` : p.tipo === 'promo' ? `/promos/${p.referenciaId}` : p.tipo === 'subida' ? `/publicaciones/subir/${p.referenciaId}` : `/creacion/videos/${p.referenciaId}`,
+      miniatura: mini ? urlMedia(mini) : null,
       estado: p.estado,
       cuando: EN_CURSO.includes(p.estado) ? textoCuando(p.proximoIntento ?? p.programadaPara, ahora) : cuando(p.terminadoEn ?? p.programadaPara, ahora),
       sale: EN_CURSO.includes(p.estado) ? (p.proximoIntento ?? p.programadaPara).toISOString() : null,
@@ -77,7 +85,12 @@ export default async function Publicaciones({ searchParams }: { searchParams: Pr
 
   return (
     <div className="contenido">
-      <Cabecera titulo="Publicaciones" subtitulo="Lo programado, lo publicado y lo que falló en Instagram y Facebook." miga={[{ texto: 'Publicaciones' }]} />
+      <Cabecera
+        titulo="Publicaciones"
+        subtitulo="Lo programado, lo publicado y lo que falló en Instagram y Facebook."
+        miga={[{ texto: 'Publicaciones' }]}
+        acciones={<Link prefetch={false} className="btn btn-pri" href="/publicaciones/subir"><Icono nombre="cloud_upload" />Subir fotos o videos</Link>}
+      />
       {!meta.conectada && (
         <Aviso tono="ambar" dato="Meta todavía no está conectado:" accion={<Link prefetch={false} className="btn btn-chico" href="/configuracion/meta">Conectar</Link>}>
           cargá el token en Configuración › Meta para poder publicar.
@@ -95,7 +108,7 @@ export default async function Publicaciones({ searchParams }: { searchParams: Pr
       </nav>
       <ListaPublicaciones filas={lista} nueva={Number(q.nueva) || null} />
       <p className="texto-chico">
-        Para publicar, abrí un carrusel o una promo y tocá «Publicar». Instagram no deja borrar publicaciones desde aplicaciones externas: eso se hace desde la app.
+        Para publicar, abrí un carrusel o una promo y tocá «Publicar», o subí fotos y videos tuyos con «Subir fotos o videos» (quedan guardados acá con todo lo que salió). Instagram no deja borrar publicaciones desde aplicaciones externas: eso se hace desde la app.
       </p>
     </div>
   )

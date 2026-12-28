@@ -6,7 +6,7 @@ import type { TipoPieza } from '@/lib/creacion/borrar-reglas'
 
 export type PiezaFrenada = { tipo: TipoPieza; id: number; titulo: string; motivo: string; enlace: string | null }
 
-const TIPOS: readonly TipoPieza[] = ['carrusel', 'promo', 'video']
+const TIPOS: readonly TipoPieza[] = ['carrusel', 'promo', 'video', 'subida']
 
 /** Borra varias piezas de una (desde Mis piezas). Las que no se pueden, vuelven con el motivo. */
 export async function accionBorrarPiezas(lista: { tipo: TipoPieza; id: number }[]): Promise<{ borradas: number; frenadas: PiezaFrenada[] }> {

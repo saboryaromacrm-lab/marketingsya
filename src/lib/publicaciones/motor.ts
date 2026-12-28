@@ -14,7 +14,7 @@ import { facebookFeed, facebookHistoria, facebookHistoriaVideo, facebookReel, fa
 import { videoAlDia } from '@/lib/video/exportar'
 import { esFormatoVideo } from '@/lib/video/tipos'
 import { cargarPieza, exportacionDe, type PiezaPublicar, type TipoPieza } from './piezas'
-import { estadoGeneral, llevaTexto, MAX_DIAS_PROGRAMAR, NOMBRE_QUE, planDestinos, planDestinosVideo, problemasDelTexto, problemasDePlan, type DestinosElegidos, type QuePublicar, type RedesElegidas } from './reglas'
+import { estadoGeneral, llevaTexto, MAX_DIAS_PROGRAMAR, MENSAJE_DUDOSO, NOMBRE_QUE, planDestinos, planDestinosVideo, problemasDelTexto, problemasDePlan, type DestinosElegidos, type QuePublicar, type RedesElegidas } from './reglas'
 import { asegurarEnlace } from '@/lib/enlaces/piezas'
 
 const { publicaciones, publicacionDestinos, exportaciones, carruseles, promos, piezasVideo } = esquema
@@ -144,7 +144,7 @@ async function crearPublicacionVideo(n: NuevaPublicacion, pieza: PiezaPublicar, 
 }
 
 /** Manda a la cola una publicación que ya está para salir. */
-async function despachar(id: number, segundos = 0) {
+export async function despachar(id: number, segundos = 0) {
   try {
     await (await cola()).send(COLA_PUBLICAR, { id }, segundos ? { startAfter: segundos } : {})
   } catch (e) {
@@ -156,7 +156,7 @@ async function despachar(id: number, segundos = 0) {
 // ---------------------------------------------------------------------------
 // Publicar (lo hace la cola, a la hora programada)
 // ---------------------------------------------------------------------------
-const dudoso = 'Se cortó en el momento de publicar y no sabemos si salió. Fijate en Instagram o Facebook antes de reintentar.'
+const dudoso = MENSAJE_DUDOSO
 
 export async function ejecutarPublicacion(id: number) {
   // Si el servidor se está apagando no se empieza: sigue «programada» y la manda el servidor nuevo
@@ -172,7 +172,9 @@ export async function ejecutarPublicacion(id: number) {
 
   // Las imágenes: si la exportación todavía se está armando, se espera
   const [exp] = pub.exportacionId ? await db.select().from(exportaciones).where(eq(exportaciones.id, pub.exportacionId)) : []
-  if (exp && (exp.estado === 'en_cola' || exp.estado === 'corriendo') && Date.now() - exp.creadoEn.getTime() < 15 * 60_000) {
+  // Las subidas pueden traer varios videos para acomodar: se les espera más
+  const espera = (pub.tipo === 'subida' ? 45 : 15) * 60_000
+  if (exp && (exp.estado === 'en_cola' || exp.estado === 'corriendo') && Date.now() - exp.creadoEn.getTime() < espera) {
     await db.update(publicaciones).set({ estado: estadoAnterior, proximoIntento: new Date(Date.now() + 10_000) }).where(eq(publicaciones.id, id))
     return
   }
@@ -195,6 +197,8 @@ export async function ejecutarPublicacion(id: number) {
   }
   const base = { ...meta, version: config.meta.versionApi }
   const url = (i: number) => (exp.archivos[i] ? `${config.meta.urlPublica}/media/${exp.archivos[i].split('/').map(encodeURIComponent).join('/')}` : null)
+  // En las subidas propias puede haber videos en el carrusel y en las historias (en las piezas son siempre JPEG)
+  const esVideo = (i: number) => (exp.archivos[i] ?? '').endsWith('.mp4')
 
   const destinos = await db.select().from(publicacionDestinos).where(and(eq(publicacionDestinos.publicacionId, id), eq(publicacionDestinos.estado, 'pendiente'))).orderBy(asc(publicacionDestinos.id))
   let cortarCon: string | null = null
@@ -220,8 +224,9 @@ export async function ejecutarPublicacion(id: number) {
       const r = pub.formato !== 'imagenes'
         ? await publicarVideo(base, d.red, d.ubicacion, listas[0], url(1), pub.texto, pub.formato === 'videoFeed' || pub.opciones?.compartirFeed !== false)
         : d.red === 'instagram'
-          ? d.ubicacion === 'feed' ? await instagramFeed(base, listas, pub.texto, pub.textoAlt) : await instagramHistoria(base, listas[0])
-          : d.ubicacion === 'feed' ? await facebookFeed(base, listas, pub.texto, pub.textoAlt) : await facebookHistoria(base, listas[0])
+          ? d.ubicacion === 'feed' ? await instagramFeed(base, listas, pub.texto, pub.textoAlt, d.placas.map(esVideo)) : esVideo(d.placas[0]) ? await instagramHistoriaVideo(base, listas[0]) : await instagramHistoria(base, listas[0])
+          // Facebook no mezcla fotos y videos en un posteo: cada video va en el suyo
+          : d.ubicacion === 'feed' ? (esVideo(d.placas[0]) ? await facebookVideo(base, listas[0], pub.texto) : await facebookFeed(base, listas, pub.texto, pub.textoAlt)) : esVideo(d.placas[0]) ? await facebookHistoriaVideo(base, listas[0]) : await facebookHistoria(base, listas[0])
       await db.update(publicacionDestinos).set({ estado: 'ok', error: null, metaId: r.metaId, enlace: r.enlace, publicadoEn: new Date() }).where(eq(publicacionDestinos.id, d.id))
     } catch (e) {
       const em = e instanceof ErrorMeta ? e : null
@@ -308,9 +313,13 @@ export async function reintentarPublicacion(id: number): Promise<{ ok: true } | 
   const [pub] = await db.select().from(publicaciones).where(eq(publicaciones.id, id))
   if (!pub || !['error', 'parcial'].includes(pub.estado)) return { error: 'Esa publicación no tiene nada para reintentar.' }
   // Si las imágenes no se pudieron armar, se arman de nuevo
-  const [exp] = pub.exportacionId ? await db.select({ estado: exportaciones.estado }).from(exportaciones).where(eq(exportaciones.id, pub.exportacionId)) : []
+  const [exp] = pub.exportacionId ? await db.select().from(exportaciones).where(eq(exportaciones.id, pub.exportacionId)) : []
   let exportacionId = pub.exportacionId
-  if (!exp || exp.estado === 'error') {
+  if (pub.tipo === 'subida') {
+    // Subidas: se preparan de nuevo los mismos archivos (la subida pudo cambiar después, pero esta publicación no)
+    if (!exp) return { error: 'Se perdieron los archivos preparados: duplicá la subida y publicala de nuevo.' }
+    if (exp.estado === 'error') exportacionId = await encolarExportacion('subida', exp.placas, exp.referenciaId, exp.huella, exp.formato)
+  } else if (!exp || exp.estado === 'error') {
     const pieza = await cargarPieza(pub.tipo, pub.referenciaId)
     if (!pieza) return { error: 'La pieza ya no existe.' }
     if (pieza.sinFoto.length) return { error: `No se puede publicar: ${pieza.sinFoto.map((x) => `«${x}»`).join(', ')} sin foto.` }
