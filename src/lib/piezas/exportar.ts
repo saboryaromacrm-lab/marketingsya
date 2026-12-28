@@ -18,7 +18,7 @@ const { exportaciones } = esquema
 const base = () => `http://127.0.0.1:${process.env.PORT || 3000}`
 
 /** Crea la exportación y la pone en la cola. Devuelve su id. */
-export async function encolarExportacion(tipo: 'prueba' | 'carrusel' | 'promo' | 'video' | 'diseno', placas: string[], referenciaId: number | null = null, huella: string | null = null, formato: string | null = null) {
+export async function encolarExportacion(tipo: 'prueba' | 'carrusel' | 'promo' | 'video' | 'diseno' | 'subida', placas: string[], referenciaId: number | null = null, huella: string | null = null, formato: string | null = null) {
   // Lo exportado queda fijo en la versión de su diseño: si después se retoca el diseño, esta pieza no cambia
   if ((tipo === 'carrusel' || tipo === 'promo') && referenciaId != null) {
     const { congelarVersion } = await import('@/lib/disenos/datos')
@@ -120,6 +120,12 @@ async function armar(exp: typeof exportaciones.$inferSelect) {
   if (exp.tipo === 'video') {
     const { ejecutarVideoPropio } = await import('@/lib/video/propios/armar')
     await ejecutarVideoPropio(exp)
+    return
+  }
+  // Subida propia: las fotos y los videos que subió Lucas, acomodados a la medida de cada lugar
+  if (exp.tipo === 'subida') {
+    const { armarSubida } = await import('@/lib/subidas/armar')
+    await armarSubida(exp)
     return
   }
   if (exp.formato) {

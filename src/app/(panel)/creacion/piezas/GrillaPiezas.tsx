@@ -26,8 +26,8 @@ export type TarjetaPieza = {
 }
 
 const clave = (p: { tipo: TipoPieza; id: number }) => `${p.tipo}-${p.id}`
-const ICONO: Record<TipoPieza, string> = { carrusel: 'view_carousel', promo: 'sell', video: 'videocam' }
-const TIPO: Record<TipoPieza, string> = { carrusel: 'Carrusel', promo: 'Promo', video: 'Video propio' }
+const ICONO: Record<TipoPieza, string> = { carrusel: 'view_carousel', promo: 'sell', video: 'videocam', subida: 'upload' }
+const TIPO: Record<TipoPieza, string> = { carrusel: 'Carrusel', promo: 'Promo', video: 'Video propio', subida: 'Subida' }
 
 /** Las tarjetas de Mis piezas, con casillas para elegir varias y borrar de una (o de a una con su botón). */
 export function GrillaPiezas({ piezas }: { piezas: TarjetaPieza[] }) {
@@ -94,7 +94,7 @@ export function GrillaPiezas({ piezas }: { piezas: TarjetaPieza[] }) {
                   <span className="texto-chico">{p.cuando}</span>
                 </div>
                 <div className="fila-chips">
-                  <Link prefetch={false} className="btn btn-chico" href={p.editar}><Icono nombre="edit" tamano={16} />Editar</Link>
+                  <Link prefetch={false} className="btn btn-chico" href={p.editar}><Icono nombre={p.tipo === 'subida' ? 'open_in_new' : 'edit'} tamano={16} />{p.tipo === 'subida' ? 'Abrir' : 'Editar'}</Link>
                   <Link prefetch={false} className="btn btn-chico" href={`/publicaciones/nueva?${p.tipo}=${p.id}`}><Icono nombre="send" tamano={16} />Publicar</Link>
                   <button className="btn btn-chico btn-solo-icono" disabled={borrando} onClick={() => borrar([p])} aria-label={`Borrar «${p.titulo}»`} title="Borrar"><Icono nombre="delete" tamano={18} /></button>
                 </div>

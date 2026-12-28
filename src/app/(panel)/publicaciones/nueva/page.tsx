@@ -13,14 +13,18 @@ import { estadoVideos } from '@/lib/video/exportar'
 import { FORMATOS_VIDEO } from '@/lib/video/tipos'
 import { NOMBRE_QUE, type QuePublicar } from '@/lib/publicaciones/reglas'
 import { asegurarEnlace } from '@/lib/enlaces/piezas'
+import { verSubida } from '@/lib/subidas/datos'
+import { altSubida } from '@/lib/subidas/reglas'
+import { PublicarSubida } from './PublicarSubida'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Publicar' }
 
-type Q = { carrusel?: string; promo?: string; video?: string; fecha?: string; que?: string }
+type Q = { carrusel?: string; promo?: string; video?: string; subida?: string; fecha?: string; que?: string }
 
 export default async function NuevaPublicacion({ searchParams }: { searchParams: Promise<Q> }) {
   const q = await searchParams
+  if (q.subida) return publicarSubida(Number(q.subida))
   const tipo: TipoPieza | null = q.carrusel ? 'carrusel' : q.promo ? 'promo' : q.video ? 'video' : null
   if (tipo === 'carrusel' || tipo === 'promo') await asegurarEnlace(tipo, Number(q.carrusel ?? q.promo))
   const pieza = tipo ? await cargarPieza(tipo, Number(q.carrusel ?? q.promo ?? q.video)) : null
@@ -56,6 +60,30 @@ export default async function NuevaPublicacion({ searchParams }: { searchParams:
       que={que}
       opcionesQue={disponibles.map((x) => ({ que: x, nombre: NOMBRE_QUE[x], href: enlace(x) }))}
       video={v ? { nombre: FORMATOS_VIDEO[v.formato].nombre, url: v.alDia ? v.exportacion?.video ?? null : null, vista: pieza.tipo === 'video' ? null : `/render/video/${pieza.tipo}/${pieza.id}?formato=${v.formato}&vista=1`, portada: v.exportacion?.portada ?? null, alto: FORMATOS_VIDEO[v.formato].alto, total: v.total } : null}
+    />
+  )
+}
+
+/** Una subida propia: fotos y videos tal cual, con su revisión, dónde y cuándo. */
+async function publicarSubida(id: number) {
+  const s = await verSubida(id)
+  if (!s) notFound()
+  const config = await leerConfig()
+  const [meta, ia] = await Promise.all([estadoMeta(), estadoIA(config)])
+  const historias = s.tipo === 'historias'
+  const grupo = config.meta.destinos[historias ? 'historia' : 'feed']
+  const ahora = partesFormosa(new Date())
+  const hora = historias ? config.meta.horaHistoria : config.meta.horaFeed
+  return (
+    <PublicarSubida
+      subida={s}
+      altInicial={config.meta.textoAlt && (s.tipo === 'foto' || s.tipo === 'carrusel') ? altSubida(s.tipo, s.productos.map((p) => p.nombre)) : null}
+      redesIniciales={grupo}
+      sugerencia={{ fecha: hora > ahora.hora ? ahora.fecha : sumarDias(ahora.fecha, 1), hora }}
+      horas={{ feed: config.meta.horaFeed, historia: config.meta.horaHistoria }}
+      meta={{ conectada: meta.conectada, pagina: meta.cuentas?.paginaNombre ?? null, instagram: meta.cuentas?.instagramUsuario ?? (meta.cuentas?.instagramId ? 'Instagram' : null) }}
+      ia={disponibilidad(ia, aprox(costoEstimado(config.ia.modelo, 'texto')))}
+      costoFotos={aprox(costoEstimado(config.ia.modelo, 'textoFotos'))}
     />
   )
 }

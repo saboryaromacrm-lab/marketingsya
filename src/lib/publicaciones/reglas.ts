@@ -9,6 +9,18 @@ export const MAX_IMAGENES_FEED = 10
 export const MAX_ALT = 1000
 // Lo más lejos que se puede programar
 export const MAX_DIAS_PROGRAMAR = 75
+// Se cortó justo al publicar: no se reintenta solo (así nunca sale dos veces)
+export const MENSAJE_DUDOSO = 'Se cortó en el momento de publicar y no sabemos si salió. Fijate en Instagram o Facebook antes de reintentar.'
+
+/** Lo que impide programar a esa hora (null = ahora, o una hora válida). */
+export function problemaDeHora(cuando: Date | null, ahora = Date.now()): string | null {
+  if (!cuando) return null
+  const t = cuando.getTime()
+  if (Number.isNaN(t)) return 'Revisá el día y la hora.'
+  if (t < ahora + 2 * 60_000) return 'Para programar, elegí una hora de acá a por lo menos 2 minutos (o publicá ahora).'
+  if (t > ahora + MAX_DIAS_PROGRAMAR * 864e5) return `Se puede programar hasta ${MAX_DIAS_PROGRAMAR} días adelante.`
+  return null
+}
 
 // Formosa está en UTC−3 todo el año (Argentina no usa horario de verano)
 const OFFSET = '-03:00'

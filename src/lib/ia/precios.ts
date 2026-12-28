@@ -40,8 +40,10 @@ const TIPICO: Record<TipoPedido, Uso> = {
   fuentesMarca: { entrada: 20000, salida: 800, cacheLectura: 0, cacheEscritura: 0, busquedas: 2 },
   // Cualidades de toda la línea de una marca: 3 búsquedas, hasta 3 envases y la lista de sus productos
   cualidadesMarca: { entrada: 40000, salida: 2500, cacheLectura: 0, cacheEscritura: 0, busquedas: 3 },
+  // Texto del posteo de una subida propia, mirando hasta 4 fotos achicadas (~300 tokens cada una)
+  textoFotos: { entrada: 3500, salida: 600, cacheLectura: 0, cacheEscritura: 0 },
 }
-export type TipoPedido = 'sugerencias' | 'semana' | 'receta' | 'texto' | 'chat' | 'pauta' | 'retoque' | 'retoqueIA' | 'capturaAjuste' | 'capturaNuevo' | 'cualidades' | 'fuentesMarca' | 'cualidadesMarca'
+export type TipoPedido = 'sugerencias' | 'semana' | 'receta' | 'texto' | 'chat' | 'pauta' | 'retoque' | 'retoqueIA' | 'capturaAjuste' | 'capturaNuevo' | 'cualidades' | 'fuentesMarca' | 'cualidadesMarca' | 'textoFotos'
 export const costoEstimado = (modelo: ModeloIA, tipo: TipoPedido) => costo(modelo, TIPICO[tipo])
 
 export const dolares = (n: number) => `US$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

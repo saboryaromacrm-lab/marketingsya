@@ -4,8 +4,8 @@ import { db, esquema } from '@/lib/db'
 import { borrarMedia } from '@/lib/media'
 import { archivosDe, bloqueoParaBorrar, type Bloqueo, type TipoPieza } from './borrar-reglas'
 
-const { carruseles, promos, piezasVideo, exportaciones, publicaciones, pautas } = esquema
-const TABLA = { carrusel: carruseles, promo: promos, video: piezasVideo } as const
+const { carruseles, promos, piezasVideo, subidas, exportaciones, publicaciones, pautas } = esquema
+const TABLA = { carrusel: carruseles, promo: promos, video: piezasVideo, subida: subidas } as const
 
 export type ResultadoBorrar = { ok: true } | ({ ok: false; titulo: string } & Bloqueo)
 
@@ -34,6 +34,11 @@ export async function piezasExistentes(piezas: { tipo: TipoPieza; id: number }[]
  * Lo ya publicado queda en Instagram y Facebook, y su registro en Publicaciones.
  */
 export async function borrarPieza(tipo: TipoPieza, id: number): Promise<ResultadoBorrar> {
+  // Las subidas propias tienen sus reglas: lo que salió queda en el registro para siempre
+  if (tipo === 'subida') {
+    const { borrarSubida } = await import('@/lib/subidas/datos')
+    return borrarSubida(id)
+  }
   const titulo = await tituloPieza(tipo, id)
   if (titulo == null) return { ok: true } // Ya no estaba
   const pubs = await db.select({ id: publicaciones.id, estado: publicaciones.estado }).from(publicaciones).where(and(eq(publicaciones.tipo, tipo), eq(publicaciones.referenciaId, id)))

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { posterDe } from '@/lib/subidas/reglas'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { Cabecera } from '@/components/Cabecera'
 import { Aviso } from '@/components/Aviso'
@@ -61,7 +62,7 @@ export default async function Pautas({ searchParams }: { searchParams: Promise<{
   // Miniatura: la primera imagen de la exportación de cada publicación
   const pubIds = [...new Set(filas.map((f) => f.publicacionId).filter((x): x is number => x != null))]
   const pubs = pubIds.length ? await db.select({ id: publicaciones.id, archivos: exportaciones.archivos }).from(publicaciones).leftJoin(exportaciones, eq(exportaciones.id, publicaciones.exportacionId)).where(inArray(publicaciones.id, pubIds)) : []
-  const miniatura = new Map(pubs.map((p) => { const a = p.archivos?.find((x) => !x.endsWith('.mp4')); return [p.id, a ? urlMedia(a) : null] }))
+  const miniatura = new Map(pubs.map((p) => { const a = p.archivos?.find((x) => !x.endsWith('.mp4')) ?? (p.archivos?.[0] ? posterDe(p.archivos[0]) : null); return [p.id, a ? urlMedia(a) : null] }))
   const cuenta = (estados: readonly EstadoPauta[] | null) => conteos.filter((c) => !estados || estados.includes(c.estado)).reduce((s, c) => s + c.n, 0)
 
   const lista: FilaPauta[] = filas.map((p) => {

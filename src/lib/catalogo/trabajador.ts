@@ -13,6 +13,7 @@ import { ejecutarPublicacion, recuperarAlArrancar, revisarVencidas } from '@/lib
 import { sincronizarPautas } from '@/lib/pautas/motor'
 import { limpiarBiblioteca, procesarVideo, recuperarVideos } from '@/lib/video/propios/biblioteca'
 import { limpiarMiniaturas } from '@/lib/miniaturas-servidor'
+import { limpiarSubidas, procesarArchivoSubida, recuperarSubidas } from '@/lib/subidas/datos'
 
 // Arranca con el servidor (ver src/instrumentation.ts) y atiende la cola de sincronización.
 export async function arrancarTrabajador() {
@@ -37,12 +38,14 @@ export async function arrancarTrabajador() {
   })
   // Una sola cola para todo lo pesado (de a uno por vez): armar piezas y videos, comprimir los videos que sube Lucas
   // y la prueba de desbordes de los diseños
-  await boss.work<{ id?: number; video?: number; revision?: TrabajoRevision }>(COLA_RENDER, async ([trabajo]) => {
+  await boss.work<{ id?: number; video?: number; subidaArchivo?: number; revision?: TrabajoRevision }>(COLA_RENDER, async ([trabajo]) => {
     if (trabajo.data.video) await procesarVideo(trabajo.data.video)
+    else if (trabajo.data.subidaArchivo) await procesarArchivoSubida(trabajo.data.subidaArchivo)
     else if (trabajo.data.revision) await ejecutarRevision(trabajo.data.revision)
     else if (trabajo.data.id) await ejecutarExportacion(trabajo.data.id)
   })
   await recuperarVideos().catch((e) => console.error('[videos] recuperar', e))
+  await recuperarSubidas().catch((e) => console.error('[subidas] recuperar', e))
   // Diseños desde una captura (la IA tarda hasta un par de minutos) y cualidades de los productos (buscan en internet):
   // cola propia, así no frenan las exportaciones
   await boss.work<{ captura?: number; cualidades?: number; cualidadesMarca?: { marca: number; productos: number[] } }>(COLA_IA, async ([trabajo]) => {
@@ -67,6 +70,8 @@ export async function arrancarTrabajador() {
   setInterval(() => void limpiarCapturas().catch((e) => console.error('[captura] limpieza', e)), 60 * 60_000).unref()
   // Y las fotos subidas al editor a mano que no usa ninguna versión de ningún diseño (a los 7 días)
   setInterval(() => void limpiarFotosLibre().catch((e) => console.error('[disenos] limpieza de fotos', e)), 60 * 60_000).unref()
+  // Y las subidas propias que quedaron a medias (lo que está listo no se toca: es el registro)
+  setInterval(() => void limpiarSubidas().catch((e) => console.error('[subidas] limpieza', e)), 60 * 60_000).unref()
   void limpiarBiblioteca().catch((e) => console.error('[videos] limpieza', e))
   console.log('[cola] atendiendo la sincronización del catálogo, el armado de piezas, las publicaciones y las pautas')
 }

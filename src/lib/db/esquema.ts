@@ -455,7 +455,7 @@ export const publicaciones = pgTable(
   'publicaciones',
   {
     id: serial('id').primaryKey(),
-    tipo: text('tipo').$type<'carrusel' | 'promo' | 'video'>().notNull(),
+    tipo: text('tipo').$type<'carrusel' | 'promo' | 'video' | 'subida'>().notNull(),
     referenciaId: integer('referencia_id').notNull(),
     titulo: text('titulo').notNull(),
     texto: text('texto').notNull().default(''),
@@ -614,3 +614,61 @@ export const piezasVideo = pgTable('piezas_video', {
   creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
   actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
 })
+
+// ---------------------------------------------------------------------------
+// Subidas propias (28/12/2026): fotos y videos que no armó la plataforma, publicados desde acá para que quede registro.
+// Una subida es una foto suelta, un carrusel (hasta 10 fotos y videos), un reel o historias. Los archivos se guardan
+// para siempre en la versión preparada (JPEG y video 1080p); lo publicado no se puede borrar.
+// ---------------------------------------------------------------------------
+export type TipoSubida = 'foto' | 'carrusel' | 'reel' | 'historias'
+export type FormaSubida = '4:5' | '1:1' | 'original'
+export type AcomodoSubida = 'recortar' | 'blanco' | 'desenfoque'
+export type EstadoArchivoSubida = 'subiendo' | 'preparando' | 'lista' | 'error'
+
+export const subidas = pgTable('subidas', {
+  id: serial('id').primaryKey(),
+  titulo: text('titulo').notNull(),
+  tipo: text('tipo').$type<TipoSubida>().notNull().default('carrusel'),
+  // Forma del feed (foto suelta y carrusel): 4:5 como las piezas, cuadrada o la original (solo la foto suelta)
+  forma: text('forma').$type<FormaSubida>().notNull().default('4:5'),
+  // El último texto del posteo y el alternativo (cada publicación guarda el suyo)
+  texto: text('texto'),
+  textoAlt: text('texto_alt'),
+  // Productos del catálogo que aparecen (opcional: para buscar en el registro y para la IA)
+  productos: jsonb('productos').$type<number[]>().notNull().default([]),
+  creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const subidaArchivos = pgTable(
+  'subida_archivos',
+  {
+    id: serial('id').primaryKey(),
+    subidaId: integer('subida_id').notNull().references(() => subidas.id, { onDelete: 'cascade' }),
+    orden: integer('orden').notNull().default(0),
+    clase: text('clase').$type<'foto' | 'video'>().notNull(),
+    // Nombre del archivo como vino (para reconocerlo)
+    nombre: text('nombre').notNull(),
+    // Si salió de «Mis videos» (se copia: la subida no depende de la biblioteca)
+    videoId: integer('video_id'),
+    estado: text('estado').$type<EstadoArchivoSubida>().notNull(),
+    avance: integer('avance').notNull().default(0),
+    error: text('error'),
+    // Mientras sube: el archivo a medias (fuera de lo que sirve /media) y cuánto llegó
+    tamano: bigint('tamano', { mode: 'number' }).notNull().default(0),
+    recibido: bigint('recibido', { mode: 'number' }).notNull().default(0),
+    temporal: text('temporal'),
+    // La versión preparada (JPEG o MP4 1080p) y su miniatura, dentro de MEDIA_DIR; peso del preparado
+    archivo: text('archivo'),
+    miniatura: text('miniatura'),
+    peso: bigint('peso', { mode: 'number' }),
+    ancho: integer('ancho'),
+    alto: integer('alto'),
+    duracion: numeric('duracion', { precision: 8, scale: 2, mode: 'number' }),
+    conAudio: boolean('con_audio').notNull().default(false),
+    // Si no tiene la forma del destino: recortar al centro, fondo blanco o la misma imagen desenfocada
+    acomodo: text('acomodo').$type<AcomodoSubida>().notNull().default('desenfoque'),
+    creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('subida_archivos_subida').on(t.subidaId, t.orden), index('subida_archivos_estado').on(t.estado)],
+)

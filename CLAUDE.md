@@ -975,6 +975,38 @@ Poner contador visible y corte automático al llegar al tope.
   - Pruebas: 4 de reglas y una de punta a punta (59 de 59) contra la IA de prueba: buscar CARILO, elegir en la marca y verlo en Hojas,
     Lanzamiento y Catálogo, cambiar un producto, cambiar la marca, volver, buscar un producto solo, escribir a mano en la marca, tres marcas
     en una NutriOfertas (con una falla y reintento), granel en una promo y celular. Prueba de desbordes sin avisos en todas.
+- **Subidas propias, hechas el 28/12/2026** (pedido de Lucas: «subir videos y fotos que no son de nuestra app, pero usar la app para
+  subirlas y que quede registro de todo»; aprobó las respuestas y el borrador):
+  - **Dónde:** botón «Subir fotos o videos» en Publicaciones → `/publicaciones/subir` (qué publicás: **Foto suelta**, **Carrusel** de 2 a 10
+    fotos y videos mezclados, **Reel** o **Historias**, una por archivo) → la subida en `/publicaciones/subir/N` → «Seguir a publicar»
+    (`/publicaciones/nueva?subida=N`). En Mis piezas, pestaña «Subidas» (busca también por los productos). Tablas `subidas` y
+    `subida_archivos` (migración 0032); `publicaciones.tipo` suma `subida`. Reglas puras con pruebas en `src/lib/subidas/reglas.ts`.
+  - **Tal cual, sin la marca encima.** Fotos JPG, PNG o WebP hasta 20 MB (HEIC se rechaza explicando); videos MP4, MOV o WEBM hasta 300 MB y
+    3 minutos (en carrusel e historias, de 3 a 60 s, como pide Instagram; sin recortar: si dura más, se avisa). Se sube en pedazos de 8 MB
+    (`POST /api/subidas/N/archivos` → `PUT …/archivos/A?desde=` → `POST …/archivos/A`; a medias en `MEDIA_DIR/tmp/propias/`). Se guarda
+    **la preparada**: la foto en JPEG derecha según el celular (hasta 2160 px) y el video en 1080p (la cola del render, como Mis videos), con
+    miniatura; el original se borra. También se suman videos de **Mis videos** (se copian: la subida no depende de la biblioteca).
+  - **Forma:** el feed sale en 4:5 (de entrada) o cuadrado; la foto suelta también «Como viene» (entre 4:5 y 1,91:1). Reels e historias en
+    1080×1920. Lo que no tiene la forma pide **cómo acomodarlo**, archivo por archivo: recortar al centro, fondo blanco o fondo desenfocado
+    (de entrada). La vista lo muestra con CSS (`VistaAcomodo`) y al publicar se arma de verdad en la cola (exportación tipo `subida`,
+    `src/lib/subidas/armar.ts`: fotos con sharp, videos con `argumentosAcomodar`; lo que ya tiene la medida justa va tal cual). Cada video
+    lleva al lado su cuadro de portada en JPEG (`posterDe`): portada del reel y miniatura en Publicaciones y Pautas. Sin sonido, va una pista en silencio.
+  - **Publicar** (`crearPublicacionSubida`, mismas revisiones que las piezas): Instagram lleva el carrusel mezclado (los videos como hijos
+    `VIDEO`, `instagramFeed(…, videos)`); **Facebook no deja mezclar**: un posteo con las fotos y cada video en un posteo aparte con el mismo
+    texto. Historias en video (Instagram y Facebook) y reels con «también en el feed», como los de las piezas. El motor reconoce los videos
+    por la extensión del archivo exportado; a una subida se le espera la preparación hasta 45 min; «Reintentar» vuelve a armar lo mismo.
+  - **Texto:** lo escribe Lucas, o «**Escribir con IA (mira las fotos)**» (`src/lib/subidas/ia.ts`, tipo `textoFotos`, ≈ US$ 0,03 con Opus):
+    van hasta 4 imágenes achicadas a 512 px (de los videos, su miniatura) y los productos que se marcaron. También «Mejorar con IA».
+    Las historias no llevan texto. Lo escrito queda en la subida. Productos opcionales: para buscar y como contexto para la IA.
+  - **Registro para siempre:** con algo publicado o programado la subida queda **cerrada** (tipo, forma, archivos y acomodo fijos; nombre,
+    texto y productos sí). Muestra cada publicación con sus destinos, enlaces, «Promocionar» y los archivos que salieron para bajar. «Duplicar»
+    copia los archivos (para publicarlos de otra forma) y «Publicar de nuevo» usa los mismos. **Solo se borra lo que nunca salió**
+    (`bloqueoSubida`; también desde Mis piezas). La limpieza de cada hora borra solo subidas a medias (más de un día) y borradores vacíos;
+    lo listo nunca. Al reiniciar, los videos que se estaban preparando siguen solos (`recuperarSubidas`).
+  - Pruebas: 14 de reglas (`subidas/__tests__/subidas.test.ts`) y una de punta a punta (83 de 83) contra un Meta y una IA de prueba: archivos
+    que no sirven, foto girada del celular, acomodo y orden, video largo frenado en el carrusel, productos, IA mirando las 4 fotos, carrusel
+    mezclado (Instagram 4 hijos con un video; Facebook 3 fotos y el video aparte, todo en 1080×1350), registro, duplicar como historias
+    (1080×1920), reel de 70 s, Mis videos en un carrusel cuadrado programado, «Como viene», borrar, celular y un reinicio en medio de un video.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
