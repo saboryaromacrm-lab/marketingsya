@@ -672,3 +672,92 @@ export const subidaArchivos = pgTable(
   },
   (t) => [index('subida_archivos_subida').on(t.subidaId, t.orden), index('subida_archivos_estado').on(t.estado)],
 )
+
+// Centro de mensajes: mensajes directos y comentarios de Instagram y Facebook (llegan por los avisos de Meta)
+export type RedMensajes = 'instagram' | 'facebook'
+export type TipoCharla = 'mensaje' | 'comentario'
+// cliente: lo escribió la persona; plataforma: se mandó desde acá; app: lo contestaste desde la app del celular (o Meta Business Suite)
+export type AutorMensaje = 'cliente' | 'plataforma' | 'app'
+export type EstadoMensaje = 'visible' | 'oculto' | 'borrado'
+export type TipoAdjunto = 'imagen' | 'video' | 'audio' | 'archivo' | 'historia' | 'mencion' | 'compartido' | 'tarjeta'
+export type Adjunto = {
+  tipo: TipoAdjunto
+  url?: string | null // la de Meta (se vence): se baja y queda en `archivo`
+  archivo?: string | null // copia propia (privado/mensajes/… lo recibido; mensajes/enviados/… lo mandado, que Meta tiene que poder bajar)
+  mime?: string | null
+  titulo?: string | null
+  detalle?: string | null // la tarjeta de producto: el precio
+  enlace?: string | null
+  falla?: boolean // no se pudo bajar (el link ya se había vencido)
+}
+// El posteo de un comentario: el id llega en el aviso y lo demás se pide a Meta después (`listo`)
+export type PosteoCharla = { id: string; enlace?: string | null; imagen?: string | null; texto?: string | null; listo?: boolean }
+
+export const contactos = pgTable(
+  'contactos',
+  {
+    id: serial('id').primaryKey(),
+    red: text('red').$type<RedMensajes>().notNull(),
+    // IGSID o PSID (el id de la persona para la página o el Instagram)
+    externo: text('externo').notNull(),
+    nombre: text('nombre').notNull().default(''),
+    usuario: text('usuario'),
+    foto: text('foto'),
+    // Cuándo se pidió el perfil a Meta (null: falta)
+    perfilEn: timestamp('perfil_en', { withTimezone: true }),
+    etiquetas: integer('etiquetas').array().notNull().default(sql`'{}'::integer[]`),
+    nota: text('nota').notNull().default(''),
+    creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('contactos_red_externo').on(t.red, t.externo)],
+)
+
+export const charlas = pgTable(
+  'charlas',
+  {
+    id: serial('id').primaryKey(),
+    red: text('red').$type<RedMensajes>().notNull(),
+    tipo: text('tipo').$type<TipoCharla>().notNull(),
+    // Mensajes: el id de la persona; comentario: el id del comentario de arriba (las respuestas van adentro)
+    externo: text('externo').notNull(),
+    contactoId: integer('contacto_id').notNull().references(() => contactos.id, { onDelete: 'cascade' }),
+    posteo: jsonb('posteo').$type<PosteoCharla>(),
+    ultimoEn: timestamp('ultimo_en', { withTimezone: true }).notNull().defaultNow(),
+    ultimoTexto: text('ultimo_texto').notNull().default(''),
+    // El último mensaje de la persona: Meta deja contestar 24 h desde ahí
+    ultimoClienteEn: timestamp('ultimo_cliente_en', { withTimezone: true }),
+    noLeidos: integer('no_leidos').notNull().default(0),
+    archivada: boolean('archivada').notNull().default(false),
+    // Comentario contestado por privado (Meta deja una sola vez)
+    privadoEn: timestamp('privado_en', { withTimezone: true }),
+    actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
+    creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('charlas_red_tipo_externo').on(t.red, t.tipo, t.externo), index('charlas_lista').on(t.archivada, t.ultimoEn), index('charlas_contacto').on(t.contactoId)],
+)
+
+export const mensajes = pgTable(
+  'mensajes',
+  {
+    id: serial('id').primaryKey(),
+    charlaId: integer('charla_id').notNull().references(() => charlas.id, { onDelete: 'cascade' }),
+    // El id de Meta (mid o id del comentario): el mismo aviso dos veces no se guarda dos veces
+    externo: text('externo'),
+    autor: text('autor').$type<AutorMensaje>().notNull(),
+    texto: text('texto').notNull().default(''),
+    adjuntos: jsonb('adjuntos').$type<Adjunto[]>().notNull().default([]),
+    // En los comentarios: quién lo escribió (en un hilo contestan otras personas)
+    de: text('de'),
+    // oculto: comentario que solo ve quien lo escribió; borrado: lo borró la persona (o vos) y queda en el registro
+    estado: text('estado').$type<EstadoMensaje>().notNull().default('visible'),
+    creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mensajes_charla_externo').on(t.charlaId, t.externo), index('mensajes_charla_creado').on(t.charlaId, t.creadoEn)],
+)
+
+export const etiquetas = pgTable('etiquetas', {
+  id: serial('id').primaryKey(),
+  nombre: text('nombre').notNull(),
+  color: text('color').notNull(),
+  orden: integer('orden').notNull().default(0),
+})

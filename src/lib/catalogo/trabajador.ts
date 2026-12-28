@@ -1,7 +1,7 @@
 import 'server-only'
 import { inArray } from 'drizzle-orm'
 import { db, esquema } from '@/lib/db'
-import { cola, COLA_IA, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
+import { cola, COLA_IA, COLA_MENSAJES, COLA_PUBLICAR, COLA_RENDER, COLA_SINCRONIZAR } from '@/lib/cola'
 import { ejecutarCaptura, limpiarCapturas, recuperarCapturas } from '@/lib/disenos/captura'
 import { limpiarFotosLibre } from '@/lib/disenos/fotos-libre'
 import { ejecutarCualidades, ejecutarCualidadesMarca, recuperarCualidades } from '@/lib/cualidades/buscar'
@@ -14,6 +14,7 @@ import { sincronizarPautas } from '@/lib/pautas/motor'
 import { limpiarBiblioteca, procesarVideo, recuperarVideos } from '@/lib/video/propios/biblioteca'
 import { limpiarMiniaturas } from '@/lib/miniaturas-servidor'
 import { limpiarSubidas, procesarArchivoSubida, recuperarSubidas } from '@/lib/subidas/datos'
+import { completarMensajes, importarMensajes, recuperarMensajes } from '@/lib/mensajes/datos'
 
 // Arranca con el servidor (ver src/instrumentation.ts) y atiende la cola de sincronización.
 export async function arrancarTrabajador() {
@@ -56,6 +57,13 @@ export async function arrancarTrabajador() {
   await boss.work<{ id: number }>(COLA_PUBLICAR, async ([trabajo]) => {
     await ejecutarPublicacion(trabajo.data.id)
   })
+  // Mensajes: bajar lo que llegó (fotos, audios, perfiles y posteos) e importar los últimos 30 días al conectar.
+  // De a dos: mientras importa, lo que llega se sigue completando. Primero se libera lo que cortó un reinicio
+  await recuperarMensajes().catch((e) => console.error('[mensajes] recuperar', e))
+  await boss.work<{ tipo: 'completar' | 'importar' }>(COLA_MENSAJES, { localConcurrency: 2 }, async ([trabajo]) => {
+    if (trabajo.data.tipo === 'importar') await importarMensajes()
+    else await completarMensajes()
+  })
   // Cada 20 segundos se fija si hay algo programado (o un reintento) que ya tiene que salir
   const revisar = () => revisarVencidas().catch((e) => console.error('[publicar] revisión', e))
   setInterval(revisar, 20_000).unref()
@@ -73,5 +81,5 @@ export async function arrancarTrabajador() {
   // Y las subidas propias que quedaron a medias (lo que está listo no se toca: es el registro)
   setInterval(() => void limpiarSubidas().catch((e) => console.error('[subidas] limpieza', e)), 60 * 60_000).unref()
   void limpiarBiblioteca().catch((e) => console.error('[videos] limpieza', e))
-  console.log('[cola] atendiendo la sincronización del catálogo, el armado de piezas, las publicaciones y las pautas')
+  console.log('[cola] atendiendo la sincronización del catálogo, el armado de piezas, las publicaciones, las pautas y los mensajes')
 }

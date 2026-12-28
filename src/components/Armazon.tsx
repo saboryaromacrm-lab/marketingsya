@@ -6,22 +6,28 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Icono } from './Icono'
 import { Logo } from './Logo'
 import { MENU } from './navegacion'
+import { useMensajesSinLeer } from './avisos-mensajes'
+import type { EstadoBandeja } from '@/lib/mensajes/bandeja'
 
 const COOKIE_BARRA = 'sya_barra'
 
 // Barra lateral + barra superior.
 // En computadora la barra lateral se pliega y se recuerda (cookie).
 // En el celular es un cajón que se abre con el mismo botón y se cierra al navegar.
-export function Armazon({ plegadaInicial, contadores, avisos, logo, children }: {
+export function Armazon({ plegadaInicial, contadores, mensajes, avisos, logo, children }: {
   plegadaInicial: boolean
   logo?: string | null
   contadores?: Record<string, number>
+  mensajes: EstadoBandeja // las charlas sin leer: el número de «Mensajes» se actualiza solo
   // Franjas a todo el ancho debajo de la barra superior (avance de la sincronización, alertas)
   avisos?: ReactNode
   children: ReactNode
 }) {
   const ruta = usePathname()
   const router = useRouter()
+  // El número de Mensajes se actualiza solo (el resto viene del servidor al cargar)
+  const sinLeer = useMensajesSinLeer(mensajes)
+  const cuenta = (href: string) => (href === '/mensajes' ? sinLeer : contadores?.[href])
 
   // Buscador de arriba: busca productos desde cualquier pantalla y lleva al catálogo
   function buscar(e: React.FormEvent<HTMLFormElement>) {
@@ -72,7 +78,7 @@ export function Armazon({ plegadaInicial, contadores, avisos, logo, children }: 
                   <Link key={item.href} href={item.href} className={`barra-item ${activo(item.href) || item.rutas?.some(activo) ? 'barra-item-activo' : ''}`}>
                     <Icono nombre={item.icono} />
                     {item.texto}
-                    {!!contadores?.[item.href] && <span className="contador">{contadores[item.href]}</span>}
+                    {!!cuenta(item.href) && <span className="contador">{cuenta(item.href)}</span>}
                   </Link>
                 ),
               )}

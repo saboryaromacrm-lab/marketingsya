@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { leerConfig } from '@/lib/configuracion'
 import { borrarConexion, cuotaInstagram, detectarCuentas, guardarConexion, guardarCuentas, leerCuentas, leerToken, type CuentasMeta } from '@/lib/meta/conexion'
 import { ErrorMeta } from '@/lib/meta/errores'
+import { probarSecreto } from '@/lib/meta/mensajes'
+import { borrarSecreto, conectarMensajes, estadoMensajes, guardarSecreto, leerSecreto } from '@/lib/mensajes/datos'
 
 type R<T> = ({ ok: true } & T) | { error: string }
 
@@ -75,4 +77,38 @@ export async function cuotaMeta() {
 export async function borrarTokenMeta() {
   await borrarConexion()
   revalidatePath('/', 'layout')
+}
+
+// ── Mensajes: la clave secreta de la app (firma los avisos de Meta) y conectar ──
+
+export async function estadoMensajesMeta() {
+  return estadoMensajes()
+}
+
+/** La clave secreta de la app: se prueba contra Meta (que sea la de la app del token) y se guarda cifrada. */
+export async function guardarSecretoMeta(secreto: string): Promise<R<object>> {
+  const s = String(secreto ?? '').trim()
+  if (!/^[0-9a-f]{32}$/i.test(s)) return { error: 'La clave secreta de la app son 32 letras y números: en developers.facebook.com › tu app › Configuración de la app › Básica › Clave secreta › Mostrar.' }
+  try {
+    await probarSecreto(s)
+    await guardarSecreto(s)
+    return { ok: true }
+  } catch (e) {
+    return { error: mensaje(e) }
+  }
+}
+
+export async function borrarSecretoMeta() {
+  await borrarSecreto()
+}
+
+/** Suscribe la página a los avisos y trae lo de los últimos 30 días (en segundo plano). */
+export async function conectarMensajesMeta(): Promise<R<object>> {
+  if (!(await leerSecreto())) return { error: 'Primero guardá la clave secreta de la app: sin ella no se puede comprobar que los avisos vienen de Meta.' }
+  try {
+    await conectarMensajes()
+    return { ok: true }
+  } catch (e) {
+    return { error: mensaje(e) }
+  }
 }

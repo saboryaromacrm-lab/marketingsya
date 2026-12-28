@@ -39,7 +39,8 @@ def usados(nombres: set[str]) -> set[str]:
     """Todos los textos del código que son nombres de ícono (entre comillas o como texto de un material-icons)."""
     r = set()
     for archivo in (RAIZ / 'src').rglob('*'):
-        if archivo.suffix not in ('.ts', '.tsx'):
+        # Las pruebas no dibujan íconos (igual que en src/lib/__tests__/iconos.test.ts)
+        if archivo.suffix not in ('.ts', '.tsx') or '__tests__' in archivo.parts:
             continue
         texto = archivo.read_text(encoding='utf-8')
         r |= {m for m in re.findall(r"""['"`]([a-z0-9_]+)['"`]""", texto) if m in nombres}

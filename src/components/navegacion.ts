@@ -11,6 +11,7 @@ export const MENU: SeccionMenu[] = [
       { texto: 'Catálogo', href: '/catalogo', icono: 'inventory_2' },
       { texto: 'Creación', href: '/creacion', icono: 'palette', rutas: ['/carruseles', '/promos'] },
       { texto: 'Asesor IA', href: '/asesor', icono: 'auto_awesome' },
+      { texto: 'Mensajes', href: '/mensajes', icono: 'forum' },
       { texto: 'Publicaciones', href: '/publicaciones', icono: 'send' },
       { texto: 'Pautas', href: '/pautas', icono: 'campaign' },
     ],

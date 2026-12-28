@@ -1007,6 +1007,55 @@ Poner contador visible y corte automático al llegar al tope.
     que no sirven, foto girada del celular, acomodo y orden, video largo frenado en el carrusel, productos, IA mirando las 4 fotos, carrusel
     mezclado (Instagram 4 hijos con un video; Facebook 3 fotos y el video aparte, todo en 1080×1350), registro, duplicar como historias
     (1080×1920), reel de 70 s, Mis videos en un carrusel cuadrado programado, «Como viene», borrar, celular y un reinicio en medio de un video.
+- **Centro de mensajes, hecho el 28/12/2026** (pedido de Lucas: «que me lleguen los mensajes de Instagram, Facebook y WhatsApp»; aprobó las
+  respuestas y el borrador). **WhatsApp queda afuera** hasta conectar el número a la API (el bot del ERP no está conectado y la coexistencia pide un BSP).
+  - **Qué llega** (menú «Mensajes», `/mensajes`, arriba de Publicaciones): mensajes directos de Instagram y Messenger (con fotos, videos, audios,
+    archivos, respuestas y menciones en historias, posteos compartidos y lo que Meta no deja ver), y los comentarios de todos los posteos (también
+    los de las pautas), cada hilo en su charla. Tablas `contactos`, `charlas`, `mensajes` y `etiquetas` (migración 0033). Reglas puras con pruebas
+    en `src/lib/mensajes/reglas.ts`; guardar, completar e importar en `datos.ts`; contestar en `enviar.ts`; lo de la pantalla en `bandeja.ts`;
+    los pedidos a Meta en `src/lib/meta/mensajes.ts` (mensajes y lo de Facebook con el token de la página, comentarios de Instagram con el del usuario del sistema).
+  - **Cómo llega:** avisos (webhooks) de Meta en `/api/meta/avisos` (público en `proxy.ts`): GET verifica con el token de verificación (ajuste
+    `mensajes`, se crea solo) y POST exige la **firma** `X-Hub-Signature-256` con la clave secreta de la app (ajuste `meta_secreto`, cifrado,
+    se prueba con `appsecret_proof`); sin firma válida, 403. Solo cuenta lo de nuestra página o nuestro Instagram. Los repetidos no se duplican
+    (índice único por charla y id de Meta; el eco de lo que mandamos solo marca el autor). Los avisos pueden llegar desordenados: lo que
+    escribe la cuenta pone los no leídos en cero solo si es lo último de la charla. El cuerpo se corta en 1 MB antes de leerlo. Después de cada
+    aviso, la cola **`mensajes`** (pg-boss, de a uno por tipo) baja los adjuntos (hasta 25 MB, solo https, también al seguir las redirecciones de
+    Meta; los links compartidos no se bajan) y las fotos de perfil a **`MEDIA_DIR/privado/mensajes/`** (se ven solo con sesión por
+    `/api/mensajes/archivo/…`, nunca por `/media`; lo que no es de un tipo conocido queda como archivo para bajar), y la imagen y el texto del
+    posteo de cada comentario (una vez por posteo). Lo completado refresca la charla abierta. Lo que Meta ya no tiene queda «Ya no estaba
+    disponible». Los archivos se guardan para siempre. Al arrancar, lo que el servidor anterior dejó a medias en la cola se libera y se pide de nuevo.
+  - **Conectar** (Configuración › Meta › Mensajes, 5 pasos con tilde): permisos del token (los 6 de `PERMISOS_MENSAJES`), clave secreta, URL y
+    token de verificación con «Copiar», «Permitir acceso a los mensajes» de Instagram y **«Conectar mensajes»**: suscribe la página
+    (`subscribed_apps`: messages, message_echoes, feed) e **importa los últimos 30 días** en la cola (avance en pantalla; lo importado de antes
+    de conectar no cuenta como sin leer; si el servidor se reinicia, sigue solo). Muestra el último aviso que llegó. Guía en `docs/INSTALACION.md`, paso 10.
+  - **Bandeja:** pestañas Todos / No leídos / Mensajes / Comentarios / Archivo, filtros por red y etiqueta, buscar por nombre o texto (en la
+    dirección de la página), de a 50 con «Ver más». Abrir una charla la marca como leída (Meta **no** le avisa a la persona que la viste);
+    «No leída» la vuelve a marcar (y la saca del archivo). Con la pestaña escondida la bandeja no se refresca (marcaría leído lo que nadie vio):
+    se refresca al volver. **Archivar:** si la persona escribe de nuevo, vuelve sola. Panel del contacto: foto, perfil, **etiquetas**
+    (Lucas las crea, cambia y borra; de entrada Mayorista, Pedido, Consulta y Reclamo con su color) y **nota** que se guarda sola.
+    En el celular, la lista o la charla con flecha para volver.
+  - **Contestar** por mensaje directo: texto, **foto** (`POST /api/mensajes/N/foto`, hasta 8 MB, se guarda pública en `mensajes/enviados/`
+    porque Meta la baja), **producto** del catálogo (tarjeta con foto, nombre, precio de la lista de Configuración › Piezas y botón «Ver en la
+    tienda») y **respuestas guardadas** (ajuste `mensajes_guardadas`, hasta 40, se editan desde la caja). **Ventana de 24 h:** pasado ese plazo
+    desde el último mensaje de la persona Meta no deja contestar por la API: lo avisa y trae «Abrir en Instagram/Messenger». Comentarios:
+    **en público** o **por privado** (una sola vez y dentro de 7 días, como pide Meta; abre la charla por mensaje directo), **ocultar / mostrar**
+    y **borrar** (con confirmación; queda en el registro como borrado). Lo que contestás desde el celular también aparece («desde la app»).
+  - **«Sugerir respuesta» con IA** (`ia.ts`, tipo `respuesta`, ≈ US$ 0,02): la charla (últimos 20), el contacto con sus etiquetas y nota, el
+    posteo y los productos del catálogo que se nombran (con precio); no inventa datos. Queda en la caja para editar antes de mandar.
+  - **Avisos:** número de charlas sin leer en el menú (y en Inicio) que se actualiza solo (`useMensajesSinLeer` en
+    `components/avisos-mensajes.ts`: `/api/mensajes/estado` cada 20 s, cada 4 s en la bandeja, cada minuto con la pestaña escondida); si sube la
+    cantidad de mensajes sin leer, **suena** y, con permiso, **aviso del navegador** (botón en la bandeja). La bandeja se refresca sola cuando
+    cambia la firma. Sin la plataforma abierta no avisa. `/privacidad` dice ahora que lee los mensajes y comentarios.
+  - **Ojo con Meta:** con el acceso estándar, Meta puede mandar los avisos solo de las personas con un rol en la app; si no llegan los de los
+    clientes, hay que pedir el acceso avanzado de `pages_messaging`, `instagram_manage_messages` e `instagram_manage_comments`.
+  - De paso: `/media` y los archivos privados usan el mismo `servirArchivo` (`src/lib/servir.ts`, con pedidos por pedazos); el buscador de
+    productos de las promos quedó en `src/lib/catalogo/buscar-piezas.ts` (lo usa también la bandeja); la prueba de íconos no mira `__tests__`.
+  - Pruebas: 14 de reglas (`mensajes/__tests__/reglas.test.ts`; la firma en `firma.ts`, aparte: la pantalla importa las reglas) y una de punta
+    a punta (107 de 107) contra un Meta, un CDN https y una IA de prueba: permisos, clave secreta equivocada y buena, verificación, firmas
+    inválidas, avisos de más de 1 MB, importar 30 días (adjuntos, perfiles y posteos), carpeta
+    privada (sin sesión, `/media` y «..»), avisos firmados, número del menú, Inicio, bandeja y filtros, contestar (sin duplicar el eco), foto,
+    producto, guardadas, IA, etiquetas, nota, archivar y volver, 24 h, comentarios (público, privado, ocultar, mostrar, borrar), aviso del
+    navegador, refresco solo, ecos desordenados, foto que tarda en bajar, redirecciones (https sí, http no) y celular.
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 
