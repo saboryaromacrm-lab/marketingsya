@@ -12,6 +12,8 @@ export const TIPO_POR_EXTENSION: Record<string, string> = {
   zip: 'application/zip',
   // Videos armados y temas de la biblioteca de música
   mp4: 'video/mp4', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg',
+  // Lo que llega por mensajes (en la carpeta privada): se baja, nunca se muestra en la página
+  mov: 'video/quicktime', webm: 'video/webm', pdf: 'application/pdf', bin: 'application/octet-stream',
 }
 const MAXIMO = 8 * 1024 * 1024
 

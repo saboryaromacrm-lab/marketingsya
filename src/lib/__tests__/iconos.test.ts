@@ -8,10 +8,11 @@ const raiz = path.resolve(__dirname, '../../..')
 const todos = new Set<string>(JSON.parse(readFileSync(path.join(raiz, 'scripts/iconos/todos.json'), 'utf8')))
 const incluidos = new Set<string>(JSON.parse(readFileSync(path.join(raiz, 'scripts/iconos/incluidos.json'), 'utf8')))
 
+// Las pruebas no dibujan íconos: sus datos (como los avisos de Meta, con «comment») no cuentan
 function archivos(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
     const p = path.join(dir, n)
-    return statSync(p).isDirectory() ? archivos(p) : /\.tsx?$/.test(n) ? [p] : []
+    return statSync(p).isDirectory() ? (n === '__tests__' ? [] : archivos(p)) : /\.tsx?$/.test(n) ? [p] : []
   })
 }
 

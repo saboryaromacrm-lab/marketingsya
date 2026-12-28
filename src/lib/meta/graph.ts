@@ -11,6 +11,7 @@ export type Graph = {
   get<T = Record<string, unknown>>(ruta: string, parametros?: Parametros): Promise<T>
   /** `final`: el pedido que publica. Si se corta sin respuesta, no se sabe si salió (no se reintenta solo). */
   post<T = Record<string, unknown>>(ruta: string, parametros?: Parametros, opciones?: { final?: boolean }): Promise<T>
+  borrar<T = Record<string, unknown>>(ruta: string): Promise<T>
 }
 
 function limpiar(p: Parametros, token: string) {
@@ -23,12 +24,12 @@ function limpiar(p: Parametros, token: string) {
 }
 
 export function graph(token: string, version: string): Graph {
-  async function pedir<T>(metodo: 'GET' | 'POST', ruta: string, parametros: Parametros, final = false): Promise<T> {
+  async function pedir<T>(metodo: 'GET' | 'POST' | 'DELETE', ruta: string, parametros: Parametros, final = false): Promise<T> {
     const datos = limpiar(parametros, token)
     const url = `${base()}/${version}/${ruta.replace(/^\/+/, '')}`
     let res: Response
     try {
-      res = await fetch(metodo === 'GET' ? `${url}?${datos}` : url, {
+      res = await fetch(metodo === 'POST' ? url : `${url}?${datos}`, {
         method: metodo,
         body: metodo === 'POST' ? datos : undefined,
         headers: metodo === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : undefined,
@@ -52,5 +53,6 @@ export function graph(token: string, version: string): Graph {
   return {
     get: (ruta, p = {}) => pedir('GET', ruta, p),
     post: (ruta, p = {}, o = {}) => pedir('POST', ruta, p, o.final),
+    borrar: (ruta) => pedir('DELETE', ruta, {}),
   }
 }

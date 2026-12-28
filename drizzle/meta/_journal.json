@@ -232,6 +232,13 @@
       "when": 1797660000000,
       "tag": "0032_subidas",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797670000000,
+      "tag": "0033_mensajes",
+      "breakpoints": true
     }
   ]
 }

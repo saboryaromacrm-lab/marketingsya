@@ -22,5 +22,5 @@ export function proxy(req: NextRequest) {
 export const config = {
   // Públicos: fotos y piezas (/media, Meta las necesita), logos (/marca), fuentes (/fuentes), recursos de los carruseles (/piezas)
   // y la política de privacidad (/privacidad, la pide Meta).
-  matcher: ['/((?!ingresar|api/salud|media|marca|fuentes|piezas|privacidad|_next/static|_next/image|favicon.ico|icono.png).*)'],
+  matcher: ['/((?!ingresar|api/salud|api/meta/avisos|media|marca|fuentes|piezas|privacidad|_next/static|_next/image|favicon.ico|icono.png).*)'],
 }

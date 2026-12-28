@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 // Las claves (Anthropic, token de Meta) se guardan cifradas en la base (AES-256-GCM), con una llave derivada
 // del secreto de sesión y distinta para cada uso. Nunca se muestran enteras: la pantalla solo ve los últimos 4 caracteres.
-export type UsoClave = 'clave-ia' | 'token-meta'
+export type UsoClave = 'clave-ia' | 'token-meta' | 'secreto-meta'
 const llave = (uso: UsoClave) => createHash('sha256').update(`${process.env.SESION_SECRETO ?? ''}:${uso}`).digest()
 
 export function cifrar(texto: string, uso: UsoClave = 'clave-ia'): string {

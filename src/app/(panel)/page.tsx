@@ -10,9 +10,10 @@ import { resumenPublicaciones } from '@/lib/publicaciones/resumen'
 import { textoCuando } from '@/lib/publicaciones/reglas'
 import { resumenPautas } from '@/lib/pautas/motor'
 import { pesos } from '@/lib/pautas/reglas'
+import { estadoBandeja } from '@/lib/mensajes/bandeja'
 
 export default async function Inicio() {
-  const [r, ultima, ia, pub, pau] = await Promise.all([resumenCatalogo(), ultimaSincronizacionBuena(), estadoIA(), resumenPublicaciones(), resumenPautas()])
+  const [r, ultima, ia, pub, pau, men] = await Promise.all([resumenCatalogo(), ultimaSincronizacionBuena(), estadoIA(), resumenPublicaciones(), resumenPautas(), estadoBandeja()])
   const irAlCatalogo = <Link prefetch={false} className="btn btn-pri btn-chico" href="/catalogo">Ir al catálogo</Link>
   return (
     <div className="contenido">
@@ -33,6 +34,11 @@ export default async function Inicio() {
       ) : (
         <Aviso tono={ia.aviso ? 'ambar' : 'verde'} dato={`IA: ${dolares(ia.gasto)} de ${dolares(ia.tope)} este mes`} accion={<Link prefetch={false} className="btn btn-chico" href="/asesor">Ir al asesor</Link>}>
           {ia.cortada ? 'Llegaste al tope: vuelve el día 1.' : ia.aviso ? `Ya usaste el ${Math.round((ia.gasto / ia.tope) * 100)} % del tope.` : 'Ideas, calendario, recetas y textos.'}
+        </Aviso>
+      )}
+      {men.sinLeer > 0 && men.ultima && (
+        <Aviso tono="ambar" dato={`${plural(men.sinLeer, 'charla sin leer', 'charlas sin leer')}:`} accion={<Link prefetch={false} className="btn btn-chico" href="/mensajes?ver=sinleer">Ver mensajes</Link>}>
+          la última, de {men.ultima.nombre || 'alguien sin nombre'}: «{men.ultima.texto}»
         </Aviso>
       )}
       {pub.fallidas.length > 0 && (

@@ -1,18 +1,20 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Icono } from '@/components/Icono'
 import type { Config } from '@/lib/configuracion-tipos'
 import { MINUTOS_ENTRE_REINTENTOS } from '@/lib/configuracion-tipos'
 import type { CuentasMeta, EstadoMeta } from '@/lib/meta/conexion'
+import type { EstadoMensajes } from '@/lib/mensajes/datos'
+import { cuando } from '@/lib/formato'
 import { Campo, Interruptor, useGuardar } from '../Formularios'
-import { borrarTokenMeta, cuotaMeta, elegirPaginaMeta, guardarTokenMeta, probarConexionMeta, type Prueba } from '../acciones-meta'
+import { borrarSecretoMeta, borrarTokenMeta, conectarMensajesMeta, cuotaMeta, elegirPaginaMeta, estadoMensajesMeta, guardarSecretoMeta, guardarTokenMeta, probarConexionMeta, type Prueba } from '../acciones-meta'
 
 const textoReintentos = (n: number) => (n === 0 ? 'No reintentar' : `${n} ${n === 1 ? 'vez' : 'veces'} en ${n * MINUTOS_ENTRE_REINTENTOS} minutos`)
 
-export function FormMeta({ inicial, estado }: { inicial: Config['meta']; estado: EstadoMeta }) {
+export function FormMeta({ inicial, estado, mensajes }: { inicial: Config['meta']; estado: EstadoMeta; mensajes: EstadoMensajes }) {
   const [v, setV] = useState(inicial)
   const set = <K extends keyof Config['meta']>(k: K, x: Config['meta'][K]) => setV((p) => ({ ...p, [k]: x }))
   const alPublicar = useGuardar('meta'), avanzado = useGuardar('meta')
@@ -54,6 +56,8 @@ export function FormMeta({ inicial, estado }: { inicial: Config['meta']; estado:
           {alPublicar.pie(() => alPublicar.guardar({ destinos: v.destinos, horaFeed: v.horaFeed, horaHistoria: v.horaHistoria, reintentos: v.reintentos, textoAlt: v.textoAlt }))}
         </section>
       </div>
+
+      {estado.conectada && <Mensajes inicial={mensajes} urlPublica={v.urlPublica} />}
 
       <section className="tarjeta">
         <h2 className="titulo-seccion">Avanzado</h2>
@@ -155,5 +159,106 @@ function Conexion({ estado }: { estado: EstadoMeta }) {
       )}
       {error && <span className="texto-error" role="alert">{error}</span>}
     </div>
+  )
+}
+
+function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
+  const [listo, setListo] = useState(false)
+  return (
+    <div className="fila-campo">
+      <input className="input" readOnly value={texto} aria-label={rotulo} onFocus={(e) => e.target.select()} />
+      <button type="button" className="btn btn-chico" onClick={() => void navigator.clipboard.writeText(texto).then(() => { setListo(true); setTimeout(() => setListo(false), 2000) })}>
+        <Icono nombre={listo ? 'check' : 'content_copy'} tamano={16} /> {listo ? 'Copiado' : 'Copiar'}
+      </button>
+    </div>
+  )
+}
+
+function Paso({ n, listo, titulo, children }: { n: number; listo: boolean | null; titulo: string; children: ReactNode }) {
+  return (
+    <li className={`paso-mensajes ${listo ? 'paso-listo' : ''}`}>
+      <span className="paso-numero">{listo ? <Icono nombre="check" tamano={16} /> : n}</span>
+      <div><b>{titulo}</b>{children}</div>
+    </li>
+  )
+}
+
+// Los mensajes directos y los comentarios de Instagram y Facebook llegan a la bandeja por avisos (webhooks) de Meta.
+function Mensajes({ inicial, urlPublica }: { inicial: EstadoMensajes; urlPublica: string }) {
+  const router = useRouter()
+  const [e, setE] = useState(inicial)
+  const [secreto, setSecreto] = useState('')
+  const [cambiando, setCambiando] = useState(!inicial.secreto)
+  const [error, setError] = useState<string | null>(null)
+  const [pendiente, empezar] = useTransition()
+  const importando = e.importacion?.estado === 'importando'
+
+  useEffect(() => setE(inicial), [inicial])
+  // Mientras importa, el avance se mira cada 2 s
+  useEffect(() => {
+    if (!importando) return
+    const t = setInterval(() => void estadoMensajesMeta().then(setE).catch(() => null), 2000)
+    return () => clearInterval(t)
+  }, [importando])
+
+  const hacer = (f: () => Promise<{ ok: true } | { error: string } | void>, alSalir?: () => void) => empezar(async () => {
+    setError(null)
+    const r = await f()
+    if (r && 'error' in r) return setError(r.error)
+    alSalir?.()
+    setE(await estadoMensajesMeta())
+    router.refresh()
+  })
+
+  return (
+    <section className="tarjeta" id="mensajes">
+      <h2 className="titulo-seccion">Mensajes</h2>
+      <p className="texto-suave">Para que los mensajes directos y los comentarios de Instagram y Facebook lleguen a <Link prefetch={false} href="/mensajes">Mensajes</Link>. Se hace una sola vez.</p>
+      <ol className="pasos-mensajes">
+        <Paso n={1} listo={e.faltan ? !e.faltan.length : null} titulo="Permisos del token">
+          {e.faltan === null ? <p className="texto-chico">No se pudieron leer los permisos del token: tocá «Probar conexión» arriba.</p>
+            : e.faltan.length ? <p className="texto-chico">Generá el token de nuevo (Usuarios del sistema › Generar token) marcando también: <b>{e.faltan.join(', ')}</b>, y pegalo arriba en «Cambiar token».</p>
+            : <p className="texto-chico">El token tiene los permisos de mensajes y comentarios.</p>}
+        </Paso>
+        <Paso n={2} listo={e.secreto && !cambiando} titulo="Clave secreta de la app">
+          <p className="texto-chico">Con ella se comprueba que cada aviso viene de Meta. Está en developers.facebook.com › tu app › Configuración de la app › Básica › Clave secreta › Mostrar. Se prueba antes de guardar y queda cifrada.</p>
+          {e.secreto && !cambiando ? (
+            <div className="fila-chips">
+              <span className="chip chip-ok"><Icono nombre="lock" tamano={14} /> Guardada</span>
+              <button type="button" className="btn btn-chico" onClick={() => setCambiando(true)}>Cambiar</button>
+              <button type="button" className="enlace texto-chico" onClick={() => confirm('¿Sacar la clave secreta? Los mensajes dejan de llegar hasta que la cargues de nuevo.') && hacer(() => borrarSecretoMeta(), () => setCambiando(true))}>Sacar</button>
+            </div>
+          ) : (
+            <div className="fila-campo">
+              <input className="input" type="password" autoComplete="off" placeholder="32 letras y números" value={secreto} onChange={(x) => setSecreto(x.target.value)} aria-label="Clave secreta de la app" />
+              <button type="button" className="btn btn-pri" disabled={pendiente || !secreto.trim()} onClick={() => hacer(() => guardarSecretoMeta(secreto), () => { setSecreto(''); setCambiando(false) })}>{pendiente ? 'Probando…' : 'Probar y guardar'}</button>
+              {e.secreto && <button type="button" className="btn" onClick={() => setCambiando(false)}>Cancelar</button>}
+            </div>
+          )}
+        </Paso>
+        <Paso n={3} listo={!!e.ultimoAviso} titulo="Avisos de Meta (webhooks)">
+          <p className="texto-chico">En tu app › Webhooks, elegí <b>Page</b> y tocá «Suscribirse a este objeto» con estos dos datos; después suscribí los campos <b>messages</b>, <b>message_echoes</b> y <b>feed</b>. Repetí con <b>Instagram</b> y los campos <b>messages</b> y <b>comments</b>.</p>
+          <span className="rotulo-columna">URL de devolución de llamada</span>
+          <Copiar texto={`${urlPublica}/api/meta/avisos`} rotulo="URL de devolución de llamada" />
+          <span className="rotulo-columna">Token de verificación</span>
+          <Copiar texto={e.verificacion} rotulo="Token de verificación" />
+        </Paso>
+        <Paso n={4} listo={null} titulo="Permitir los mensajes en Instagram">
+          <p className="texto-chico">En la app de Instagram: Configuración › Mensajes y respuestas a historias › Herramientas conectadas › prendé «Permitir acceso a los mensajes».</p>
+        </Paso>
+        <Paso n={5} listo={!!e.conectadoEn && e.importacion?.estado === 'lista'} titulo="Conectar">
+          <p className="texto-chico">Suscribe la página a los avisos y trae los mensajes y comentarios de los últimos 30 días.</p>
+          <div className="fila-chips">
+            <button type="button" className={e.conectadoEn ? 'btn btn-chico' : 'btn btn-pri'} disabled={pendiente || importando || !e.secreto} onClick={() => hacer(() => conectarMensajesMeta())}>
+              <Icono nombre={importando ? 'sync' : 'forum'} tamano={16} className={importando ? 'girando' : ''} />{importando ? 'Trayendo…' : e.conectadoEn ? 'Conectar de nuevo' : 'Conectar mensajes'}
+            </button>
+            {e.importacion && <span className={`texto-chico ${e.importacion.estado === 'error' ? 'texto-error' : ''}`}>{e.importacion.detalle}{e.importacion.cuantos ? ` · ${e.importacion.cuantos} mensajes y comentarios` : ''}</span>}
+          </div>
+          <p className="texto-chico texto-suave">{e.ultimoAviso ? `Último aviso de Meta: ${cuando(new Date(e.ultimoAviso))}.` : 'Todavía no llegó ningún aviso de Meta.'}</p>
+        </Paso>
+      </ol>
+      <p className="texto-chico texto-suave">Mientras la app de Meta no pase la revisión de Meta, puede que solo lleguen los mensajes de las personas con un rol en la app. Las respuestas por mensaje directo se pueden mandar hasta 24 h después del último mensaje de la persona.</p>
+      {error && <span className="texto-error" role="alert">{error}</span>}
+    </section>
   )
 }

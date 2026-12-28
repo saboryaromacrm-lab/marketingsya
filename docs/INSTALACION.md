@@ -167,6 +167,40 @@ plataforma comparten una clave. Sin la clave todo anda igual, con el link direct
 
 Si algún día cambia la dirección del ERP, `LINKS_URL` permite apuntar a otra (de entrada es la del catálogo + `/links`).
 
+## 10. Mensajes de Instagram y Facebook (una vez)
+
+Los mensajes directos y los comentarios llegan a **Mensajes** por avisos (webhooks) que manda Meta. En la plataforma,
+**Configuración › Meta › Mensajes** muestra los pasos con un tilde en cada uno que ya está. Meta cambia seguido los nombres de los menús.
+
+1. **Permisos del token.** En business.facebook.com › Usuarios del sistema › `plataforma-marketing` › **Generar token** (la misma app,
+   caducidad **Nunca**), marcá los 8 de siempre (paso 6.B.3) **y estos 6**: `pages_messaging`, `pages_manage_metadata`,
+   `instagram_manage_messages`, `instagram_manage_comments`, `pages_read_user_content`, `pages_manage_engagement`.
+   Pegalo en Configuración › Meta › **Cambiar token**. Si alguno no aparece para marcar, agregá en la app el producto **Messenger**
+   (developers.facebook.com › tu app › Agregar producto) y probá de nuevo.
+2. **Clave secreta de la app.** developers.facebook.com › tu app › Configuración de la app › Básica › Clave secreta › **Mostrar**.
+   Pegala en Configuración › Meta › Mensajes › **Probar y guardar** (se prueba contra Meta y queda cifrada). No la mandes por chat ni por mail.
+3. **Avisos.** developers.facebook.com › tu app › **Webhooks** (o «Configurar webhooks» dentro de Messenger o Instagram):
+   - Objeto **Page** › «Suscribirse a este objeto» › URL de devolución de llamada `https://marketing.saboryaroma.com/api/meta/avisos`
+     y el **token de verificación** que muestra la plataforma (botón «Copiar») › Verificar y guardar. Después suscribí los campos
+     **messages**, **message_echoes** y **feed**.
+   - Objeto **Instagram**: lo mismo, con los campos **messages** y **comments**.
+4. **En la app de Instagram:** Configuración › Mensajes y respuestas a historias › Herramientas conectadas › prendé
+   **«Permitir acceso a los mensajes»**.
+5. **En la plataforma: «Conectar mensajes».** Suscribe la página y trae los mensajes y comentarios de los últimos 30 días (unos minutos).
+   Mandate un mensaje de prueba desde otra cuenta: «Último aviso de Meta» tiene que decir «hoy …» y el mensaje aparece en Mensajes.
+
+**Ojo con la revisión de Meta:** con el acceso estándar, Meta puede mandar los avisos solo de las personas que tienen un rol en la app
+(administradores, desarrolladores o evaluadores). Si los mensajes de un cliente cualquiera no llegan, hay que pedir el **acceso avanzado**
+de `pages_messaging`, `instagram_manage_messages` e `instagram_manage_comments` en Revisión de la app (piden un video de cómo se usa).
+
+**Si algo falla**
+- «Ese no es el secreto de la app del token»: copiaste la clave secreta de otra app.
+- Meta no verifica la URL: el token de verificación tiene que ser el de la plataforma, y la dirección pública (Configuración › Meta ›
+  Avanzado) `https://marketing.saboryaroma.com`.
+- No llega nada: revisá los campos suscriptos de Page e Instagram y «Permitir acceso a los mensajes».
+- Pasadas 24 h del último mensaje de la persona, Meta no deja contestar por la API: la charla lo dice y trae «Abrir en Instagram/Messenger».
+- WhatsApp todavía no entra: hace falta conectar el número a la API de WhatsApp Business.
+
 ## Cambiar el PIN (o si te lo olvidás)
 
 Desde el 22/12/2026 el PIN se escribe en Dokploy:
