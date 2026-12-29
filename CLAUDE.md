@@ -1056,6 +1056,15 @@ Poner contador visible y corte automático al llegar al tope.
     privada (sin sesión, `/media` y «..»), avisos firmados, número del menú, Inicio, bandeja y filtros, contestar (sin duplicar el eco), foto,
     producto, guardadas, IA, etiquetas, nota, archivar y volver, 24 h, comentarios (público, privado, ocultar, mostrar, borrar), aviso del
     navegador, refresco solo, ecos desordenados, foto que tarda en bajar, redirecciones (https sí, http no) y celular.
+- **Importación de mensajes que no se corta, arreglada el 29/12/2026** (Lucas: «Conectar mensajes» terminaba en «Meta tuvo un problema
+  momentáneo»; aprobó el arreglo): las listas de Meta se recorren con `recorrer` (`src/lib/meta/paginas.ts`, con pruebas): ante un error que
+  se puede reintentar (caída, límite de pedidos o «Please reduce the amount of data», código 1, que Meta da con las conversaciones) espera
+  5, 15 y 30 s y vuelve a pedir la misma página con la mitad (hasta 5 por página). Conversaciones de a 25 y solo los **20 mensajes más
+  nuevos** de cada charla (Meta no da el detalle de los anteriores). La importación va por partes (mensajes y comentarios de cada red): si
+  una falla igual, las demás siguen y el cartel dice «Listo, menos: Comentarios de Instagram (… (Meta dijo: «…»))» (`resumenImportacion`);
+  si fallan todas, error. Lo traído de una charla antes de un corte se guarda. `ErrorMeta.original` guarda lo que dijo Meta y `conDetalle`
+  lo suma al mensaje (también en los errores de Configuración › Meta). Prueba de punta a punta 112 de 112 (Meta que pide menos datos y que
+  se cae con los posteos de Instagram).
 
 ## Lo que muestra el catálogo real (relevado el 14/11/2026)
 

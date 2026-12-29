@@ -5,6 +5,7 @@ import { leerConfig } from '@/lib/configuracion'
 import { clienteMeta, leerToken, tokenDePagina, type CuentasMeta } from './conexion'
 import { ErrorMeta } from './errores'
 import { graph, type Graph } from './graph'
+import { recorrer } from './paginas'
 
 // Mensajes directos y comentarios en la API de Meta. Los mensajes (Instagram y Messenger) y lo de la página de Facebook van
 // con el token de la página; los comentarios de Instagram, con el del usuario del sistema (como las publicaciones).
@@ -73,31 +74,16 @@ export async function infoPosteo(c: ClienteMensajes, red: RedMensajes, id: strin
   return { enlace: r.permalink_url ?? null, imagen: r.full_picture ?? null, texto: r.message ?? null }
 }
 
-type Pagina<T> = { data?: T[]; paging?: { next?: string; cursors?: { after?: string } } }
-
-/** Recorre una lista de Meta página por página (hasta `tope` elementos), con el cursor `after`. */
-export async function* recorrer<T>(g: Graph, ruta: string, parametros: Record<string, string | number>, tope: number): AsyncGenerator<T> {
-  let despues: string | undefined
-  let vistos = 0
-  do {
-    const r = await g.get<Pagina<T>>(ruta, { ...parametros, ...(despues ? { after: despues } : {}) })
-    for (const x of r.data ?? []) {
-      yield x
-      if (++vistos >= tope) return
-    }
-    despues = r.paging?.next ? r.paging.cursors?.after : undefined
-  } while (despues)
-}
-
 export type Conversacion = { id: string; updated_time?: string; participants?: { data?: { id: string; username?: string; name?: string }[] } }
 
 /** Las conversaciones de Instagram o Messenger (sin `platform`, Meta da las de Messenger), de la más nueva a la más vieja. */
 export const conversaciones = (c: ClienteMensajes, red: RedMensajes) =>
-  recorrer<Conversacion>(c.pg, `${c.cuentas.paginaId}/conversations`, { ...(red === 'instagram' ? { platform: 'instagram' } : {}), fields: 'id,updated_time,participants', limit: 50 }, 2000)
+  recorrer<Conversacion>(c.pg, `${c.cuentas.paginaId}/conversations`, { ...(red === 'instagram' ? { platform: 'instagram' } : {}), fields: 'id,updated_time,participants', limit: 25 }, 2000)
 
-/** Los mensajes de una conversación, del más nuevo al más viejo. */
+/** Los mensajes de una conversación, del más nuevo al más viejo: Meta da el detalle solo de los 20 últimos. */
+export const MENSAJES_POR_CHARLA = 20
 export const mensajesDe = (c: ClienteMensajes, conversacion: string) =>
-  recorrer<Record<string, unknown>>(c.pg, `${conversacion}/messages`, { fields: 'id,created_time,from,message,attachments,story,shares', limit: 50 }, 500)
+  recorrer<Record<string, unknown>>(c.pg, `${conversacion}/messages`, { fields: 'id,created_time,from,message,attachments,story,shares', limit: MENSAJES_POR_CHARLA }, MENSAJES_POR_CHARLA)
 
 /** Los posteos recientes (Instagram o la página), para importar sus comentarios. */
 export function posteosRecientes(c: ClienteMensajes, red: RedMensajes, desde: Date): AsyncGenerator<{ id: string; timestamp?: string; created_time?: string }> {

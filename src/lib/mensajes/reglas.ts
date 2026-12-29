@@ -11,6 +11,18 @@ export const VENTANA_MS = 24 * 3600_000
 /** Un comentario se puede contestar por privado una sola vez y dentro de los 7 días. */
 export const PRIVADO_MS = 7 * 24 * 3600_000
 export const DIAS_IMPORTAR = 30
+
+/** Cómo terminó la importación: cuántas partes se intentaron, cuáles fallaron enteras y cuántas charlas o posteos sueltos. */
+export type ResultadoImportacion = { partes: number; fallidas: { parte: string; error: string }[]; fallas: number; primerError: string }
+
+/** El cartel del final: «Listo», «Listo, menos: …» con lo que dijo Meta, o error si no salió ninguna parte. */
+export function resumenImportacion(r: ResultadoImportacion): { estado: 'lista' | 'error'; detalle: string } {
+  const partes = r.fallidas.map((f) => `${f.parte} (${f.error})`).join(' · ')
+  if (r.partes > 0 && r.fallidas.length >= r.partes) return { estado: 'error', detalle: `No se pudo importar: ${partes}` }
+  const sueltas = r.fallas ? `${r.fallas} que Meta no dejó leer (${r.primerError})` : ''
+  const menos = [partes, sueltas].filter(Boolean).join(' · ')
+  return { estado: 'lista', detalle: menos ? `Listo, menos: ${menos}` : 'Listo' }
+}
 export const MAX_TEXTO = 1000 // Instagram corta los mensajes en 1.000 letras
 export const MAX_COMENTARIO = 2200
 
