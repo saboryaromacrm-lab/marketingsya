@@ -3,13 +3,13 @@
 import { revalidatePath } from 'next/cache'
 import { leerConfig } from '@/lib/configuracion'
 import { borrarConexion, cuotaInstagram, detectarCuentas, guardarConexion, guardarCuentas, leerCuentas, leerToken, type CuentasMeta } from '@/lib/meta/conexion'
-import { ErrorMeta } from '@/lib/meta/errores'
+import { conDetalle, ErrorMeta } from '@/lib/meta/errores'
 import { probarSecreto } from '@/lib/meta/mensajes'
 import { borrarSecreto, conectarMensajes, estadoMensajes, guardarSecreto, leerSecreto } from '@/lib/mensajes/datos'
 
 type R<T> = ({ ok: true } & T) | { error: string }
 
-const mensaje = (e: unknown) => (e instanceof ErrorMeta ? e.message : 'No se pudo hablar con Meta. Probá de nuevo en un rato.')
+const mensaje = (e: unknown) => (e instanceof ErrorMeta ? conDetalle(e) : 'No se pudo hablar con Meta. Probá de nuevo en un rato.')
 
 /** Prueba el token con Meta, detecta la página y el Instagram, y lo guarda cifrado. */
 export async function guardarTokenMeta(token: string): Promise<R<{ cuentas: CuentasMeta }>> {

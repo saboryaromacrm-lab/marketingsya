@@ -9,6 +9,8 @@ export type InfoError = {
   token?: boolean
   codigo?: number
   subcodigo?: number
+  // Lo que dijo Meta, tal cual (para mostrarlo cuando la traducción no alcanza)
+  original?: string
 }
 
 export class ErrorMeta extends Error {
@@ -17,13 +19,22 @@ export class ErrorMeta extends Error {
   // No se sabe si salió: el pedido final se cortó sin respuesta. Nunca se reintenta solo (podría salir dos veces).
   dudoso: boolean
   codigo?: number
+  original?: string
   constructor(info: InfoError, dudoso = false) {
     super(info.mensaje)
     this.reintentable = info.reintentable && !dudoso
     this.token = !!info.token
     this.dudoso = dudoso
     this.codigo = info.codigo
+    this.original = info.original
   }
+}
+
+/** El mensaje traducido más lo que dijo Meta (si no lo dice ya), para saber exactamente qué pasó. */
+export function conDetalle(e: unknown): string {
+  if (!(e instanceof Error)) return String(e)
+  const original = e instanceof ErrorMeta ? e.original : undefined
+  return original && !e.message.includes(original) ? `${e.message} (Meta dijo: «${original}»)` : e.message
 }
 
 type CuerpoError = { error?: { message?: string; code?: number; error_subcode?: number; is_transient?: boolean; error_user_msg?: string; error_user_title?: string } }
@@ -33,7 +44,7 @@ export function traducirError(cuerpo: unknown, estado: number): InfoError {
   const codigo = typeof e.code === 'number' ? e.code : undefined
   const subcodigo = typeof e.error_subcode === 'number' ? e.error_subcode : undefined
   const original = (e.error_user_msg || e.message || '').trim()
-  const con = (mensaje: string, reintentable: boolean, extra: Partial<InfoError> = {}): InfoError => ({ mensaje, reintentable, codigo, subcodigo, ...extra })
+  const con = (mensaje: string, reintentable: boolean, extra: Partial<InfoError> = {}): InfoError => ({ mensaje, reintentable, codigo, subcodigo, ...(original ? { original } : {}), ...extra })
 
   if (codigo === 190 || codigo === 102 || codigo === 463 || codigo === 467) {
     return con('Meta dice que el token no es válido o venció. Cargá uno nuevo en Configuración › Meta.', false, { token: true })
@@ -58,6 +69,9 @@ export function traducirError(cuerpo: unknown, estado: number): InfoError {
   }
   if (codigo === 368) {
     return con('Meta frenó la publicación por sus políticas. Revisá los avisos de la cuenta en Meta Business Suite.', false)
+  }
+  if (/reduce the amount of data|reduc\w* la cantidad de datos/i.test(original)) {
+    return con('Meta pidió traer menos datos por vez.', true)
   }
   if (codigo === 1 || codigo === 2 || e.is_transient || estado >= 500) {
     return con('Meta tuvo un problema momentáneo.', true)

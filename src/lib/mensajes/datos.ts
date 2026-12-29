@@ -9,11 +9,11 @@ import { cifrar, descifrar } from '@/lib/ia/cifrado'
 import { borrarMedia, CARPETA_PRIVADA, guardarMedia } from '@/lib/media'
 import { cola, COLA_MENSAJES } from '@/lib/cola'
 import { leerCuentas } from '@/lib/meta/conexion'
-import { ErrorMeta } from '@/lib/meta/errores'
+import { conDetalle, ErrorMeta } from '@/lib/meta/errores'
 import {
   clienteMensajes, comentariosDe, conversaciones, infoPosteo, mensajesDe, perfil, PERMISOS_MENSAJES, posteosRecientes, suscribirPagina, type ClienteMensajes,
 } from '@/lib/meta/mensajes'
-import { comentarioDeApi, DIAS_IMPORTAR, fechaMeta, mensajeDeApi, vistaPrevia, type Evento, type EventoComentario, type IdsCuenta } from './reglas'
+import { comentarioDeApi, DIAS_IMPORTAR, fechaMeta, mensajeDeApi, resumenImportacion, vistaPrevia, type Evento, type EventoComentario, type IdsCuenta, type ResultadoImportacion } from './reglas'
 
 // Centro de mensajes: lo que llega de Meta (avisos e importación) se guarda acá. Los archivos se bajan después, en la cola,
 // porque los links de Meta se vencen; quedan en la carpeta privada (se ven con sesión).
@@ -322,14 +322,24 @@ export async function conectarMensajes() {
 export async function importarMensajes() {
   const avance = (estado: Importacion['estado'], detalle: string, cuantos: number) => cambiarConexion({ importacion: { estado, detalle, cuantos, en: new Date().toISOString() } })
   let cuantos = 0
-  // Una conversación o un posteo que Meta no deja leer no frena lo demás: se cuenta y se avisa al final
-  let fallas = 0
-  let primerError = ''
+  // Lo que Meta no deja leer no frena lo demás: una conversación o un posteo se cuenta; una parte entera (por ejemplo, los
+  // mensajes de Instagram) se nombra con lo que dijo Meta. El token vencido sí corta todo.
+  const resultado: ResultadoImportacion = { partes: 0, fallidas: [], fallas: 0, primerError: '' }
+  const siNoEsToken = (e: unknown) => { if (e instanceof ErrorMeta && e.token) throw e }
   const probar = async (hacer: () => Promise<void>) => {
     try { await hacer() } catch (e) {
-      if (e instanceof ErrorMeta && e.token) throw e
-      fallas++
-      primerError ||= e instanceof Error ? e.message : String(e)
+      siNoEsToken(e)
+      resultado.fallas++
+      resultado.primerError ||= conDetalle(e)
+    }
+  }
+  const parte = async (nombre: string, hacer: () => Promise<void>) => {
+    resultado.partes++
+    await avance('importando', `${nombre}…`, cuantos)
+    try { await hacer() } catch (e) {
+      siNoEsToken(e)
+      console.error(`[mensajes] falló la importación de ${nombre}:`, e)
+      resultado.fallidas.push({ parte: nombre, error: conDetalle(e) })
     }
   }
   try {
@@ -341,38 +351,43 @@ export async function importarMensajes() {
     const importadoHasta = conectadoEn ? new Date(conectadoEn) : new Date()
     const redes: RedMensajes[] = c.cuentas.instagramId ? ['instagram', 'facebook'] : ['facebook']
     for (const red of redes) {
-      await avance('importando', `Mensajes de ${red === 'instagram' ? 'Instagram' : 'Facebook'}…`, cuantos)
-      for await (const conv of conversaciones(c, red)) {
-        if (conv.updated_time && fechaMeta(conv.updated_time) < desde) break
-        const persona = conv.participants?.data?.find((p) => p.id !== ids.pagina && p.id !== ids.instagram)
-        if (!persona) continue
-        await probar(async () => {
+      const nombreRed = red === 'instagram' ? 'Instagram' : 'Facebook'
+      await parte(`Mensajes de ${nombreRed}`, async () => {
+        for await (const conv of conversaciones(c, red)) {
+          if (conv.updated_time && fechaMeta(conv.updated_time) < desde) break
+          const persona = conv.participants?.data?.find((p) => p.id !== ids.pagina && p.id !== ids.instagram)
+          if (!persona) continue
           const eventos: Evento[] = []
-          for await (const m of mensajesDe(c, conv.id)) {
-            const e = mensajeDeApi(red, ids, persona.id, m)
-            if (!e) continue
-            if (e.en < desde) break
-            eventos.push({ ...e, nombre: persona.name || persona.username || '', usuario: persona.username ?? null })
-          }
+          // Si Meta corta a mitad de la charla, se guarda lo que ya trajo
+          await probar(async () => {
+            for await (const m of mensajesDe(c, conv.id)) {
+              const e = mensajeDeApi(red, ids, persona.id, m)
+              if (!e) continue
+              if (e.en < desde) break
+              eventos.push({ ...e, nombre: persona.name || persona.username || '', usuario: persona.username ?? null })
+            }
+          })
           cuantos += await registrarEventos(eventos.reverse(), { importadoHasta })
-        })
-      }
-      await avance('importando', `Comentarios de ${red === 'instagram' ? 'Instagram' : 'Facebook'}…`, cuantos)
-      for await (const p of posteosRecientes(c, red, desde)) {
-        await probar(async () => {
-          for await (const k of comentariosDe(c, red, p.id)) {
-            const arriba = comentarioDeApi(red, ids, p.id, k.arriba)
-            if (!arriba) continue
-            const respuestas = k.respuestas.map((r) => comentarioDeApi(red, ids, p.id, r, arriba.externo))
-            cuantos += await registrarEventos([arriba, ...respuestas].filter((x): x is EventoComentario => !!x).sort((a, b) => +a.en - +b.en), { importadoHasta })
-          }
-        })
-      }
+        }
+      })
+      await parte(`Comentarios de ${nombreRed}`, async () => {
+        for await (const p of posteosRecientes(c, red, desde)) {
+          await probar(async () => {
+            for await (const k of comentariosDe(c, red, p.id)) {
+              const arriba = comentarioDeApi(red, ids, p.id, k.arriba)
+              if (!arriba) continue
+              const respuestas = k.respuestas.map((r) => comentarioDeApi(red, ids, p.id, r, arriba.externo))
+              cuantos += await registrarEventos([arriba, ...respuestas].filter((x): x is EventoComentario => !!x).sort((a, b) => +a.en - +b.en), { importadoHasta })
+            }
+          })
+        }
+      })
     }
-    await avance('lista', fallas ? `Listo, menos ${fallas} que Meta no dejó leer (${primerError})` : 'Listo', cuantos)
+    const fin = resumenImportacion(resultado)
+    await avance(fin.estado, fin.detalle, cuantos)
   } catch (e) {
     console.error('[mensajes] falló la importación:', e)
-    await avance('error', e instanceof Error ? e.message : 'No se pudo importar.', cuantos)
+    await avance('error', e instanceof Error ? conDetalle(e) : 'No se pudo importar.', cuantos)
   }
   await pedirCompletar()
 }

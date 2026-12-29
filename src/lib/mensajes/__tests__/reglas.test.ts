@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   comentarioDeApi, enlaceApp, fechaMeta, leerAviso, limpiarEtiqueta, limpiarGuardadas, mensajeDeApi, palabrasParaBuscar,
-  hrefBandeja, leerFiltrosBandeja, privadoPosible, quedaVentana, textoVentana, vistaPrevia, VENTANA_MS,
+  hrefBandeja, leerFiltrosBandeja, privadoPosible, quedaVentana, resumenImportacion, textoVentana, vistaPrevia, VENTANA_MS,
 } from '../reglas'
 import { firmaValida } from '../firma'
 
@@ -162,5 +162,21 @@ describe('filtros de la bandeja', () => {
     expect(leerFiltrosBandeja({ ver: 'x', red: 'otra', etiqueta: '-1', c: 'a' })).toEqual({ ver: 'todos', red: null, etiqueta: null, q: '', c: null, mas: 1 })
     expect(hrefBandeja(f, { c: null, mas: 1 })).toBe('/mensajes?ver=sinleer&red=instagram&etiqueta=3&q=avena')
     expect(hrefBandeja(leerFiltrosBandeja({}))).toBe('/mensajes')
+  })
+})
+
+describe('cartel del final de la importación', () => {
+  const base = { partes: 4, fallidas: [], fallas: 0, primerError: '' }
+  it('todo bien: «Listo»', () => {
+    expect(resumenImportacion(base)).toEqual({ estado: 'lista', detalle: 'Listo' })
+  })
+  it('una parte falló: lo demás vale y se nombra lo que dijo Meta', () => {
+    const r = resumenImportacion({ ...base, fallidas: [{ parte: 'Mensajes de Instagram', error: 'Meta tuvo un problema momentáneo. (Meta dijo: «x»)' }], fallas: 2, primerError: 'sin permiso' })
+    expect(r.estado).toBe('lista')
+    expect(r.detalle).toBe('Listo, menos: Mensajes de Instagram (Meta tuvo un problema momentáneo. (Meta dijo: «x»)) · 2 que Meta no dejó leer (sin permiso)')
+  })
+  it('fallaron todas: error', () => {
+    const fallidas = ['a', 'b'].map((parte) => ({ parte, error: 'e' }))
+    expect(resumenImportacion({ ...base, partes: 2, fallidas })).toEqual({ estado: 'error', detalle: 'No se pudo importar: a (e) · b (e)' })
   })
 })
